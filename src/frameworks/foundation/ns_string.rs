@@ -1905,8 +1905,9 @@ pub const CLASSES: ClassExports = objc_classes! {
              length:(NSUInteger)len
            encoding:(NSStringEncoding)encoding {
     // TODO: error handling
-    let slice = env.mem.bytes_at(bytes, len);
-    let host_object = StringHostObject::decode(Cow::Borrowed(slice), encoding);
+    let mut slice = vec![0; len as usize];
+    env.mem.copy_from_guest(bytes.cast(), &mut slice).unwrap();
+    let host_object = StringHostObject::decode(Cow::Owned(slice), encoding);
 
     *env.objc.borrow_mut(this) = host_object;
 
