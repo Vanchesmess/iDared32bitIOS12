@@ -971,6 +971,7 @@ fn stage_client_arrays_for_draw(
     states: &std::collections::HashMap<(GLenum, GLenum), ClientArrayPointerState>,
     first: GLint,
     count: GLsizei,
+    max_staging_bytes: usize,
 ) -> Option<Vec<(GLenum, GLenum, ClientArrayPointerState, Vec<u8>)>> {
     let mut arrays = Vec::new();
     let mut total_staged_bytes = 0usize;
@@ -990,7 +991,7 @@ fn stage_client_arrays_for_draw(
                 }
                 let size = client_array_draw_span(state.size, state.type_, state.stride, first, count)?;
                 total_staged_bytes = total_staged_bytes.checked_add(size)?;
-                if total_staged_bytes > MAX_CLIENT_ARRAY_STAGING_BYTES {
+                if total_staged_bytes > max_staging_bytes {
                     return None;
                 }
                 let mut data = Vec::new();
@@ -1071,7 +1072,7 @@ fn glDrawArrays(env: &mut Environment, mode: GLenum, first: GLint, count: GLsize
             return;
         }
 
-        let staged = match stage_client_arrays_for_draw(gles, mem, &states, first, count) {
+        let staged = match stage_client_arrays_for_draw(gles, mem, &states, first, count, MAX_CLIENT_ARRAY_STAGING_BYTES) {
             Some(staged) => staged,
             None => {
                 log_once!("Warning: skipping glDrawArrays because an enabled guest client array could not be staged safely.");
@@ -1203,15 +1204,18 @@ fn glDrawElements(
                 return;
             }
         };
-        let vertex_count = match max_index.checked_add(1).and_then(|n| GLsizei::try_from(n).ok()) {
-            Some(count) => count,
-            None => {
-                restore_fog_state_values(gles, fog_state_backup);
-                return;
-            }
-        };
+        // GLES 1.1 indices are at most 16-bit, so max_index + 1 always fits
+        // in GLsizei (a signed 32-bit count).
+        let vertex_count = (max_index + 1) as GLsizei;
 
-        let staged_arrays = match stage_client_arrays_for_draw(gles, mem, &states, 0, vertex_count) {
+        let staged_arrays = match stage_client_arrays_for_draw(
+            gles,
+            mem,
+            &states,
+            0,
+            vertex_count,
+            MAX_CLIENT_ARRAY_STAGING_BYTES - index_bytes,
+        ) {
             Some(staged) => staged,
             None => {
                 log_once!("Warning: skipping glDrawElements because an enabled guest client array could not be staged safely.");
