@@ -459,3 +459,12 @@ The change has not been compiled or exercised on-device. In particular, test
 `glGetPointerv` for all four client arrays, multiple texture-coordinate units,
 VBO offsets, and draws with mixed VBO/client-memory arrays before treating this
 as runtime-verified.
+
+
+The reverse `glGetPointerv` bridge no longer attempts to recover a guest
+address by subtracting a native pointer from the contiguous backing base. For
+client memory, the context shadow entry is authoritative; if no shadow entry
+exists, the fallback is null rather than an unsafe reverse mapping. For VBO
+state, the native offset is still converted directly to the guest's 32-bit
+offset representation. This removes the GLES bridge's remaining call to
+`Mem::host_ptr_to_guest_ptr`.
