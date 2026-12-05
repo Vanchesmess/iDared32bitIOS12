@@ -107,3 +107,8 @@ Guest allocator pages are 4 KiB. The iOS host page size is 16 KiB. The sparse ba
 5. Run Rust tests and an iOS Codemagic build before asking for on-device runtime logs.
 
 No runtime or build success is implied by this audit.
+
+
+### Current EBO safety guard
+
+The current bridge now detects and skips `glDrawElements` when an element array buffer is bound and any enabled vertex/color/normal/texture-coordinate array is client-memory-backed. This is a deliberate safe fallback, not full support: the draw is omitted with a one-time warning because the EBO indices cannot yet be read. DrawArrays and client-index DrawElements still need persistent per-context staging before sparse backing is safe.
