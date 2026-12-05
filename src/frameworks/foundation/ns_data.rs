@@ -360,7 +360,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     let &NSDataHostObject {bytes, length, .. } = env.objc.borrow(this);
     let new_bytes = env.mem.realloc(bytes, new_length);
     if new_length > length {
-        env.mem.fill_guest(new_bytes.cast(), new_length - length, 0).unwrap();
+        env.mem.fill_guest((new_bytes + length).cast(), new_length - length, 0).unwrap();
     }
     let host = env.objc.borrow_mut::<NSDataHostObject>(this);
     host.length = new_length;
