@@ -496,3 +496,14 @@ The following guest-memory borrowed-slice call sites were migrated to owned host
 - `sys/socket` now stages recvfrom/recv buffers in host-owned vectors and copies received bytes back after the socket operation; send/sendto stage guest input before host networking calls. Partial sockaddr writes also use `copy_to_guest`.
 
 A source-level recheck found no remaining borrowed guest slice/string accessor calls in these five migrated files. This is not a full repository-wide proof: remaining libc and framework files still need inspection, and no compiler or iOS runtime test was run. Buffer lengths still follow existing API assumptions; broader hostile-length/resource-limit hardening is separate work.
+
+
+## Follow-up migration: Core Graphics guest pixel buffers
+
+- `CGDataProviderCreateSequential` now copies callback-produced chunks into owned vectors with `copy_from_guest`; provider construction writes through `copy_to_guest`.
+- The Core Graphics data-provider host interface now returns owned `Vec<u8>` data instead of borrowed slices into guest memory. Guest-backed providers and CFData are copied with `copy_from_guest`; image-backed providers clone their host pixel vector. PNG/JPEG image constructors consume this owned buffer.
+- `CGDataProviderCopyData` stages image pixels through `copy_to_guest`.
+- `CGBitmapContextCreateImage` copies guest pixel rows into a host-owned vector before conversion.
+- `CGBitmapContextDrawer` now works on a host-owned pixel vector and writes it back through `copy_to_guest` on drop. Empty pixel buffers skip writeback. This preserves the previous scoped mutable-borrow lifetime while avoiding a borrowed host slice into guest storage.
+- `CGLayerCreateWithContext` clears its guest pixel allocation through `fill_guest`.
+- The reviewed Core Graphics files no longer need `bytes_at` / `bytes_at_mut` for these pixel operations. These changes have not been compiled or runtime-tested; the Drop-based bitmap writeback in particular needs compiler and rendering validation.
