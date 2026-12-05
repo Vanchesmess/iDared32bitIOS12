@@ -225,7 +225,7 @@ pub fn printf_inner<const NS_LOG: bool, F: Fn(&Mem, GuestUSize) -> u8>(
                     let w_string: ConstPtr<wchar_t> = args.next(env);
                     assert!(pad_char == ' ' && pad_width == 0); // TODO
                     if !w_string.is_null() {
-                        res.extend_from_slice(env.mem.wcstr_at(w_string).as_bytes());
+                        res.extend_from_slice(env.mem.wcstr_at_owned(w_string).as_bytes());
                     } else {
                         res.extend_from_slice("(null)".as_bytes());
                     }
@@ -237,14 +237,14 @@ pub fn printf_inner<const NS_LOG: bool, F: Fn(&Mem, GuestUSize) -> u8>(
                         if let Some(precision) = precision {
                             let str_len = strlen(env, c_string);
                             res.extend_from_slice(
-                                env.mem.bytes_at(c_string, str_len.min(precision as _)),
+                                &{ let mut bytes = vec![0; str_len.min(precision as _) as usize]; env.mem.copy_from_guest(c_string.cast(), &mut bytes).unwrap(); bytes },
                             )
                         } else if pad_width > 0 {
                             let pad_width = pad_width as usize;
-                            let str = env.mem.cstr_at_utf8(c_string).unwrap();
+                            let str = env.mem.cstr_at_utf8_owned(c_string).unwrap();
                             write!(&mut res, "{str:>pad_width$}").unwrap();
                         } else {
-                            res.extend_from_slice(env.mem.cstr_at(c_string));
+                            res.extend_from_slice(env.mem.cstr_at_owned(c_string));
                         }
                     } else {
                         assert!(precision.is_none());
@@ -567,7 +567,7 @@ fn vasprintf(
         "vasprintf({:?}, {:?} ({:?}), ...)",
         ret,
         format,
-        env.mem.cstr_at_utf8(format)
+        env.mem.cstr_at_utf8_owned(format)
     );
 
     let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), arg);
@@ -575,10 +575,8 @@ fn vasprintf(
 
     let dest: MutPtr<u8> = env.mem.alloc(count * guest_size_of::<u8>()).cast();
 
-    let dest_slice = env.mem.bytes_at_mut(dest, count);
-    for (i, &byte) in res.iter().chain(b"\0".iter()).enumerate() {
-        dest_slice[i] = byte;
-    }
+    let output: Vec<u8> = res.iter().copied().chain(b"\0".iter().copied()).collect();
+    env.mem.copy_to_guest(dest.cast(), &output).unwrap();
 
     env.mem.write(ret, dest);
 
@@ -592,7 +590,7 @@ fn vprintf(env: &mut Environment, format: ConstPtr<u8>, arg: VaList) -> i32 {
     log_dbg!(
         "vprintf({:?} ({:?}), ...)",
         format,
-        env.mem.cstr_at_utf8(format)
+        env.mem.cstr_at_utf8_owned(format)
     );
 
     let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), arg);
@@ -615,7 +613,7 @@ fn vsnprintf(
         "vsnprintf({:?} {:?} {:?})",
         dest,
         format,
-        env.mem.cstr_at_utf8(format)
+        env.mem.cstr_at_utf8_owned(format)
     );
 
     let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), arg);
@@ -628,10 +626,8 @@ fn vsnprintf(
         &res[..]
     };
 
-    let dest_slice = env.mem.bytes_at_mut(dest, n);
-    for (i, &byte) in middle.iter().chain(b"\0".iter()).enumerate() {
-        dest_slice[i] = byte;
-    }
+    let output: Vec<u8> = middle.iter().copied().chain(b"\0".iter().copied()).collect();
+    env.mem.copy_to_guest(dest.cast(), &output).unwrap();
 
     res.len().try_into().unwrap()
 }
@@ -644,17 +640,13 @@ fn vsprintf(env: &mut Environment, dest: MutPtr<u8>, format: ConstPtr<u8>, arg: 
         "vsprintf({:?}, {:?} ({:?}), ...)",
         dest,
         format,
-        env.mem.cstr_at_utf8(format)
+        env.mem.cstr_at_utf8_owned(format)
     );
 
     let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), arg);
 
-    let dest_slice = env
-        .mem
-        .bytes_at_mut(dest, (res.len() + 1).try_into().unwrap());
-    for (i, &byte) in res.iter().chain(b"\0".iter()).enumerate() {
-        dest_slice[i] = byte;
-    }
+    let output: Vec<u8> = res.iter().copied().chain(b"\0".iter().copied()).collect();
+    env.mem.copy_to_guest(dest.cast(), &output).unwrap();
 
     res.len().try_into().unwrap()
 }
@@ -683,17 +675,13 @@ fn sprintf(env: &mut Environment, dest: MutPtr<u8>, format: ConstPtr<u8>, args: 
         "sprintf({:?}, {:?} ({:?}), ...)",
         dest,
         format,
-        env.mem.cstr_at_utf8(format)
+        env.mem.cstr_at_utf8_owned(format)
     );
 
     let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), args.start());
 
-    let dest_slice = env
-        .mem
-        .bytes_at_mut(dest, (res.len() + 1).try_into().unwrap());
-    for (i, &byte) in res.iter().chain(b"\0".iter()).enumerate() {
-        dest_slice[i] = byte;
-    }
+    let output: Vec<u8> = res.iter().copied().chain(b"\0".iter().copied()).collect();
+    env.mem.copy_to_guest(dest.cast(), &output).unwrap();
 
     res.len().try_into().unwrap()
 }
@@ -727,7 +715,7 @@ fn vswprintf(
     let ctype_locale = setlocale(env, LC_CTYPE, Ptr::null());
     assert_eq!(env.mem.read(ctype_locale), b'C');
 
-    let wcstr_format = env.mem.wcstr_at(format);
+    let wcstr_format = env.mem.wcstr_at_owned(format);
     log_dbg!(
         "vswprintf({:?}, {}, {:?} ({:?}), ...)",
         ws,
@@ -769,7 +757,7 @@ fn printf(env: &mut Environment, format: ConstPtr<u8>, args: DotDotDot) -> i32 {
     log_dbg!(
         "printf({:?} ({:?}), ...)",
         format,
-        env.mem.cstr_at_utf8(format)
+        env.mem.cstr_at_utf8_owned(format)
     );
 
     let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), args.start());
@@ -1155,7 +1143,7 @@ where
                 matched_args += 1;
                 log_dbg!(
                     "sscanf_common_generic read %s '{:?}'",
-                    env.mem.cstr_at_utf8(orig_dst_ptr)
+                    env.mem.cstr_at_utf8_owned(orig_dst_ptr)
                 );
             }
             // TODO: more specifiers
@@ -1181,9 +1169,9 @@ fn sscanf(env: &mut Environment, src: ConstPtr<u8>, format: ConstPtr<u8>, args: 
     log_dbg!(
         "sscanf({:?} ({:?}), {:?} ({:?}), ...)",
         src,
-        env.mem.cstr_at_utf8(src),
+        env.mem.cstr_at_utf8_owned(src),
         format,
-        env.mem.cstr_at_utf8(format)
+        env.mem.cstr_at_utf8_owned(format)
     );
 
     sscanf_common(env, src, format, args.start())
@@ -1202,8 +1190,8 @@ fn swscanf(
     let ctype_locale = setlocale(env, LC_CTYPE, Ptr::null());
     assert_eq!(env.mem.read(ctype_locale), b'C');
 
-    let w_string = env.mem.wcstr_at(ws);
-    let w_format = env.mem.wcstr_at(format);
+    let w_string = env.mem.wcstr_at_owned(ws);
+    let w_format = env.mem.wcstr_at_owned(format);
     log_dbg!(
         "swscanf({:?} ({:?}), {:?} ({:?}), ...)",
         ws,
@@ -1229,7 +1217,7 @@ fn vsscanf(env: &mut Environment, src: ConstPtr<u8>, format: ConstPtr<u8>, arg: 
         "vsscanf({:?}, {:?} ({:?}), ...)",
         src,
         format,
-        env.mem.cstr_at_utf8(format)
+        env.mem.cstr_at_utf8_owned(format)
     );
 
     sscanf_common(env, src, format, arg)
@@ -1248,7 +1236,7 @@ fn fscanf(
         "fscanf({:?}, {:?} ({:?}), ...)",
         stream,
         format,
-        env.mem.cstr_at_utf8(format)
+        env.mem.cstr_at_utf8_owned(format)
     );
 
     let cc = getc(env, stream);
@@ -1299,7 +1287,7 @@ fn vfprintf(env: &mut Environment, stream: MutPtr<FILE>, format: ConstPtr<u8>, a
         "vfprintf({:?}, {:?} ({:?}), ...)",
         stream,
         format,
-        env.mem.cstr_at_utf8(format)
+        env.mem.cstr_at_utf8_owned(format)
     );
 
     let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), arg);
