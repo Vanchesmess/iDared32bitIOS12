@@ -513,9 +513,11 @@ pub struct CGBitmapContextDrawer<'a> {
 }
 impl Drop for CGBitmapContextDrawer<'_> {
     fn drop(&mut self) {
-        self.mem
-            .copy_to_guest(self.bitmap_info.data.cast(), &self.pixels)
-            .expect("CGBitmapContext pixel writeback is outside guest memory");
+        if !self.pixels.is_empty() {
+            self.mem
+                .copy_to_guest(self.bitmap_info.data.cast(), &self.pixels)
+                .expect("CGBitmapContext pixel writeback is outside guest memory");
+        }
     }
 }
 
