@@ -597,28 +597,56 @@ impl Mem {
             return;
         }
 
+        const CHUNK_SIZE: usize = PAGE_SIZE as usize;
+        let src_start = src.to_bits() as usize;
+        let dest_start = dest.to_bits() as usize;
+        let size = size as usize;
+        let src_end = src_start.checked_add(size).expect("Guest memmove source overflow");
+        let dest_end = dest_start.checked_add(size).expect("Guest memmove destination overflow");
+        let backwards = dest_start > src_start && dest_start < src_end;
+
         let mut staged = Vec::new();
         staged
-            .try_reserve_exact(size as usize)
+            .try_reserve_exact(CHUNK_SIZE)
             .expect("Could not allocate temporary storage for guest memmove");
-        staged.resize(size as usize, 0);
+        staged.resize(CHUNK_SIZE, 0);
 
-        self.copy_from_guest(src, &mut staged)
-            .unwrap_or_else(|| {
-                panic!(
-                    "Invalid guest memmove source at {:#x} ({:#x} bytes)",
-                    src.to_bits(),
-                    size
+        if backwards {
+            let mut remaining = size;
+            while remaining != 0 {
+                let count = remaining.min(CHUNK_SIZE);
+                let offset = remaining - count;
+                self.copy_from_guest(
+                    ConstVoidPtr::from_bits((src_start + offset) as u32),
+                    &mut staged[..count],
                 )
-            });
-        self.copy_to_guest(dest, &staged)
-            .unwrap_or_else(|| {
-                panic!(
-                    "Invalid guest memmove destination at {:#x} ({:#x} bytes)",
-                    dest.to_bits(),
-                    size
+                .unwrap_or_else(|| panic!("Invalid guest memmove source at {:#x}", src_start + offset));
+                self.copy_to_guest(
+                    MutVoidPtr::from_bits((dest_start + offset) as u32),
+                    &staged[..count],
                 )
-            });
+                .unwrap_or_else(|| panic!("Invalid guest memmove destination at {:#x}", dest_start + offset));
+                remaining = offset;
+            }
+        } else {
+            let mut offset = 0usize;
+            while offset < size {
+                let count = (size - offset).min(CHUNK_SIZE);
+                self.copy_from_guest(
+                    ConstVoidPtr::from_bits((src_start + offset) as u32),
+                    &mut staged[..count],
+                )
+                .unwrap_or_else(|| panic!("Invalid guest memmove source at {:#x}", src_start + offset));
+                self.copy_to_guest(
+                    MutVoidPtr::from_bits((dest_start + offset) as u32),
+                    &staged[..count],
+                )
+                .unwrap_or_else(|| panic!("Invalid guest memmove destination at {:#x}", dest_start + offset));
+                offset += count;
+            }
+        }
+
+        let _ = dest_end;
     }
 
     /// Allocate `size` bytes in the default heap.
