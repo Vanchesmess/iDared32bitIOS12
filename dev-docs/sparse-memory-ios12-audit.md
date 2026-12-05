@@ -347,8 +347,12 @@ copies only the required output range to guest memory. Within
 still uses scalar `Mem::read/write` and other APIs, which now route through
 the copy boundary for typed values.
 
-The core `Mem::cstr_at`, `cstr_at_utf8`, and `wcstr_at` methods still
-return host-borrowed views backed by contiguous guest memory. They are a
-remaining high-fanout migration boundary: callers must move to owned strings
-or host buffers before the raw slice accessors can be removed. The generic
-pointer APIs and GLES retained-pointer model also remain unresolved.
+The legacy `Mem::cstr_at`, `cstr_at_utf8`, and `wcstr_at` methods still
+return or derive host-borrowed views backed by contiguous guest memory. New
+`cstr_at_owned`, `cstr_at_utf8_owned`, and `wcstr_at_owned` accessors scan in
+bounded chunks and return host-owned buffers/strings. The libc `strtok`,
+`wcsftime`, selected stdlib string/environment/path functions, and NSString
+C-string length path now use the owned variants. The legacy methods remain for
+unmigrated callers and must not be removed until the remaining call sites are
+converted. The generic pointer APIs and GLES retained-pointer model also
+remain unresolved.
