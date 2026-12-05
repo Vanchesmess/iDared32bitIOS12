@@ -76,7 +76,7 @@ fn access(env: &mut Environment, path: ConstPtr<u8>, mode: i32) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let binding = env.mem.cstr_at_utf8(path).unwrap();
+    let binding = env.mem.cstr_at_utf8_owned(path).unwrap();
     let guest_path = GuestPath::new(&binding);
     let (exists, read, write, execute) = env.fs.access(guest_path);
     // TODO: support ORing
@@ -122,9 +122,9 @@ fn unlink(env: &mut Environment, path: ConstPtr<u8>) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    log_dbg!("unlink({:?} '{:?}')", path, env.mem.cstr_at_utf8(path));
+    log_dbg!("unlink({:?} '{:?}')", path, env.mem.cstr_at_utf8_owned(path));
 
-    let path_str = env.mem.cstr_at_utf8(path).unwrap();
+    let path_str = env.mem.cstr_at_utf8_owned(path).unwrap();
     let guest_path = GuestPath::new(&path_str);
     match env.fs.remove(guest_path) {
         Ok(()) => 0,
@@ -132,7 +132,7 @@ fn unlink(env: &mut Environment, path: ConstPtr<u8>) -> i32 {
             log!(
                 "unlink({:?} '{:?}') failed",
                 path,
-                env.mem.cstr_at_utf8(path)
+                env.mem.cstr_at_utf8_owned(path)
             );
             -1
         }
@@ -165,7 +165,7 @@ fn readlink(
     log!(
         "TODO: readlink({:?} '{}', {:?}, {}) -> -1",
         path,
-        env.mem.cstr_at_utf8(path).unwrap(),
+        env.mem.cstr_at_utf8_owned(path).unwrap(),
         buf,
         buf_size,
     );
