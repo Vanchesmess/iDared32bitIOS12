@@ -183,7 +183,20 @@ fn glDisableClientState(env: &mut Environment, array: GLenum) {
 }
 fn glGetBooleanv(env: &mut Environment, pname: GLenum, params: MutPtr<GLboolean>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at_mut(params, 16 /* upper bound */);
+        let mut values = if params.is_null() { None } else {
+            match stage_guest_values::<GLboolean>(mem, params.cast(), 16) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glGetBooleanv skipped because its output could not be staged."); return; }
+            }
+        };
+        if let Some(values) = values.as_mut() {
+            unsafe { gles.GetBooleanv(pname, values.as_mut_ptr()) };
+            if copy_values_to_guest(mem, params.cast(), values).is_none() {
+                log_once!("Warning: glGetBooleanv output could not be copied back to guest memory.");
+            }
+        } else {
+            unsafe { gles.GetBooleanv(pname, std::ptr::null_mut()) };
+        }
         unsafe { gles.GetBooleanv(pname, params) };
     });
 }
@@ -191,7 +204,20 @@ fn glGetFloatv(env: &mut Environment, pname: GLenum, params: MutPtr<GLfloat>) {
     assert_ne!(gles11::NUM_COMPRESSED_TEXTURE_FORMATS, pname);
     assert_ne!(gles11::COMPRESSED_TEXTURE_FORMATS, pname);
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at_mut(params, 16 /* upper bound */);
+        let mut values = if params.is_null() { None } else {
+            match stage_guest_values::<GLfloat>(mem, params.cast(), 16) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glGetFloatv skipped because its output could not be staged."); return; }
+            }
+        };
+        if let Some(values) = values.as_mut() {
+            unsafe { gles.GetFloatv(pname, values.as_mut_ptr()) };
+            if copy_values_to_guest(mem, params.cast(), values).is_none() {
+                log_once!("Warning: glGetFloatv output could not be copied back to guest memory.");
+            }
+        } else {
+            unsafe { gles.GetFloatv(pname, std::ptr::null_mut()) };
+        }
         unsafe { gles.GetFloatv(pname, params) };
     });
 }
@@ -266,13 +292,39 @@ fn glGetPointerv(env: &mut Environment, pname: GLenum, params: MutPtr<ConstVoidP
 }
 fn glGetTexEnviv(env: &mut Environment, target: GLenum, pname: GLenum, params: MutPtr<GLint>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at_mut(params, 16 /* upper bound */);
+        let mut values = if params.is_null() { None } else {
+            match stage_guest_values::<GLint>(mem, params.cast(), 16) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glGetTexEnviv skipped because its output could not be staged."); return; }
+            }
+        };
+        if let Some(values) = values.as_mut() {
+            unsafe { gles.GetTexEnviv(target, pname, values.as_mut_ptr()) };
+            if copy_values_to_guest(mem, params.cast(), values).is_none() {
+                log_once!("Warning: glGetTexEnviv output could not be copied back to guest memory.");
+            }
+        } else {
+            unsafe { gles.GetTexEnviv(target, pname, std::ptr::null_mut()) };
+        }
         unsafe { gles.GetTexEnviv(target, pname, params) };
     });
 }
 fn glGetTexEnvfv(env: &mut Environment, target: GLenum, pname: GLenum, params: MutPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at_mut(params, 16 /* upper bound */);
+        let mut values = if params.is_null() { None } else {
+            match stage_guest_values::<GLfloat>(mem, params.cast(), 16) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glGetTexEnvfv skipped because its output could not be staged."); return; }
+            }
+        };
+        if let Some(values) = values.as_mut() {
+            unsafe { gles.GetTexEnvfv(target, pname, values.as_mut_ptr()) };
+            if copy_values_to_guest(mem, params.cast(), values).is_none() {
+                log_once!("Warning: glGetTexEnvfv output could not be copied back to guest memory.");
+            }
+        } else {
+            unsafe { gles.GetTexEnvfv(target, pname, std::ptr::null_mut()) };
+        }
         unsafe { gles.GetTexEnvfv(target, pname, params) };
     });
 }
@@ -347,14 +399,24 @@ fn glColorMask(
 }
 fn glClipPlanef(env: &mut Environment, plane: GLenum, equation: ConstPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let equation = mem.ptr_at(equation, 4 /* upper bound */);
-        unsafe { gles.ClipPlanef(plane, equation) }
+        let values = if equation.is_null() { None } else {
+            match stage_guest_values::<GLfloat>(mem, equation.cast(), 4) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glClipPlanef skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        unsafe { gles.ClipPlanef(plane, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr())) }
     })
 }
 fn glClipPlanex(env: &mut Environment, plane: GLenum, equation: ConstPtr<GLfixed>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let equation = mem.ptr_at(equation, 4 /* upper bound */);
-        unsafe { gles.ClipPlanex(plane, equation) }
+        let values = if equation.is_null() { None } else {
+            match stage_guest_values::<GLfixed>(mem, equation.cast(), 4) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glClipPlanex skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        unsafe { gles.ClipPlanex(plane, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr())) }
     })
 }
 fn glCullFace(env: &mut Environment, mode: GLenum) {
@@ -459,14 +521,24 @@ fn glPointParameterx(env: &mut Environment, pname: GLenum, param: GLfixed) {
 }
 fn glPointParameterfv(env: &mut Environment, pname: GLenum, params: ConstPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at(params, 4 /* upper bound */);
-        unsafe { gles.PointParameterfv(pname, params) }
+        let values = if params.is_null() { None } else {
+            match stage_guest_values::<GLfloat>(mem, params.cast(), 4) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glPointParameterfv skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        unsafe { gles.PointParameterfv(pname, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr())) }
     })
 }
 fn glPointParameterxv(env: &mut Environment, pname: GLenum, params: ConstPtr<GLfixed>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at(params, 4 /* upper bound */);
-        unsafe { gles.PointParameterxv(pname, params) }
+        let values = if params.is_null() { None } else {
+            match stage_guest_values::<GLfixed>(mem, params.cast(), 4) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glPointParameterxv skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        unsafe { gles.PointParameterxv(pname, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr())) }
     })
 }
 
@@ -479,14 +551,24 @@ fn glFogx(env: &mut Environment, pname: GLenum, param: GLfixed) {
 }
 fn glFogfv(env: &mut Environment, pname: GLenum, params: ConstPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at(params, 4 /* upper bound */);
-        unsafe { gles.Fogfv(pname, params) }
+        let values = if params.is_null() { None } else {
+            match stage_guest_values::<GLfloat>(mem, params.cast(), 4) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glFogfv skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        unsafe { gles.Fogfv(pname, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr())) }
     })
 }
 fn glFogxv(env: &mut Environment, pname: GLenum, params: ConstPtr<GLfixed>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at(params, 4 /* upper bound */);
-        unsafe { gles.Fogxv(pname, params) }
+        let values = if params.is_null() { None } else {
+            match stage_guest_values::<GLfixed>(mem, params.cast(), 4) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glFogxv skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        unsafe { gles.Fogxv(pname, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr())) }
     })
 }
 fn glLightf(env: &mut Environment, light: GLenum, pname: GLenum, param: GLfloat) {
@@ -501,14 +583,24 @@ fn glLightx(env: &mut Environment, light: GLenum, pname: GLenum, param: GLfixed)
 }
 fn glLightfv(env: &mut Environment, light: GLenum, pname: GLenum, params: ConstPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at(params, 4 /* upper bound */);
-        unsafe { gles.Lightfv(light, pname, params) }
+        let values = if params.is_null() { None } else {
+            match stage_guest_values::<GLfloat>(mem, params.cast(), 4) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glLightfv skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        unsafe { gles.Lightfv(light, pname, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr())) }
     })
 }
 fn glLightxv(env: &mut Environment, light: GLenum, pname: GLenum, params: ConstPtr<GLfixed>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at(params, 4 /* upper bound */);
-        unsafe { gles.Lightxv(light, pname, params) }
+        let values = if params.is_null() { None } else {
+            match stage_guest_values::<GLfixed>(mem, params.cast(), 4) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glLightxv skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        unsafe { gles.Lightxv(light, pname, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr())) }
     })
 }
 fn glLightModelf(env: &mut Environment, pname: GLenum, param: GLfloat) {
@@ -519,14 +611,24 @@ fn glLightModelx(env: &mut Environment, pname: GLenum, param: GLfixed) {
 }
 fn glLightModelfv(env: &mut Environment, pname: GLenum, params: ConstPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at(params, 4 /* upper bound */);
-        unsafe { gles.LightModelfv(pname, params) }
+        let values = if params.is_null() { None } else {
+            match stage_guest_values::<GLfloat>(mem, params.cast(), 4) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glLightModelfv skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        unsafe { gles.LightModelfv(pname, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr())) }
     })
 }
 fn glLightModelxv(env: &mut Environment, pname: GLenum, params: ConstPtr<GLfixed>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at(params, 4 /* upper bound */);
-        unsafe { gles.LightModelxv(pname, params) }
+        let values = if params.is_null() { None } else {
+            match stage_guest_values::<GLfixed>(mem, params.cast(), 4) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glLightModelxv skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        unsafe { gles.LightModelxv(pname, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr())) }
     })
 }
 fn glMaterialf(env: &mut Environment, face: GLenum, pname: GLenum, param: GLfloat) {
@@ -541,14 +643,24 @@ fn glMaterialx(env: &mut Environment, face: GLenum, pname: GLenum, param: GLfixe
 }
 fn glMaterialfv(env: &mut Environment, face: GLenum, pname: GLenum, params: ConstPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at(params, 4 /* upper bound */);
-        unsafe { gles.Materialfv(face, pname, params) }
+        let values = if params.is_null() { None } else {
+            match stage_guest_values::<GLfloat>(mem, params.cast(), 4) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glMaterialfv skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        unsafe { gles.Materialfv(face, pname, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr())) }
     })
 }
 fn glMaterialxv(env: &mut Environment, face: GLenum, pname: GLenum, params: ConstPtr<GLfixed>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at(params, 4 /* upper bound */);
-        unsafe { gles.Materialxv(face, pname, params) }
+        let values = if params.is_null() { None } else {
+            match stage_guest_values::<GLfixed>(mem, params.cast(), 4) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glMaterialxv skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        unsafe { gles.Materialxv(face, pname, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr())) }
     })
 }
 
@@ -1599,26 +1711,38 @@ fn glLoadIdentity(env: &mut Environment) {
 }
 fn glLoadMatrixf(env: &mut Environment, m: ConstPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let m = mem.ptr_at(m, 16);
-        unsafe { gles.LoadMatrixf(m) };
+        let values = match stage_guest_values::<GLfloat>(mem, m.cast(), 16) {
+            Some(values) => values,
+            None => { log_once!("Warning: glLoadMatrixf skipped because its matrix could not be staged."); return; }
+        };
+        unsafe { gles.LoadMatrixf(values.as_ptr()) };
     });
 }
 fn glLoadMatrixx(env: &mut Environment, m: ConstPtr<GLfixed>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let m = mem.ptr_at(m, 16);
-        unsafe { gles.LoadMatrixx(m) };
+        let values = match stage_guest_values::<GLfixed>(mem, m.cast(), 16) {
+            Some(values) => values,
+            None => { log_once!("Warning: glLoadMatrixx skipped because its matrix could not be staged."); return; }
+        };
+        unsafe { gles.LoadMatrixx(values.as_ptr()) };
     });
 }
 fn glMultMatrixf(env: &mut Environment, m: ConstPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let m = mem.ptr_at(m, 16);
-        unsafe { gles.MultMatrixf(m) };
+        let values = match stage_guest_values::<GLfloat>(mem, m.cast(), 16) {
+            Some(values) => values,
+            None => { log_once!("Warning: glMultMatrixf skipped because its matrix could not be staged."); return; }
+        };
+        unsafe { gles.MultMatrixf(values.as_ptr()) };
     });
 }
 fn glMultMatrixx(env: &mut Environment, m: ConstPtr<GLfixed>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let m = mem.ptr_at(m, 16);
-        unsafe { gles.MultMatrixx(m) };
+        let values = match stage_guest_values::<GLfixed>(mem, m.cast(), 16) {
+            Some(values) => values,
+            None => { log_once!("Warning: glMultMatrixx skipped because its matrix could not be staged."); return; }
+        };
+        unsafe { gles.MultMatrixx(values.as_ptr()) };
     });
 }
 fn glPushMatrix(env: &mut Environment) {
@@ -1845,8 +1969,13 @@ fn glTexParameteriv(env: &mut Environment, target: GLenum, pname: GLenum, params
         return;
     }
     with_ctx_and_mem(env, |gles, mem| unsafe {
-        let params = mem.ptr_at(params, 1 /* upper bound */);
-        gles.TexParameteriv(target, pname, params)
+        let values = if params.is_null() { None } else {
+            match stage_guest_values::<GLint>(mem, params.cast(), 1) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glTexParameteriv skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        gles.TexParameteriv(target, pname, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr()))
     })
 }
 fn glTexParameterfv(
@@ -1860,8 +1989,13 @@ fn glTexParameterfv(
         return;
     }
     with_ctx_and_mem(env, |gles, mem| unsafe {
-        let params = mem.ptr_at(params, 1 /* upper bound */);
-        gles.TexParameterfv(target, pname, params)
+        let values = if params.is_null() { None } else {
+            match stage_guest_values::<GLfloat>(mem, params.cast(), 1) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glTexParameterfv skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        gles.TexParameterfv(target, pname, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr()))
     })
 }
 fn glTexParameterxv(
@@ -1875,8 +2009,13 @@ fn glTexParameterxv(
         return;
     }
     with_ctx_and_mem(env, |gles, mem| unsafe {
-        let params = mem.ptr_at(params, 1 /* upper bound */);
-        gles.TexParameterxv(target, pname, params)
+        let values = if params.is_null() { None } else {
+            match stage_guest_values::<GLfixed>(mem, params.cast(), 1) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glTexParameterxv skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        gles.TexParameterxv(target, pname, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr()))
     })
 }
 fn pixel_data_size(
@@ -2095,24 +2234,39 @@ fn glTexEnvfv(env: &mut Environment, target: GLenum, pname: GLenum, params: Cons
     );
     // TODO: GL_POINT_SPRITE_OES
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at(params, 4 /* upper bound */);
-        unsafe { gles.TexEnvfv(target, pname, params) }
+        let values = if params.is_null() { None } else {
+            match stage_guest_values::<GLfloat>(mem, params.cast(), 4) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glTexEnvfv skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        unsafe { gles.TexEnvfv(target, pname, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr())) }
     })
 }
 fn glTexEnvxv(env: &mut Environment, target: GLenum, pname: GLenum, params: ConstPtr<GLfixed>) {
     // TODO: GL_POINT_SPRITE_OES
     assert!(target == gles11::TEXTURE_ENV);
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at(params, 4 /* upper bound */);
-        unsafe { gles.TexEnvxv(target, pname, params) }
+        let values = if params.is_null() { None } else {
+            match stage_guest_values::<GLfixed>(mem, params.cast(), 4) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glTexEnvxv skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        unsafe { gles.TexEnvxv(target, pname, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr())) }
     })
 }
 fn glTexEnviv(env: &mut Environment, target: GLenum, pname: GLenum, params: ConstPtr<GLint>) {
     // TODO: GL_POINT_SPRITE_OES
     assert!(target == gles11::TEXTURE_ENV);
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at(params, 4 /* upper bound */);
-        unsafe { gles.TexEnviv(target, pname, params) }
+        let values = if params.is_null() { None } else {
+            match stage_guest_values::<GLint>(mem, params.cast(), 4) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glTexEnviv skipped because guest parameters could not be staged."); return; }
+            }
+        };
+        unsafe { gles.TexEnviv(target, pname, values.as_ref().map_or(std::ptr::null(), |v| v.as_ptr())) }
     })
 }
 
@@ -2249,7 +2403,20 @@ fn glGetFramebufferAttachmentParameterivOES(
     params: MutPtr<GLint>,
 ) {
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at_mut(params, 1);
+        let mut values = if params.is_null() { None } else {
+            match stage_guest_values::<GLint>(mem, params.cast(), 1) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glGetFramebufferAttachmentParameterivOES skipped because its output could not be staged."); return; }
+            }
+        };
+        if let Some(values) = values.as_mut() {
+            unsafe { gles.GetFramebufferAttachmentParameterivOES(target, attachment, pname, values.as_mut_ptr()) };
+            if copy_values_to_guest(mem, params.cast(), values).is_none() {
+                log_once!("Warning: glGetFramebufferAttachmentParameterivOES output could not be copied back to guest memory.");
+            }
+        } else {
+            unsafe { gles.GetFramebufferAttachmentParameterivOES(target, attachment, pname, std::ptr::null_mut()) };
+        }
         unsafe { gles.GetFramebufferAttachmentParameterivOES(target, attachment, pname, params) }
     })
 }
@@ -2261,7 +2428,21 @@ fn glGetRenderbufferParameterivOES(
 ) {
     let factor = env.options.scale_hack.get() as GLint;
     with_ctx_and_mem(env, |gles, mem| {
-        let params = mem.ptr_at_mut(params, 1);
+        let mut values = if params.is_null() { None } else {
+            match stage_guest_values::<GLint>(mem, params.cast(), 1) {
+                Some(values) => Some(values),
+                None => { log_once!("Warning: glGetRenderbufferParameterivOES skipped because its output could not be staged."); return; }
+            }
+        };
+        if let Some(values) = values.as_mut() {
+            unsafe { gles.GetRenderbufferParameterivOES(target, pname, values.as_mut_ptr()) };
+            if pname == gles11::RENDERBUFFER_WIDTH_OES || pname == gles11::RENDERBUFFER_HEIGHT_OES { values[0] /= factor; }
+            if copy_values_to_guest(mem, params.cast(), values).is_none() {
+                log_once!("Warning: glGetRenderbufferParameterivOES output could not be copied back to guest memory.");
+            }
+        } else {
+            unsafe { gles.GetRenderbufferParameterivOES(target, pname, std::ptr::null_mut()) };
+        }
         unsafe { gles.GetRenderbufferParameterivOES(target, pname, params) };
         // apply scale hack: scale down the reported size of the framebuffer,
         // assuming the framebuffer's true size is larger than it should be
