@@ -11,7 +11,7 @@
 //! raw pointers. Switching `Mem` to this backing is only safe after those
 //! interfaces have been migrated or given explicit page-staging semantics.
 
-use super::{GuestUSize, PAGE_SIZE};
+use super::{GuestUSize, SafeRead, SafeWrite, PAGE_SIZE};
 use std::collections::HashMap;
 
 const GUEST_ADDRESS_SPACE_SIZE: u64 = 1u64 << 32;
@@ -136,6 +136,34 @@ impl SparsePageStore {
         Some(())
     }
 
+    /// Read a scalar or guest pointer into aligned host-owned storage.
+    ///
+    /// The SafeRead contract guarantees that every possible byte pattern is a
+    /// valid value of T. The guest address may be unaligned, so bytes are
+    /// copied before the value is initialized.
+    pub(super) fn read<T: SafeRead>(&self, addr: GuestUSize) -> Option<T> {
+        let mut value = std::mem::MaybeUninit::<T>::uninit();
+        let output = unsafe {
+            std::slice::from_raw_parts_mut(
+                value.as_mut_ptr().cast::<u8>(),
+                std::mem::size_of::<T>(),
+            )
+        };
+        self.copy_from_guest(addr, output)?;
+        Some(unsafe { value.assume_init() })
+    }
+
+    /// Write a scalar or guest pointer without exposing page storage.
+    pub(super) fn write<T: SafeWrite>(&mut self, addr: GuestUSize, value: T) -> Option<()> {
+        let input = unsafe {
+            std::slice::from_raw_parts(
+                (&value as *const T).cast::<u8>(),
+                std::mem::size_of::<T>(),
+            )
+        };
+        self.copy_to_guest(addr, input)
+    }
+
     /// C-style memmove, including overlapping ranges and holes that read zero.
     pub(super) fn memmove(
         &mut self,
@@ -243,6 +271,27 @@ mod tests {
         memory.memmove(0x1000, 0x1011, (length - 17) as u32).unwrap();
         memory.copy_from_guest(0x1000, &mut output).unwrap();
         assert_eq!(output, expected);
+    }
+
+    #[test]
+    fn typed_reads_and_writes_support_unaligned_cross_page_values() {
+        let mut memory = SparsePageStore::new();
+        let address = PAGE_SIZE - 2;
+        let value = 0x1234_abcd_u32;
+
+        memory.write(address, value).unwrap();
+
+        assert_eq!(memory.read::<u32>(address), Some(value));
+        assert_eq!(memory.read::<u32>(address + 1), Some(0));
+        assert_eq!(memory.allocated_page_count(), 2);
+    }
+
+    #[test]
+    fn typed_access_rejects_ranges_past_the_guest_address_space() {
+        let mut memory = SparsePageStore::new();
+
+        assert_eq!(memory.read::<u16>(u32::MAX), None);
+        assert_eq!(memory.write(u32::MAX, 0x1234_u16), None);
     }
 
     #[test]
