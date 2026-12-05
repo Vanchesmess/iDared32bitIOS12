@@ -205,3 +205,23 @@ wrapper's estimator; other layouts are rejected safely. Pixel buffer objects,
 additional pixel-store state, compressed texture upload, and other remaining
 GLES pointer arguments still need separate review. This work is source-level
 only: no Rust tests or iOS build have been run.
+
+
+### GLES compressed textures and mapped buffers
+
+`glCompressedTexImage2D` now copies the compressed payload into a
+fallibly allocated host vector before calling native GLES. The GLES
+`glMapBufferOES` write-only path now copies the native mapping into guest
+memory through `copy_to_guest`, and `glUnmapBufferOES` stages guest edits
+through `copy_from_guest` before updating the native mapping. The mapping
+continues to support only the pre-existing `WRITE_ONLY_OES` access mode;
+read-only guest mapping semantics have not been added. Allocation/copy
+failures are handled without exposing the host mapping pointer to guest code.
+
+Generation/deletion arrays for buffers, textures, framebuffers, and
+renderbuffers now use temporary host-owned `GLuint` arrays with explicit
+guest copies. These changes reduce direct guest-memory pointer exposure but
+do not complete the GLES pointer audit: numerous scalar and parameter-array
+wrappers still use `ptr_at`/ `ptr_at_mut`, and client-array pointer
+translation still has intentionally retained pointer paths. No Rust tests
+or iOS build have been run.
