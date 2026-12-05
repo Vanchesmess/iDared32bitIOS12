@@ -106,12 +106,14 @@ fn memset_pattern_inner(
 ) {
     assert!(matches!(pattern_len, 4 | 8 | 16));
     let mut tmp = [0; 16];
-    tmp[..pattern_len as usize].copy_from_slice(env.mem.bytes_at(pattern.cast(), pattern_len));
+    env.mem
+        .copy_from_guest(pattern, &mut tmp[..pattern_len as usize])
+        .unwrap();
     let mut target: MutPtr<u8> = b.cast();
     for _ in 0..(len / pattern_len) {
         env.mem
-            .bytes_at_mut(target, pattern_len)
-            .copy_from_slice(&tmp[..pattern_len as usize]);
+            .copy_to_guest(target.cast_void(), &tmp[..pattern_len as usize])
+            .unwrap();
         target += pattern_len;
     }
     for i in 0..(len % pattern_len) {
