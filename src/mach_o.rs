@@ -405,9 +405,9 @@ impl MachO {
                             assert!(filesize <= vmsize);
 
                             let src = &bytes[fileoff..][..filesize as usize];
-                            let dst =
-                                into_mem.bytes_at_mut(Ptr::from_bits(vmaddr + slide), filesize);
-                            dst.copy_from_slice(src);
+                            into_mem
+                                .copy_to_guest(Ptr::from_bits(vmaddr + slide), src)
+                                .expect("Mach-O segment copy is outside guest memory");
                         }
                     }
 
