@@ -718,9 +718,10 @@ pub fn getcwd(env: &mut Environment, buf_ptr: MutPtr<u8>, buf_size: GuestUSize) 
         return Ptr::null();
     }
 
-    let buf = env.mem.bytes_at_mut(buf_ptr, res_size);
-    buf[..(res_size - 1) as usize].copy_from_slice(working_directory);
-    buf[(res_size - 1) as usize] = b'\0';
+    let mut output = Vec::with_capacity(res_size as usize);
+    output.extend_from_slice(working_directory);
+    output.push(b'\0');
+    env.mem.copy_to_guest(buf_ptr.cast(), &output).unwrap();
 
     log_dbg!(
         "getcwd({:?}, {:#x}) => {:?}, wrote {:?} ({:#x} bytes)",
@@ -936,7 +937,7 @@ fn truncate(env: &mut Environment, path_ptr: ConstPtr<u8>, len: off_t) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let path_string = match env.mem.cstr_at_utf8(path_ptr) {
+    let path_string = match env.mem.cstr_at_utf8_owned(path_ptr) {
         Ok(s) => s.to_owned(),
         Err(_) => {
             return -1; // TODO: set errno
