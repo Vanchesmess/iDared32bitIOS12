@@ -346,8 +346,8 @@ fn write_sockaddr(
     } else {
         let bytes: [u8; 16] = unsafe { std::mem::transmute(value) };
         env.mem
-            .bytes_at_mut(address.cast(), buffer_size)
-            .copy_from_slice(&bytes[..buffer_size as usize]);
+            .copy_to_guest(address.cast_void(), &bytes[..buffer_size as usize])
+            .expect("sockaddr destination is outside guest memory");
     }
     env.mem.write(address_len, size);
 }
@@ -1063,7 +1063,7 @@ fn recvfrom(
     );
     let dont_wait = flags & MSG_DONTWAIT != 0;
 
-    let (num_bytes_read, addr) = match type_ {
+    let (num_bytes_read, addr, received_bytes) = match type_ {
         SOCK_DGRAM => {
             let udp_socket = env
                 .libc_state
@@ -1074,8 +1074,8 @@ fn recvfrom(
                 .udp_socket
                 .as_ref()
                 .unwrap();
-            let buf = env.mem.bytes_at_mut(buffer.cast(), length);
-            let (read, addr) = match udp_socket.recv_from(buf) {
+            let mut buf = vec![0; length as usize];
+            let (read, addr) = match udp_socket.recv_from(&mut buf) {
                 Ok(n) => n,
                 Err(ref e) if e.kind() == io::ErrorKind::WouldBlock => {
                     if dont_wait || is_nonblocking(env, socket) {
@@ -1097,7 +1097,7 @@ fn recvfrom(
                 let guest_addr = sockaddr::from_sockaddr_v4(&addr);
                 write_sockaddr(env, address, address_len, guest_addr);
             }
-            (read, Ok(addr))
+            (read, Ok(addr), buf)
         }
         SOCK_STREAM => {
             assert!(address.is_null());
@@ -1111,8 +1111,8 @@ fn recvfrom(
                 .tcp_stream
                 .as_ref()
                 .unwrap();
-            let buf = env.mem.bytes_at_mut(buffer.cast(), length);
-            let read = match tcp_stream.read(buf) {
+            let mut buf = vec![0; length as usize];
+            let read = match tcp_stream.read(&mut buf) {
                 Ok(n) => n,
                 Err(ref e) if e.kind() == io::ErrorKind::ConnectionReset => {
                     set_errno(env, ECONNRESET);
@@ -1135,10 +1135,12 @@ fn recvfrom(
                 }
                 Err(e) => panic!("recvfrom: TCP socket {socket} encountered IO error: {e}"),
             };
-            (read, tcp_stream.peer_addr())
+            (read, tcp_stream.peer_addr(), buf)
         }
         _ => unreachable!(),
     };
+    env.mem.copy_to_guest(buffer.cast(), &received_bytes[..num_bytes_read])
+        .expect("recvfrom destination is outside guest memory");
     log_dbg!(
         "recvfrom: Socket {} received {} bytes from addr {:?}",
         socket,
@@ -1163,6 +1165,10 @@ fn send(
 
     assert_eq!(flags, 0); // TODO
 
+    let mut guest_bytes = vec![0; length as usize];
+    env.mem.copy_from_guest(buffer.cast(), &mut guest_bytes)
+        .expect("send source is outside guest memory");
+
     let num_bytes_written = match type_ {
         SOCK_STREAM => {
             let mut tcp_stream = env
@@ -1174,8 +1180,7 @@ fn send(
                 .tcp_stream
                 .as_ref()
                 .unwrap();
-            let buf = env.mem.bytes_at(buffer.cast(), length);
-            match tcp_stream.write(buf) {
+            match tcp_stream.write(&guest_bytes) {
                 Ok(written) => written,
                 Err(ref e) if e.kind() == io::ErrorKind::WouldBlock => {
                     if is_nonblocking(env, socket) {
@@ -1245,6 +1250,10 @@ fn sendto(
         return -1;
     }
 
+    let mut guest_bytes = vec![0; length as usize];
+    env.mem.copy_from_guest(buffer.cast(), &mut guest_bytes)
+        .expect("sendto source is outside guest memory");
+
     let num_bytes_written = match type_ {
         SOCK_DGRAM => {
             if State::get(env)
@@ -1287,8 +1296,7 @@ fn sendto(
             if socket_address.ip().is_broadcast() {
                 assert!(udp_socket.local_addr().unwrap().ip().is_unspecified());
             }
-            let buf = env.mem.bytes_at(buffer.cast(), length);
-            match udp_socket.send_to(buf, socket_address) {
+            match udp_socket.send_to(&guest_bytes, socket_address) {
                 Ok(written) => written,
                 Err(ref e) if e.kind() == io::ErrorKind::WouldBlock => {
                     if is_nonblocking(env, socket) {
