@@ -1,0 +1,226 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ */
+
+//! Sparse 32-bit guest-memory page storage.
+//!
+//! This is deliberately introduced independently of `Mem`: the current
+//! emulator still has call sites that require contiguous borrowed slices or
+//! raw pointers. Switching `Mem` to this backing is only safe after those
+//! interfaces have been migrated or given explicit page-staging semantics.
+
+use super::{GuestUSize, PAGE_SIZE};
+use std::collections::HashMap;
+
+const GUEST_ADDRESS_SPACE_SIZE: u64 = 1u64 << 32;
+
+/// A lazily allocated 4 KiB page store for the guest's 32-bit address space.
+///
+/// Missing pages read as zero. Pages are individually allocated and therefore
+/// never imply a 4 GiB contiguous host virtual-address reservation.
+#[derive(Default)]
+pub(super) struct SparsePageStore {
+    pages: HashMap<GuestUSize, Vec<u8>>,
+}
+
+impl SparsePageStore {
+    pub(super) fn new() -> Self {
+        Self::default()
+    }
+
+    fn checked_range(addr: GuestUSize, len: usize) -> Option<(u64, u64)> {
+        let start = u64::from(addr);
+        let end = start.checked_add(u64::try_from(len).ok()?)?;
+        (end <= GUEST_ADDRESS_SPACE_SIZE).then_some((start, end))
+    }
+
+    fn page_mut(&mut self, page_number: GuestUSize) -> Option<&mut [u8]> {
+        if !self.pages.contains_key(&page_number) {
+            self.pages.try_reserve(1).ok()?;
+            let mut page = Vec::new();
+            page.try_reserve_exact(PAGE_SIZE as usize).ok()?;
+            page.resize(PAGE_SIZE as usize, 0);
+            self.pages.insert(page_number, page);
+        }
+        self.pages.get_mut(&page_number).map(Vec::as_mut_slice)
+    }
+
+    pub(super) fn allocated_page_count(&self) -> usize {
+        self.pages.len()
+    }
+
+    /// Copy guest bytes into a host-owned buffer. Unallocated pages are zero.
+    pub(super) fn copy_from_guest(&self, addr: GuestUSize, dest: &mut [u8]) -> Option<()> {
+        let (mut cursor, end) = Self::checked_range(addr, dest.len())?;
+        let mut written = 0usize;
+
+        while cursor < end {
+            let page_number = (cursor / u64::from(PAGE_SIZE)) as GuestUSize;
+            let page_offset = (cursor % u64::from(PAGE_SIZE)) as usize;
+            let count = ((PAGE_SIZE as usize - page_offset) as u64)
+                .min(end - cursor) as usize;
+            let output = &mut dest[written..written + count];
+
+            if let Some(page) = self.pages.get(&page_number) {
+                output.copy_from_slice(&page[page_offset..page_offset + count]);
+            } else {
+                output.fill(0);
+            }
+
+            cursor += count as u64;
+            written += count;
+        }
+
+        Some(())
+    }
+
+    /// Copy host bytes into guest memory, allocating only pages that need
+    /// non-zero storage. Existing pages are updated even when writing zeros.
+    pub(super) fn copy_to_guest(&mut self, addr: GuestUSize, source: &[u8]) -> Option<()> {
+        let (mut cursor, end) = Self::checked_range(addr, source.len())?;
+        let mut consumed = 0usize;
+
+        while cursor < end {
+            let page_number = (cursor / u64::from(PAGE_SIZE)) as GuestUSize;
+            let page_offset = (cursor % u64::from(PAGE_SIZE)) as usize;
+            let count = ((PAGE_SIZE as usize - page_offset) as u64)
+                .min(end - cursor) as usize;
+            let input = &source[consumed..consumed + count];
+
+            if self.pages.contains_key(&page_number) || input.iter().any(|byte| *byte != 0) {
+                let page = self.page_mut(page_number)?;
+                page[page_offset..page_offset + count].copy_from_slice(input);
+            }
+
+            cursor += count as u64;
+            consumed += count;
+        }
+
+        Some(())
+    }
+
+    /// Fill a guest range. Zeroing an unallocated page does not allocate it.
+    /// Fully zero pages are released after the operation.
+    pub(super) fn fill_guest(
+        &mut self,
+        addr: GuestUSize,
+        len: GuestUSize,
+        value: u8,
+    ) -> Option<()> {
+        let (mut cursor, end) = Self::checked_range(addr, len as usize)?;
+
+        while cursor < end {
+            let page_number = (cursor / u64::from(PAGE_SIZE)) as GuestUSize;
+            let page_offset = (cursor % u64::from(PAGE_SIZE)) as usize;
+            let count = ((PAGE_SIZE as usize - page_offset) as u64)
+                .min(end - cursor) as usize;
+
+            if value != 0 || self.pages.contains_key(&page_number) {
+                let page = self.page_mut(page_number)?;
+                page[page_offset..page_offset + count].fill(value);
+            }
+
+            let release_page = self
+                .pages
+                .get(&page_number)
+                .is_some_and(|page| page.iter().all(|byte| *byte == 0));
+            if release_page {
+                self.pages.remove(&page_number);
+            }
+
+            cursor += count as u64;
+        }
+
+        Some(())
+    }
+
+    /// C-style memmove, including overlapping ranges and holes that read zero.
+    pub(super) fn memmove(
+        &mut self,
+        dest: GuestUSize,
+        src: GuestUSize,
+        len: GuestUSize,
+    ) -> Option<()> {
+        Self::checked_range(src, len as usize)?;
+        Self::checked_range(dest, len as usize)?;
+
+        let mut staged = Vec::new();
+        staged.try_reserve_exact(len as usize).ok()?;
+        staged.resize(len as usize, 0);
+        self.copy_from_guest(src, &mut staged)?;
+        self.copy_to_guest(dest, &staged)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SparsePageStore;
+    use crate::mem::PAGE_SIZE;
+
+    #[test]
+    fn missing_pages_read_as_zero_without_allocation() {
+        let memory = SparsePageStore::new();
+        let mut output = [0xff; 32];
+
+        memory.copy_from_guest(0x1234, &mut output).unwrap();
+
+        assert_eq!(output, [0; 32]);
+        assert_eq!(memory.allocated_page_count(), 0);
+    }
+
+    #[test]
+    fn copy_round_trips_across_page_boundary() {
+        let mut memory = SparsePageStore::new();
+        let input = [0x5a; 32];
+        let address = PAGE_SIZE - 8;
+
+        memory.copy_to_guest(address, &input).unwrap();
+
+        let mut output = [0; 32];
+        memory.copy_from_guest(address, &mut output).unwrap();
+
+        assert_eq!(output, input);
+        assert_eq!(memory.allocated_page_count(), 2);
+    }
+
+    #[test]
+    fn zero_writes_do_not_allocate_and_zeroing_releases_pages() {
+        let mut memory = SparsePageStore::new();
+
+        memory.copy_to_guest(0x2000, &[0; 64]).unwrap();
+        assert_eq!(memory.allocated_page_count(), 0);
+
+        memory.copy_to_guest(0x2000, &[1; 64]).unwrap();
+        assert_eq!(memory.allocated_page_count(), 1);
+
+        memory.fill_guest(0x2000, 64, 0).unwrap();
+        assert_eq!(memory.allocated_page_count(), 0);
+    }
+
+    #[test]
+    fn overlapping_memmove_matches_c_semantics() {
+        let mut memory = SparsePageStore::new();
+        memory.copy_to_guest(0x100, b"abcdefgh").unwrap();
+
+        memory.memmove(0x102, 0x100, 6).unwrap();
+
+        let mut output = [0; 8];
+        memory.copy_from_guest(0x100, &mut output).unwrap();
+        assert_eq!(&output, b"ababcdef");
+    }
+
+    #[test]
+    fn final_guest_byte_is_addressable_but_wrapping_ranges_are_rejected() {
+        let mut memory = SparsePageStore::new();
+
+        memory.copy_to_guest(u32::MAX, &[0x7f]).unwrap();
+        let mut output = [0];
+        memory.copy_from_guest(u32::MAX, &mut output).unwrap();
+
+        assert_eq!(output, [0x7f]);
+        assert!(memory.copy_to_guest(u32::MAX, &[1, 2]).is_none());
+        assert!(memory.copy_from_guest(u32::MAX, &mut [0; 2]).is_none());
+    }
+}
