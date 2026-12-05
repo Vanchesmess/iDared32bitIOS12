@@ -58,7 +58,7 @@ pub(super) fn opendir(env: &mut Environment, filename: ConstPtr<u8>) -> MutPtr<D
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let path_string = env.mem.cstr_at_utf8(filename).unwrap().to_owned();
+    let path_string = env.mem.cstr_at_utf8_owned(filename).unwrap().to_owned();
     log_dbg!("opendir: filename {}", path_string);
     let guest_path = GuestPath::new(&path_string);
     let is_dir = env.fs.is_dir(guest_path);
