@@ -23,6 +23,7 @@
 		E36F8FD52DD1B14F00950EF2 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FD42DD1B14F00950EF2 /* QuartzCore.framework */; };
 		E36F8FD72DD1B16400950EF2 /* libc++.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FD62DD1B16400950EF2 /* libc++.tbd */; };
 		E36F8FD92DD1B17400950EF2 /* libiconv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FD82DD1B17400950EF2 /* libiconv.tbd */; };
+		E36F8FE02DD1B20000950EF2 /* CoreHaptics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FE12DD1B20000950EF2 /* CoreHaptics.framework */; settings = {ATTRIBUTES = (Weak, ); }; };
 		E36F91AC2DD1BCF600950EF2 /* Fonts in Resources */ = {isa = PBXBuildFile; fileRef = E36F91AB2DD1BCF300950EF2 /* Fonts */; };
 		E3FACE0000000000000020 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = E3FACE0000000000000010 /* README.md */; };
 		E3FACE0000000000000021 /* COPYING.libgcc in Resources */ = {isa = PBXBuildFile; fileRef = E3FACE0000000000000011 /* COPYING.libgcc */; };
@@ -51,6 +52,7 @@
 		E36F8FD42DD1B14F00950EF2 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
 		E36F8FD62DD1B16400950EF2 /* libc++.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = "libc++.tbd"; path = "usr/lib/libc++.tbd"; sourceTree = SDKROOT; };
 		E36F8FD82DD1B17400950EF2 /* libiconv.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libiconv.tbd; path = usr/lib/libiconv.tbd; sourceTree = SDKROOT; };
+		E36F8FE12DD1B20000950EF2 /* CoreHaptics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreHaptics.framework; path = System/Library/Frameworks/CoreHaptics.framework; sourceTree = SDKROOT; };
 		E36F91AB2DD1BCF300950EF2 /* Fonts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Fonts; sourceTree = SOURCE_ROOT; };
 		E3A46EC32DD1A44100619FED /* iDared 32bit.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "iDared 32bit.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		E3A46EDD2DD1A79A00619FED /* SDL.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = SDL.xcodeproj; path = ../vendor/SDL/Xcode/SDL/SDL.xcodeproj; sourceTree = "<absolute>"; };
@@ -97,6 +99,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E36F8FD92DD1B17400950EF2 /* libiconv.tbd in Frameworks */,
+				E36F8FE02DD1B20000950EF2 /* CoreHaptics.framework in Frameworks */,
 				E36F8FD72DD1B16400950EF2 /* libc++.tbd in Frameworks */,
 				E36F8FD52DD1B14F00950EF2 /* QuartzCore.framework in Frameworks */,
 				E36F8FD32DD1B13C00950EF2 /* CoreMotion.framework in Frameworks */,
@@ -129,6 +132,7 @@
 			children = (
 				4F5818482F84076100018CE3 /* libiDared32bit_static.a */,
 				E36F8FD82DD1B17400950EF2 /* libiconv.tbd */,
+				E36F8FE12DD1B20000950EF2 /* CoreHaptics.framework */,
 				E36F8FD62DD1B16400950EF2 /* libc++.tbd */,
 				E36F8FD42DD1B14F00950EF2 /* QuartzCore.framework */,
 				E36F8FD22DD1B13C00950EF2 /* CoreMotion.framework */,
