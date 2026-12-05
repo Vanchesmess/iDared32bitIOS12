@@ -2429,7 +2429,7 @@ pub fn get_bytes_buffer_inner(
     } else {
         src_bytes.len()
     };
-    if buffer_size as usize < src_len {
+    if (buffer_size as usize) < src_len {
         return false;
     }
 
