@@ -695,7 +695,14 @@ fn glBufferSubData(
             return;
         }
         if data.is_null() {
-            log_once!("Warning: glBufferSubData skipped because its guest data pointer is null.");
+            unsafe {
+                gles.BufferSubData(
+                    target,
+                    offset as HostGLintptr,
+                    size as HostGLsizeiptr,
+                    std::ptr::null(),
+                )
+            };
             return;
         }
         let size = match usize::try_from(size) {
