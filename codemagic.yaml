@@ -53,7 +53,7 @@ workflows:
             -configuration Release \
             -sdk iphoneos \
             -arch arm64 \
-            -derivedDataPath "$CM_BUILD_DIR/build/core" \
+            -buildRoot "$CM_BUILD_DIR/build/core/Build" \
             IPHONEOS_DEPLOYMENT_TARGET=12.0 \
             build 2>&1 | tee "$CM_BUILD_DIR/build/core-build.log"
 
@@ -76,7 +76,7 @@ workflows:
             -configuration Release \
             -sdk iphoneos \
             -arch arm64 \
-            -derivedDataPath "$APP_DERIVED" \
+            -buildRoot "$APP_DERIVED/Build" \
             IPHONEOS_DEPLOYMENT_TARGET=12.0 \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
