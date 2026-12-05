@@ -296,16 +296,14 @@ impl GdbServer {
                     let addr = GuestUSize::from_str_radix(addr, 16).unwrap();
                     let length = GuestUSize::from_str_radix(length, 16).unwrap();
                     let mut packet = String::with_capacity(length as usize * 2);
-                    match env.mem.get_bytes_fallible(Ptr::from_bits(addr), length) {
-                        Some(data) => {
-                            for byte in data {
-                                write!(packet, "{byte:02x}").unwrap();
-                            }
+                    let mut data = vec![0; length as usize];
+                    if env.mem.copy_from_guest(Ptr::from_bits(addr), &mut data).is_some() {
+                        for byte in data {
+                            write!(packet, "{byte:02x}").unwrap();
                         }
-                        None => {
-                            // Error 0
-                            write!(packet, "E00").unwrap()
-                        }
+                    } else {
+                        // Error 0
+                        write!(packet, "E00").unwrap()
                     }
                     self.send_packet(&packet);
                 }
@@ -317,17 +315,16 @@ impl GdbServer {
                     let length = GuestUSize::from_str_radix(length, 16).unwrap();
                     assert!(data.len() == length as usize * 2);
 
-                    match env.mem.get_bytes_fallible_mut(Ptr::from_bits(addr), length) {
-                        Some(dest) => {
-                            for i in 0..(length as usize) {
-                                let byte = &data[i * 2..][..2];
-                                let byte = u8::from_str_radix(byte, 16).unwrap();
-                                dest[i] = byte;
-                            }
-                            // Important for e.g. software breakpoints.
-                            env.cpu.invalidate_cache_range(addr, length);
-                            self.send_packet("OK");
-                        }
+                    let mut dest = vec![0; length as usize];
+                    for i in 0..(length as usize) {
+                        let byte = &data[i * 2..][..2];
+                        dest[i] = u8::from_str_radix(byte, 16).unwrap();
+                    }
+                    if env.mem.copy_to_guest(Ptr::from_bits(addr), &dest).is_some() {
+                        // Important for e.g. software breakpoints.
+                        env.cpu.invalidate_cache_range(addr, length);
+                        self.send_packet("OK");
+                    }
                         None => {
                             // Error 0
                             self.send_packet("E00");
