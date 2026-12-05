@@ -909,6 +909,46 @@ mod client_array_span_tests {
 
 }
 
+// Copy an element-buffer range while it is mapped read-only. The offset
+// supplied to glDrawElements is a byte offset when an EBO is bound.
+fn copy_element_buffer_range(
+    gles: &mut dyn GLES,
+    offset: usize,
+    length: usize,
+) -> Option<Vec<u8>> {
+    const READ_ONLY_OES: GLenum = 0x88B8;
+    unsafe {
+        let mut buffer_size = 0;
+        gles.GetBufferParameteriv(
+            gles11::ELEMENT_ARRAY_BUFFER,
+            gles11::BUFFER_SIZE,
+            &mut buffer_size,
+        );
+        let buffer_size = usize::try_from(buffer_size).ok()?;
+        let end = offset.checked_add(length)?;
+        if end > buffer_size {
+            return None;
+        }
+
+        let mapped = gles.MapBufferOES(gles11::ELEMENT_ARRAY_BUFFER, READ_ONLY_OES);
+        if mapped.is_null() {
+            return None;
+        }
+
+        let mut copy = Vec::new();
+        if copy.try_reserve_exact(length).is_err() {
+            gles.UnmapBufferOES(gles11::ELEMENT_ARRAY_BUFFER);
+            return None;
+        }
+        let source = std::slice::from_raw_parts((mapped as *const u8).add(offset), length);
+        copy.extend_from_slice(source);
+        if gles.UnmapBufferOES(gles11::ELEMENT_ARRAY_BUFFER) == gles11::FALSE {
+            return None;
+        }
+        Some(copy)
+    }
+}
+
 // GLES 1.x glDrawElements accepts only unsigned byte or unsigned short
 // indices. Unsigned-int indices are not part of the GLES 1.1 API.
 fn client_index_size(type_: GLenum) -> Option<usize> {
@@ -1141,20 +1181,104 @@ fn glDrawElements(
         gles.GetIntegerv(gles11::ELEMENT_ARRAY_BUFFER_BINDING, &mut element_array_buffer);
 
         if element_array_buffer != 0 {
-            if has_enabled_client_memory_arrays(gles) {
-                log_once!(
-                    "Warning: skipping glDrawElements with an element buffer and guest client arrays; EBO index readback is not implemented yet."
+            if !has_enabled_client_memory_arrays(gles) {
+                let index_pointer = translate_pointer_or_offset_to_host(
+                    gles,
+                    mem,
+                    indices,
+                    gles11::ELEMENT_ARRAY_BUFFER_BINDING,
                 );
+                gles.DrawElements(mode, count, type_, index_pointer);
                 restore_fog_state_values(gles, fog_state_backup);
                 return;
             }
-            let index_pointer = translate_pointer_or_offset_to_host(
+
+            // EBO + client arrays: read just the index range to determine
+            // which guest vertices must be staged. The actual draw continues
+            // to use the original EBO and byte offset.
+            if count <= 0 {
+                gles.DrawElements(mode, count, type_, indices.to_bits() as *const GLvoid);
+                restore_fog_state_values(gles, fog_state_backup);
+                return;
+            }
+            let index_width = match client_index_size(type_) {
+                Some(width) => width,
+                None => {
+                    gles.DrawElements(mode, count, type_, indices.to_bits() as *const GLvoid);
+                    restore_fog_state_values(gles, fog_state_backup);
+                    return;
+                }
+            };
+            let index_bytes = match (count as usize).checked_mul(index_width) {
+                Some(size) if size <= MAX_CLIENT_ARRAY_STAGING_BYTES => size,
+                _ => {
+                    log_once!("Warning: skipping EBO glDrawElements because its index range is too large.");
+                    restore_fog_state_values(gles, fog_state_backup);
+                    return;
+                }
+            };
+            let index_offset = indices.to_bits() as usize;
+            let staged_indices = match copy_element_buffer_range(gles, index_offset, index_bytes) {
+                Some(copy) => copy,
+                None => {
+                    log_once!("Warning: skipping EBO glDrawElements because its index data could not be mapped and read safely.");
+                    restore_fog_state_values(gles, fog_state_backup);
+                    return;
+                }
+            };
+            let max_index = match max_client_index(type_, &staged_indices) {
+                Some(index) => index,
+                None => {
+                    restore_fog_state_values(gles, fog_state_backup);
+                    return;
+                }
+            };
+            let vertex_count = (max_index + 1) as GLsizei;
+            let staged_arrays = match stage_client_arrays_for_draw(
                 gles,
                 mem,
-                indices,
-                gles11::ELEMENT_ARRAY_BUFFER_BINDING,
-            );
-            gles.DrawElements(mode, count, type_, index_pointer);
+                &states,
+                0,
+                vertex_count,
+                MAX_CLIENT_ARRAY_STAGING_BYTES - index_bytes,
+            ) {
+                Some(staged) => staged,
+                None => {
+                    log_once!("Warning: skipping EBO glDrawElements because an enabled guest client array could not be staged safely.");
+                    restore_fog_state_values(gles, fog_state_backup);
+                    return;
+                }
+            };
+
+            let mut old_array_buffer = 0;
+            let mut old_client_texture = gles11::TEXTURE0 as GLint;
+            gles.GetIntegerv(gles11::ARRAY_BUFFER_BINDING, &mut old_array_buffer);
+            gles.GetIntegerv(gles11::CLIENT_ACTIVE_TEXTURE, &mut old_client_texture);
+            gles.BindBuffer(gles11::ARRAY_BUFFER, 0);
+            for (texture_unit, array, state, data) in &staged_arrays {
+                if *array == gles11::TEXTURE_COORD_ARRAY {
+                    gles.ClientActiveTexture(*texture_unit);
+                }
+                set_client_array_pointer(gles, *array, *state, data.as_ptr().cast());
+            }
+
+            // Keep the EBO bound: indices remains an offset into its store.
+            gles.DrawElements(mode, count, type_, indices.to_bits() as *const GLvoid);
+
+            for (texture_unit, array, state, _) in &staged_arrays {
+                if *array == gles11::TEXTURE_COORD_ARRAY {
+                    gles.ClientActiveTexture(*texture_unit);
+                }
+                let original = translate_pointer_or_offset_to_host(
+                    gles,
+                    mem,
+                    state.pointer,
+                    gles11::ARRAY_BUFFER_BINDING,
+                );
+                set_client_array_pointer(gles, *array, *state, original);
+            }
+            gles.BindBuffer(gles11::ARRAY_BUFFER, old_array_buffer as GLuint);
+            gles.ClientActiveTexture(old_client_texture as GLenum);
             restore_fog_state_values(gles, fog_state_backup);
             return;
         }
