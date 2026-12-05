@@ -15,6 +15,14 @@ workflows:
           git submodule update --init --recursive
           git submodule status --recursive
 
+      - name: Install CMake
+        script: |
+          set -euo pipefail
+          if ! command -v cmake >/dev/null 2>&1; then
+            brew install cmake
+          fi
+          cmake --version
+
       - name: Install Rust toolchain
         script: |
           set -euo pipefail
