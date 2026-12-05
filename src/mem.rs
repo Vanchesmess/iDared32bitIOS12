@@ -733,8 +733,8 @@ impl Mem {
         let freed = self.vm_allocator.deallocate(ptr.to_bits(), size);
         // VM allocations are always 0 initialized.
         // TODO: Can this be done with vm_advise/equivalents
-        self.bytes_at_mut(Ptr::from_bits(freed.base), freed.size.get())
-            .fill(0);
+        self.fill_guest(Ptr::from_bits(freed.base).cast(), freed.size.get(), 0)
+            .unwrap();
     }
 
     /// Allocate memory large enough for a value of type `T` and write the value
