@@ -267,7 +267,7 @@ fn getenv(env: &mut Environment, name: ConstPtr<u8>) -> MutPtr<u8> {
         log!(
             "Warning: getenv() for {:?} ({:?}) unhandled",
             name,
-            std::str::from_utf8(name_cstr)
+            std::str::from_utf8(&name_cstr)
         );
         return Ptr::null();
     };
@@ -597,7 +597,7 @@ fn realpath(
     let file_name_str = env.mem.cstr_at_utf8_owned(file_name).unwrap();
     // TOD0: resolve symbolic links
     let resolved = resolve_path(
-        GuestPath::new(file_name_str),
+        GuestPath::new(&file_name_str),
         Some(env.fs.working_directory()),
     );
     let result = format!("/{}", resolved.join("/"));
