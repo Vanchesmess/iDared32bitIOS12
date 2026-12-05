@@ -44,6 +44,14 @@ The iOS 12 branch's `EAGLContext renderbufferStorage:fromDrawable:` previously a
 
 This is a small API-semantics backport, not a wholesale EAGL replacement. Static source verification confirms the nil assertion is gone and the new branch is present. **It has not been compiled or run yet.**
 
+A second isolated backport is committed:
+
+Commit: `5a487c5` — `fix(openal): implement alcGetIntegerv`
+
+The iOS 12 branch previously had `alcGetIntegerv` as `todo!()`, so any guest call would panic the host. The port now validates the output pointer and count, forwards the query to OpenAL Soft, copies the returned integer array into guest memory, and logs the result. This follows HyperHLE's implementation pattern while keeping the existing OpenAL state and host backend.
+
+Static source verification confirms the former `todo!()` is replaced. **This change has not been compiled or exercised on-device.** Large positive counts and invalid guest memory still need runtime validation.
+
 ## South Park-specific priorities
 
 The target is the original ARMv7-only South Park Mega Millionaire iOS app (bundle `com.mrgoodliving.SouthPark3-iPad`, version 1.4.0) on iPad Air 1 / iOS 12.5.8.
