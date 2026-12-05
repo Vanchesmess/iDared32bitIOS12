@@ -90,7 +90,7 @@ fn getaddrinfo(
     assert!(hint.ai_next.is_null());
 
     let mut addr_info = hint;
-    let port: u16 = env.mem.cstr_at_utf8(serv_name).unwrap().parse().unwrap();
+    let port: u16 = env.mem.cstr_at_utf8_owned(serv_name).unwrap().parse().unwrap();
     log_dbg!("getaddrinfo: port {}", port);
     let addr = sockaddr::from_ipv4_parts([0; 4], port);
 
@@ -114,7 +114,7 @@ fn freeaddrinfo(env: &mut Environment, addrinfo: MutPtr<addrinfo>) {
 }
 
 fn gethostbyname(env: &mut Environment, name: ConstPtr<u8>) -> MutPtr<hostent> {
-    let name_str = env.mem.cstr_at_utf8(name).unwrap();
+    let name_str = env.mem.cstr_at_utf8_owned(name).unwrap();
     // A numeric address needs no lookup, so it works even in airplane mode.
     let Ok(ip) = name_str.parse::<std::net::Ipv4Addr>() else {
         log!("TODO: gethostbyname({:?} \"{}\") => NULL", name, name_str);
@@ -138,10 +138,9 @@ fn gethostbyname(env: &mut Environment, name: ConstPtr<u8>) -> MutPtr<hostent> {
     env.mem.write(aliases, Ptr::null());
     env.mem.write(addr_list, addr);
     env.mem.write(addr_list + 1, Ptr::null());
-    env.mem.bytes_at_mut(addr, 4).copy_from_slice(&ip.octets());
-    let name_bytes = env.mem.bytes_at_mut(h_name, 16);
-    name_bytes.fill(0);
-    name_bytes[..name_str.len()].copy_from_slice(name_str.as_bytes());
+    env.mem.copy_to_guest(addr.cast_void(), &ip.octets()).unwrap();
+    env.mem.fill_guest(h_name.cast(), 16, 0).unwrap();
+    env.mem.copy_to_guest(h_name.cast_void(), name_str.as_bytes()).unwrap();
     let entry = hostent {
         h_name,
         h_aliases: aliases,
