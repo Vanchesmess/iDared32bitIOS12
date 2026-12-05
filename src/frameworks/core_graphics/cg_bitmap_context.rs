@@ -162,7 +162,7 @@ pub fn CGBitmapContextCreateImage(env: &mut Environment, context: CGContextRef) 
     let (r, g, b, a) = pixel_offsets(&bitmap_data);
     let row_byte_count = bitmap_data.bytes_per_row * bitmap_data.height;
     let mut row_bytes = vec![0; row_byte_count as usize];
-    env.mem.copy_from_guest(bitmap_data.data.cast(), &mut row_bytes)
+    env.mem.copy_from_guest(bitmap_data.data.cast_const().cast(), &mut row_bytes)
         .expect("CGBitmapContext pixels are outside guest memory");
     let mut pixels = Vec::with_capacity((bitmap_data.width * bitmap_data.height * 4) as usize);
     // A 0x0 context has no rows (and may have 0 bytes per row).
@@ -248,7 +248,7 @@ fn bytes_per_pixel(data: &CGBitmapContextData) -> GuestUSize {
 fn get_pixels(data: &CGBitmapContextData, mem: &Mem) -> Vec<u8> {
     let pixel_data_size = data.height.checked_mul(data.bytes_per_row).unwrap();
     let mut pixels = vec![0; pixel_data_size as usize];
-    mem.copy_from_guest(data.data.cast(), &mut pixels)
+    mem.copy_from_guest(data.data.cast_const().cast(), &mut pixels)
         .expect("CGBitmapContext pixels are outside guest memory");
     pixels
 }
