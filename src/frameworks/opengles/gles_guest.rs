@@ -573,6 +573,14 @@ fn glDeleteBuffers(env: &mut Environment, n: GLsizei, buffers: ConstPtr<GLuint>)
 fn glBindBuffer(env: &mut Environment, target: GLenum, buffer: GLuint) {
     with_ctx_and_mem(env, |gles, _mem| unsafe { gles.BindBuffer(target, buffer) })
 }
+fn copy_guest_bytes(mem: &Mem, source: ConstVoidPtr, size: usize) -> Option<Vec<u8>> {
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(size).ok()?;
+    bytes.resize(size, 0);
+    mem.copy_from_guest(source.cast(), &mut bytes)?;
+    Some(bytes)
+}
+
 fn glBufferData(
     env: &mut Environment,
     target: GLenum,
@@ -580,14 +588,30 @@ fn glBufferData(
     data: ConstPtr<GLvoid>,
     usage: GLenum,
 ) {
-    with_ctx_and_mem(env, |gles, mem| unsafe {
-        let data = if data.is_null() {
-            std::ptr::null()
+    with_ctx_and_mem(env, |gles, mem| {
+        if size < 0 {
+            unsafe { gles.BufferData(target, size as HostGLsizeiptr, std::ptr::null(), usage) };
+            return;
+        }
+        let staged = if data.is_null() {
+            None
         } else {
-            mem.ptr_at(data.cast::<u8>(), size.try_into().unwrap())
-                .cast()
+            let size = match usize::try_from(size) {
+                Ok(size) => size,
+                Err(_) => return,
+            };
+            match copy_guest_bytes(mem, data.cast(), size) {
+                Some(bytes) => Some(bytes),
+                None => {
+                    log_once!("Warning: glBufferData skipped because guest data could not be staged.");
+                    return;
+                }
+            }
         };
-        gles.BufferData(target, size as HostGLsizeiptr, data, usage)
+        let host_data = staged
+            .as_ref()
+            .map_or(std::ptr::null(), |bytes| bytes.as_ptr().cast::<GLvoid>());
+        unsafe { gles.BufferData(target, size as HostGLsizeiptr, host_data, usage) };
     })
 }
 
@@ -598,14 +622,48 @@ fn glBufferSubData(
     size: GuestGLsizeiptr,
     data: ConstPtr<GLvoid>,
 ) {
-    with_ctx_and_mem(env, |gles, mem| unsafe {
-        let data = if data.is_null() {
-            std::ptr::null()
-        } else {
-            mem.ptr_at(data.cast::<u8>(), size.try_into().unwrap())
-                .cast()
+    with_ctx_and_mem(env, |gles, mem| {
+        if size < 0 || offset < 0 {
+            unsafe {
+                gles.BufferSubData(
+                    target,
+                    offset as HostGLintptr,
+                    size as HostGLsizeiptr,
+                    std::ptr::null(),
+                )
+            };
+            return;
+        }
+        if data.is_null() {
+            unsafe {
+                gles.BufferSubData(
+                    target,
+                    offset as HostGLintptr,
+                    size as HostGLsizeiptr,
+                    std::ptr::null(),
+                )
+            };
+            return;
+        }
+        let size = match usize::try_from(size) {
+            Ok(size) => size,
+            Err(_) => return,
         };
-        gles.BufferSubData(target, offset as HostGLintptr, size as HostGLsizeiptr, data)
+        let staged = match copy_guest_bytes(mem, data.cast(), size) {
+            Some(bytes) => bytes,
+            None => {
+                log_once!("Warning: glBufferSubData skipped because guest data could not be staged.");
+                return;
+            }
+        };
+        unsafe {
+            gles.BufferSubData(
+                target,
+                offset as HostGLintptr,
+                size as HostGLsizeiptr,
+                staged.as_ptr().cast(),
+            )
+        };
     })
 }
 
