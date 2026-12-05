@@ -29,7 +29,7 @@ fn strtok(env: &mut Environment, s: MutPtr<u8>, sep: ConstPtr<u8>) -> MutPtr<u8>
         s
     };
 
-    let sep = env.mem.cstr_at(sep);
+    let sep = env.mem.cstr_at_owned(sep);
 
     let mut token_start = s;
     loop {
