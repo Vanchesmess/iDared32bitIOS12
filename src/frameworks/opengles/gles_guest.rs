@@ -911,7 +911,12 @@ mod client_array_span_tests {
 
 // Copy an element-buffer range while it is mapped read-only. The offset
 // supplied to glDrawElements is a byte offset when an EBO is bound.
-fn checked_buffer_range_end(offset: usize, length: usize, buffer_size: usize) -> Option<usize> {\n    let end = offset.checked_add(length)?;\n    (end <= buffer_size).then_some(end)\n}\n\nfn copy_element_buffer_range(
+fn checked_buffer_range_end(offset: usize, length: usize, buffer_size: usize) -> Option<usize> {
+    let end = offset.checked_add(length)?;
+    (end <= buffer_size).then_some(end)
+}
+
+fn copy_element_buffer_range(
     gles: &mut dyn GLES,
     offset: usize,
     length: usize,
@@ -1194,7 +1199,13 @@ fn glDrawElements(
         let mut element_array_buffer = 0;
         gles.GetIntegerv(gles11::ELEMENT_ARRAY_BUFFER_BINDING, &mut element_array_buffer);
 
-        if element_array_buffer != 0 {\n            let ebo_index_pointer = translate_pointer_or_offset_to_host(\n                gles,\n                mem,\n                indices,\n                gles11::ELEMENT_ARRAY_BUFFER_BINDING,\n            );
+        if element_array_buffer != 0 {
+            let ebo_index_pointer = translate_pointer_or_offset_to_host(
+                gles,
+                mem,
+                indices,
+                gles11::ELEMENT_ARRAY_BUFFER_BINDING,
+            );
             if !has_enabled_client_memory_arrays(gles) {
                 gles.DrawElements(mode, count, type_, ebo_index_pointer);
                 restore_fog_state_values(gles, fog_state_backup);
@@ -1271,7 +1282,7 @@ fn glDrawElements(
             }
 
             // Keep the EBO bound: indices remains an offset into its store.
-            gles.DrawElements(mode, count, type_, indices.to_bits() as *const GLvoid);
+            gles.DrawElements(mode, count, type_, ebo_index_pointer);
 
             for (texture_unit, array, state, _) in &staged_arrays {
                 if *array == gles11::TEXTURE_COORD_ARRAY {
