@@ -288,7 +288,7 @@ static inline void ARMStep(struct ARMCore* cpu) {
 	uint32_t opcode = cpu->prefetch[0];
 	cpu->prefetch[0] = cpu->prefetch[1];
 	cpu->gprs[ARM_PC] += WORD_SIZE_ARM;
-	LOAD_32(cpu->prefetch[1], cpu->gprs[ARM_PC] & cpu->memory.activeMask, cpu->memory.activeRegion);
+	cpu->prefetch[1] = ARMFetch32(cpu, cpu->gprs[ARM_PC]);
 
 	unsigned condition = opcode >> 28;
 	if (condition == 0xF) {
@@ -338,7 +338,7 @@ static void ThumbStepIT(struct ARMCore* cpu, unsigned opcode) {
 		if (opcode >= 0xE800) {
 			cpu->prefetch[0] = cpu->prefetch[1];
 			cpu->gprs[ARM_PC] += WORD_SIZE_THUMB;
-			LOAD_16(cpu->prefetch[1], cpu->gprs[ARM_PC] & cpu->memory.activeMask, cpu->memory.activeRegion);
+			cpu->prefetch[1] = ARMFetch16(cpu, cpu->gprs[ARM_PC]);
 		}
 		cpu->cycles += 1 + cpu->memory.activeSeqCycles16;
 	} else if (_ThumbSetsFlagsOutsideIT(opcode)) {
@@ -355,7 +355,7 @@ static inline void ThumbStep(struct ARMCore* cpu) {
 	uint32_t opcode = cpu->prefetch[0];
 	cpu->prefetch[0] = cpu->prefetch[1];
 	cpu->gprs[ARM_PC] += WORD_SIZE_THUMB;
-	LOAD_16(cpu->prefetch[1], cpu->gprs[ARM_PC] & cpu->memory.activeMask, cpu->memory.activeRegion);
+	cpu->prefetch[1] = ARMFetch16(cpu, cpu->gprs[ARM_PC]);
 	if (UNLIKELY(cpu->cpsr.packed & ARM_IT_MASK)) {
 		ThumbStepIT(cpu, opcode);
 		return;
