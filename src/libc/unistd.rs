@@ -146,8 +146,8 @@ fn gethostname(env: &mut Environment, name: MutPtr<u8>, namelen: GuestUSize) -> 
     // TODO: check against HOST_NAME_MAX
     assert!(namelen > len);
     env.mem
-        .bytes_at_mut(name, len)
-        .copy_from_slice(hostname.as_bytes());
+        .copy_to_guest(name.cast_void(), hostname.as_bytes())
+        .expect("gethostname destination is outside guest memory");
     env.mem.write(name + len, b'\0');
     0 // Success
 }
