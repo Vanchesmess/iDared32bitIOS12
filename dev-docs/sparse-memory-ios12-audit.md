@@ -251,8 +251,12 @@ full 32-bit guest address range using 64-bit arithmetic, including the final
 byte at `0xffff_ffff`. Its `memmove` stages the source first to preserve
 overlap semantics.
 
-The page store intentionally exposes copy/fill/move operations only, not
-borrowed slices or raw guest pointers. It has focused unit tests for sparse
+The page store exposes copy/fill/move operations and typed scalar/pointer
+read/write helpers, but not borrowed slices or raw guest pointers. Typed reads
+copy into aligned `MaybeUninit<T>` storage before initialization, so guest
+addresses need not be host-aligned; typed writes serialize only the existing
+`SafeWrite` types. Tests cover unaligned values crossing a page boundary and
+reject typed accesses that run past the 32-bit guest address space. It has focused unit tests for sparse
 zero reads, cross-page copies, zero-page reclamation, overlapping moves, and
 32-bit address-boundary validation. These tests have been authored but have
 not been executed in this environment.
