@@ -205,7 +205,7 @@ fn wcsftime(
     let ctype_locale = setlocale(env, LC_CTYPE, Ptr::null());
     assert_eq!(env.mem.read(ctype_locale), b'C');
 
-    let format_string = env.mem.wcstr_at(format);
+    let format_string = env.mem.wcstr_at_owned(format);
     assert!(format_string.is_ascii()); // TODO
 
     let c_string: MutPtr<u8> = env.mem.alloc(max_size).cast();
