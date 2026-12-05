@@ -991,16 +991,17 @@ unsafe fn set_client_array_pointer(
 
 // Drawing
 fn glDrawArrays(env: &mut Environment, mode: GLenum, first: GLint, count: GLsizei) {
-    let current_ctx = env
+    let states = env
         .framework_state
         .opengles
         .current_ctx_for_thread(env.current_thread)
-        .unwrap();
-    let states = env
-        .objc
-        .borrow::<EAGLContextHostObject>(current_ctx)
-        .client_array_pointers
-        .clone();
+        .map(|current_ctx| {
+            env.objc
+                .borrow::<EAGLContextHostObject>(current_ctx)
+                .client_array_pointers
+                .clone()
+        })
+        .unwrap_or_default();
 
     with_ctx_and_mem(env, |gles, mem| unsafe {
         let fog_state_backup = clamp_fog_state_values(gles);
