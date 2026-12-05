@@ -1122,24 +1122,137 @@ fn glDrawElements(
     type_: GLenum,
     indices: ConstVoidPtr,
 ) {
+    let states = env
+        .framework_state
+        .opengles
+        .current_ctx_for_thread(env.current_thread)
+        .map(|current_ctx| {
+            env.objc
+                .borrow::<EAGLContextHostObject>(current_ctx)
+                .client_array_pointers
+                .clone()
+        })
+        .unwrap_or_default();
+
     with_ctx_and_mem(env, |gles, mem| unsafe {
         let fog_state_backup = clamp_fog_state_values(gles);
         let mut element_array_buffer = 0;
         gles.GetIntegerv(gles11::ELEMENT_ARRAY_BUFFER_BINDING, &mut element_array_buffer);
-        if element_array_buffer != 0 && has_enabled_client_memory_arrays(gles) {
-            log_once!(
-                "Warning: skipping glDrawElements with an element buffer and guest client arrays; EBO index readback is not implemented yet."
+
+        if element_array_buffer != 0 {
+            if has_enabled_client_memory_arrays(gles) {
+                log_once!(
+                    "Warning: skipping glDrawElements with an element buffer and guest client arrays; EBO index readback is not implemented yet."
+                );
+                restore_fog_state_values(gles, fog_state_backup);
+                return;
+            }
+            let index_pointer = translate_pointer_or_offset_to_host(
+                gles,
+                mem,
+                indices,
+                gles11::ELEMENT_ARRAY_BUFFER_BINDING,
             );
+            gles.DrawElements(mode, count, type_, index_pointer);
             restore_fog_state_values(gles, fog_state_backup);
             return;
         }
-        let indices = translate_pointer_or_offset_to_host(
-            gles,
-            mem,
-            indices,
-            gles11::ELEMENT_ARRAY_BUFFER_BINDING,
-        );
-        gles.DrawElements(mode, count, type_, indices);
+
+        if count <= 0 {
+            // No index memory is accessed for an empty draw. Let GLES report
+            // the usual error for a negative count, if applicable.
+            gles.DrawElements(mode, count, type_, std::ptr::null());
+            restore_fog_state_values(gles, fog_state_backup);
+            return;
+        }
+
+        let index_width = match client_index_size(type_) {
+            Some(width) => width,
+            None => {
+                // GLES rejects unsupported index types before dereferencing
+                // the pointer. Passing null preserves the GL error path.
+                gles.DrawElements(mode, count, type_, std::ptr::null());
+                restore_fog_state_values(gles, fog_state_backup);
+                return;
+            }
+        };
+        let index_bytes = match (count as usize).checked_mul(index_width) {
+            Some(size) if size <= MAX_CLIENT_ARRAY_STAGING_BYTES => size,
+            _ => {
+                log_once!("Warning: skipping glDrawElements because its guest index range is too large.");
+                restore_fog_state_values(gles, fog_state_backup);
+                return;
+            }
+        };
+        let mut staged_indices = Vec::new();
+        if staged_indices.try_reserve_exact(index_bytes).is_err() {
+            log_once!("Warning: skipping glDrawElements because index staging allocation failed.");
+            restore_fog_state_values(gles, fog_state_backup);
+            return;
+        }
+        staged_indices.resize(index_bytes, 0);
+        if mem.copy_from_guest(indices, &mut staged_indices).is_none() {
+            log_once!("Warning: skipping glDrawElements because guest indices could not be read safely.");
+            restore_fog_state_values(gles, fog_state_backup);
+            return;
+        }
+        let max_index = match max_client_index(type_, &staged_indices) {
+            Some(index) => index,
+            None => {
+                restore_fog_state_values(gles, fog_state_backup);
+                return;
+            }
+        };
+        let vertex_count = match max_index.checked_add(1).and_then(|n| GLsizei::try_from(n).ok()) {
+            Some(count) => count,
+            None => {
+                restore_fog_state_values(gles, fog_state_backup);
+                return;
+            }
+        };
+
+        let staged_arrays = match stage_client_arrays_for_draw(gles, mem, &states, 0, vertex_count) {
+            Some(staged) => staged,
+            None => {
+                log_once!("Warning: skipping glDrawElements because an enabled guest client array could not be staged safely.");
+                restore_fog_state_values(gles, fog_state_backup);
+                return;
+            }
+        };
+
+        let mut old_array_buffer = 0;
+        let mut old_client_texture = gles11::TEXTURE0 as GLint;
+        gles.GetIntegerv(gles11::ARRAY_BUFFER_BINDING, &mut old_array_buffer);
+        gles.GetIntegerv(gles11::CLIENT_ACTIVE_TEXTURE, &mut old_client_texture);
+
+        if !staged_arrays.is_empty() {
+            gles.BindBuffer(gles11::ARRAY_BUFFER, 0);
+            for (texture_unit, array, state, data) in &staged_arrays {
+                if *array == gles11::TEXTURE_COORD_ARRAY {
+                    gles.ClientActiveTexture(*texture_unit);
+                }
+                set_client_array_pointer(gles, *array, *state, data.as_ptr().cast());
+            }
+        }
+
+        gles.DrawElements(mode, count, type_, staged_indices.as_ptr().cast());
+
+        for (texture_unit, array, state, _) in &staged_arrays {
+            if *array == gles11::TEXTURE_COORD_ARRAY {
+                gles.ClientActiveTexture(*texture_unit);
+            }
+            let original = translate_pointer_or_offset_to_host(
+                gles,
+                mem,
+                state.pointer,
+                gles11::ARRAY_BUFFER_BINDING,
+            );
+            set_client_array_pointer(gles, *array, *state, original);
+        }
+        if !staged_arrays.is_empty() {
+            gles.BindBuffer(gles11::ARRAY_BUFFER, old_array_buffer as GLuint);
+        }
+        gles.ClientActiveTexture(old_client_texture as GLenum);
         restore_fog_state_values(gles, fog_state_backup);
     })
 }
