@@ -925,10 +925,7 @@ fn checked_buffer_range_end(offset: usize, length: usize, buffer_size: usize) ->
             &mut buffer_size,
         );
         let buffer_size = usize::try_from(buffer_size).ok()?;
-        let end = offset.checked_add(length)?;
-        if end > buffer_size {
-            return None;
-        }
+        checked_buffer_range_end(offset, length, buffer_size)?;
 
         let mapped = gles.MapBufferOES(gles11::ELEMENT_ARRAY_BUFFER, READ_ONLY_OES);
         if mapped.is_null() {
@@ -1215,7 +1212,7 @@ fn glDrawElements(
             let index_width = match client_index_size(type_) {
                 Some(width) => width,
                 None => {
-                    gles.DrawElements(mode, count, type_, indices.to_bits() as *const GLvoid);
+                    gles.DrawElements(mode, count, type_, ebo_index_pointer);
                     restore_fog_state_values(gles, fog_state_backup);
                     return;
                 }
