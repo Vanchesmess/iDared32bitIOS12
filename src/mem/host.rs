@@ -57,7 +57,57 @@ pub(super) unsafe fn allocate_memory(size: usize) -> std::io::Result<*mut core::
     };
 
     if ptr == libc::MAP_FAILED {
-        return Err(std::io::Error::last_os_error());
+        // Keep the original allocation error, but probe smaller contiguous
+        // ranges to distinguish an address-space limit from the extra 1 MiB
+        // required by the guest's OpenGL stack over-read workaround.
+        let allocation_error = std::io::Error::last_os_error();
+        let probe_sizes = [
+            4 * 1024 * 1024 * 1024usize,
+            3 * 1024 * 1024 * 1024usize,
+            2 * 1024 * 1024 * 1024usize,
+            1 * 1024 * 1024 * 1024usize,
+            512 * 1024 * 1024usize,
+        ];
+        let mut probe_results = Vec::new();
+
+        for probe_size in probe_sizes {
+            let probe = unsafe {
+                mmap(
+                    std::ptr::null_mut(),
+                    probe_size,
+                    PROT_READ | PROT_WRITE,
+                    MAP_PRIVATE | MAP_ANONYMOUS,
+                    -1,
+                    0,
+                )
+            };
+
+            if probe == libc::MAP_FAILED {
+                let error = std::io::Error::last_os_error();
+                probe_results.push(format!("{} MiB: failed ({error})", probe_size / 1024 / 1024));
+            } else {
+                let free_result = unsafe { libc::munmap(probe, probe_size) };
+                if free_result == -1 {
+                    let error = std::io::Error::last_os_error();
+                    probe_results.push(format!(
+                        "{} MiB: mapped, but munmap failed ({error})",
+                        probe_size / 1024 / 1024
+                    ));
+                } else {
+                    probe_results.push(format!("{} MiB: mapped", probe_size / 1024 / 1024));
+                }
+            }
+        }
+
+        return Err(std::io::Error::new(
+            allocation_error.kind(),
+            format!(
+                "mmap of {size} bytes failed on {}-bit {} (host page size {host_page_size}): {allocation_error};                  follow-up contiguous mapping probes: {}",
+                usize::BITS,
+                std::env::consts::ARCH,
+                probe_results.join(", ")
+            ),
+        ));
     }
     Ok(ptr)
 }
