@@ -614,6 +614,9 @@ fn stage_guest_values<T: Copy + Default>(
 ) -> Option<Vec<T>> {
     let byte_len = count.checked_mul(std::mem::size_of::<T>())?;
     let mut values = Vec::<T>::new();
+    if count == 0 {
+        return Some(values);
+    }
     values.try_reserve_exact(count).ok()?;
     values.resize(count, T::default());
     let bytes = unsafe {
@@ -629,6 +632,9 @@ fn copy_values_to_guest<T: Copy>(
     values: &[T],
 ) -> Option<()> {
     let byte_len = values.len().checked_mul(std::mem::size_of::<T>())?;
+    if values.is_empty() {
+        return Some(());
+    }
     let bytes = unsafe {
         std::slice::from_raw_parts(values.as_ptr().cast::<u8>(), byte_len)
     };
@@ -2131,16 +2137,44 @@ fn glMultiTexCoord4x(
 // OES_framebuffer_object
 fn glGenFramebuffersOES(env: &mut Environment, n: GLsizei, framebuffers: MutPtr<GLuint>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let n_usize: GuestUSize = n.try_into().unwrap();
-        let framebuffers = mem.ptr_at_mut(framebuffers, n_usize);
-        unsafe { gles.GenFramebuffersOES(n, framebuffers) }
+        let count = match usize::try_from(n) {
+            Ok(count) => count,
+            Err(_) => {
+                unsafe { gles.GenFramebuffersOES(n, std::ptr::null_mut()) };
+                return;
+            }
+        };
+        let mut values = Vec::<GLuint>::new();
+        if values.try_reserve_exact(count).is_err() {
+            log_once!("Warning: glGenFramebuffersOES skipped because staging allocation failed.");
+            return;
+        }
+        values.resize(count, 0);
+        unsafe { gles.GenFramebuffersOES(n, values.as_mut_ptr()) };
+        if copy_values_to_guest(mem, framebuffers.cast(), &values).is_none() {
+            log_once!("Warning: glGenFramebuffersOES results could not be copied to guest memory.");
+        }
     })
 }
 fn glGenRenderbuffersOES(env: &mut Environment, n: GLsizei, renderbuffers: MutPtr<GLuint>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let n_usize: GuestUSize = n.try_into().unwrap();
-        let renderbuffers = mem.ptr_at_mut(renderbuffers, n_usize);
-        unsafe { gles.GenRenderbuffersOES(n, renderbuffers) }
+        let count = match usize::try_from(n) {
+            Ok(count) => count,
+            Err(_) => {
+                unsafe { gles.GenRenderbuffersOES(n, std::ptr::null_mut()) };
+                return;
+            }
+        };
+        let mut values = Vec::<GLuint>::new();
+        if values.try_reserve_exact(count).is_err() {
+            log_once!("Warning: glGenRenderbuffersOES skipped because staging allocation failed.");
+            return;
+        }
+        values.resize(count, 0);
+        unsafe { gles.GenRenderbuffersOES(n, values.as_mut_ptr()) };
+        if copy_values_to_guest(mem, renderbuffers.cast(), &values).is_none() {
+            log_once!("Warning: glGenRenderbuffersOES results could not be copied to guest memory.");
+        }
     })
 }
 fn glIsFramebufferOES(env: &mut Environment, framebuffer: GLuint) -> GLboolean {
@@ -2236,16 +2270,40 @@ fn glCheckFramebufferStatusOES(env: &mut Environment, target: GLenum) -> GLenum 
 }
 fn glDeleteFramebuffersOES(env: &mut Environment, n: GLsizei, framebuffers: ConstPtr<GLuint>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let n_usize: GuestUSize = n.try_into().unwrap();
-        let framebuffers = mem.ptr_at(framebuffers, n_usize);
-        unsafe { gles.DeleteFramebuffersOES(n, framebuffers) }
+        let count = match usize::try_from(n) {
+            Ok(count) => count,
+            Err(_) => {
+                unsafe { gles.DeleteFramebuffersOES(n, std::ptr::null()) };
+                return;
+            }
+        };
+        let values = match stage_guest_values::<GLuint>(mem, framebuffers.cast(), count) {
+            Some(values) => values,
+            None => {
+                log_once!("Warning: glDeleteFramebuffersOES skipped because guest names could not be staged.");
+                return;
+            }
+        };
+        unsafe { gles.DeleteFramebuffersOES(n, values.as_ptr()) };
     })
 }
 fn glDeleteRenderbuffersOES(env: &mut Environment, n: GLsizei, renderbuffers: ConstPtr<GLuint>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let n_usize: GuestUSize = n.try_into().unwrap();
-        let renderbuffers = mem.ptr_at(renderbuffers, n_usize);
-        unsafe { gles.DeleteRenderbuffersOES(n, renderbuffers) }
+        let count = match usize::try_from(n) {
+            Ok(count) => count,
+            Err(_) => {
+                unsafe { gles.DeleteRenderbuffersOES(n, std::ptr::null()) };
+                return;
+            }
+        };
+        let values = match stage_guest_values::<GLuint>(mem, renderbuffers.cast(), count) {
+            Some(values) => values,
+            None => {
+                log_once!("Warning: glDeleteRenderbuffersOES skipped because guest names could not be staged.");
+                return;
+            }
+        };
+        unsafe { gles.DeleteRenderbuffersOES(n, values.as_ptr()) };
     })
 }
 fn glDiscardFramebufferEXT(
