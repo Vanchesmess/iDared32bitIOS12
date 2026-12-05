@@ -916,11 +916,135 @@ mod client_array_span_tests {
     }
 }
 
+// Copy enabled guest client arrays into host-owned buffers for the duration
+// of a draw. The returned Vecs must remain alive until the native draw ends.
+fn stage_client_arrays_for_draw(
+    gles: &mut dyn GLES,
+    mem: &Mem,
+    states: &std::collections::HashMap<(GLenum, GLenum), ClientArrayPointerState>,
+    first: GLint,
+    count: GLsizei,
+) -> Option<Vec<(GLenum, GLenum, ClientArrayPointerState, Vec<u8>)>> {
+    let mut arrays = Vec::new();
+    unsafe {
+        for array in [gles11::VERTEX_ARRAY, gles11::NORMAL_ARRAY, gles11::COLOR_ARRAY] {
+            let mut enabled = gles11::FALSE;
+            gles.GetBooleanv(array, &mut enabled);
+            if enabled == gles11::FALSE {
+                continue;
+            }
+            let state = *states.get(&(gles11::TEXTURE0, array))?;
+            if state.array_buffer_binding != 0 {
+                continue;
+            }
+            let size = client_array_draw_span(state.size, state.type_, state.stride, first, count)?;
+            let mut data = vec![0; size];
+            mem.copy_from_guest(state.pointer, &mut data)?;
+            arrays.push((gles11::TEXTURE0, array, state, data));
+        }
+
+        let mut max_texture_units = 1;
+        gles.GetIntegerv(gles11::MAX_TEXTURE_UNITS, &mut max_texture_units);
+        for unit in 0..max_texture_units.max(1) {
+            let texture_unit = gles11::TEXTURE0 + unit as GLenum;
+            gles.ClientActiveTexture(texture_unit);
+            let mut enabled = gles11::FALSE;
+            gles.GetBooleanv(gles11::TEXTURE_COORD_ARRAY, &mut enabled);
+            if enabled == gles11::FALSE {
+                continue;
+            }
+            let state = *states.get(&(texture_unit, gles11::TEXTURE_COORD_ARRAY))?;
+            if state.array_buffer_binding != 0 {
+                continue;
+            }
+            let size = client_array_draw_span(state.size, state.type_, state.stride, first, count)?;
+            let mut data = vec![0; size];
+            mem.copy_from_guest(state.pointer, &mut data)?;
+            arrays.push((texture_unit, gles11::TEXTURE_COORD_ARRAY, state, data));
+        }
+    }
+    Some(arrays)
+}
+
+unsafe fn set_client_array_pointer(
+    gles: &mut dyn GLES,
+    array: GLenum,
+    state: ClientArrayPointerState,
+    pointer: *const GLvoid,
+) {
+    match array {
+        gles11::VERTEX_ARRAY => gles.VertexPointer(state.size, state.type_, state.stride, pointer),
+        gles11::COLOR_ARRAY => gles.ColorPointer(state.size, state.type_, state.stride, pointer),
+        gles11::NORMAL_ARRAY => gles.NormalPointer(state.type_, state.stride, pointer),
+        gles11::TEXTURE_COORD_ARRAY => {
+            gles.TexCoordPointer(state.size, state.type_, state.stride, pointer)
+        }
+        _ => unreachable!("unknown GLES client array"),
+    }
+}
+
 // Drawing
 fn glDrawArrays(env: &mut Environment, mode: GLenum, first: GLint, count: GLsizei) {
-    with_ctx_and_mem(env, |gles, _mem| unsafe {
+    let current_ctx = env
+        .framework_state
+        .opengles
+        .current_ctx_for_thread(env.current_thread)
+        .unwrap();
+    let states = env
+        .objc
+        .borrow::<EAGLContextHostObject>(current_ctx)
+        .client_array_pointers
+        .clone();
+
+    with_ctx_and_mem(env, |gles, mem| unsafe {
         let fog_state_backup = clamp_fog_state_values(gles);
+        if count <= 0 || first < 0 {
+            gles.DrawArrays(mode, first, count);
+            restore_fog_state_values(gles, fog_state_backup);
+            return;
+        }
+
+        let staged = match stage_client_arrays_for_draw(gles, mem, &states, first, count) {
+            Some(staged) => staged,
+            None => {
+                log_once!("Warning: skipping glDrawArrays because an enabled guest client array could not be staged safely.");
+                restore_fog_state_values(gles, fog_state_backup);
+                return;
+            }
+        };
+
+        let mut old_array_buffer = 0;
+        let mut old_client_texture = gles11::TEXTURE0 as GLint;
+        gles.GetIntegerv(gles11::ARRAY_BUFFER_BINDING, &mut old_array_buffer);
+        gles.GetIntegerv(gles11::CLIENT_ACTIVE_TEXTURE, &mut old_client_texture);
+
+        // Install staged pointers with ARRAY_BUFFER 0 so the host sees client
+        // memory, not offsets into whichever VBO the app last bound.
+        gles.BindBuffer(gles11::ARRAY_BUFFER, 0);
+        for (texture_unit, array, state, data) in &staged {
+            if *array == gles11::TEXTURE_COORD_ARRAY {
+                gles.ClientActiveTexture(*texture_unit);
+            }
+            set_client_array_pointer(gles, *array, *state, data.as_ptr().cast());
+        }
+
         gles.DrawArrays(mode, first, count);
+
+        // Restore the guest pointers before the staging Vecs are dropped.
+        for (texture_unit, array, state, _) in &staged {
+            if *array == gles11::TEXTURE_COORD_ARRAY {
+                gles.ClientActiveTexture(*texture_unit);
+            }
+            let original = translate_pointer_or_offset_to_host(
+                gles,
+                mem,
+                state.pointer,
+                gles11::ARRAY_BUFFER_BINDING,
+            );
+            set_client_array_pointer(gles, *array, *state, original);
+        }
+        gles.BindBuffer(gles11::ARRAY_BUFFER, old_array_buffer as GLuint);
+        gles.ClientActiveTexture(old_client_texture as GLenum);
         restore_fog_state_values(gles, fog_state_backup);
     })
 }
