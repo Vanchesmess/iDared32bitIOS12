@@ -144,7 +144,7 @@ impl SparsePageStore {
         len: GuestUSize,
     ) -> Option<()> {
         let (src_start, src_end) = Self::checked_range(src, len as usize)?;
-        let (dest_start, dest_end) = Self::checked_range(dest, len as usize)?;
+        let (dest_start, _) = Self::checked_range(dest, len as usize)?;
         if len == 0 {
             return Some(());
         }
@@ -175,9 +175,9 @@ impl SparsePageStore {
             }
         }
 
-        let _ = dest_end;
         Some(())
-    }}
+    }
+}
 
 #[cfg(test)]
 mod tests {
