@@ -557,8 +557,8 @@ impl Mem {
         let output = unsafe {
             std::slice::from_raw_parts_mut(value.as_mut_ptr().cast::<u8>(), size)
         };
-        self.copy_from_guest(ptr.cast_void(), output)
-            .unwrap_or_else(|| Self::null_check_fail(ptr.to_bits(), size as GuestUSize));
+        self.copy_from_guest(ConstVoidPtr::from_bits(ptr.to_bits()), output)
+            .unwrap_or_else(|| panic!("Invalid guest read at {:#x} ({:#x} bytes)", ptr.to_bits(), size));
 
         // SafeRead guarantees that every possible bit pattern is valid for T.
         unsafe { value.assume_init() }
