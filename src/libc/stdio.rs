@@ -124,6 +124,7 @@ fn fopen(env: &mut Environment, filename: ConstPtr<u8>, mode: ConstPtr<u8>) -> M
     // a known basic mode (r/w/a) to come first.
 
     let mode = env.mem.cstr_at_owned(mode);
+    let mode = mode.as_slice();
     let [basic_mode @ (b'r' | b'w' | b'a'), flags @ ..] = mode else {
         panic!(
             "Unexpected or missing fopen() mode first character: {:?}",
