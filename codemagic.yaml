@@ -1,6 +1,6 @@
 workflows:
   idared-ios12-arm64:
-    name: iDared iOS 12 (A7 / ARM64) experimental
+    name: iDared iOS 12 legacy host (A7 / ARM64)
     max_build_duration: 120
     instance_type: mac_mini_m2
 
@@ -8,13 +8,14 @@ workflows:
       xcode: latest
 
     scripts:
-      - name: Checkout native submodules
+      - name: Initialize repository submodules
         script: |
           set -euo pipefail
           git submodule sync --recursive
           git submodule update --init --recursive
+          git submodule status --recursive
 
-      - name: Install Rust toolchain and iOS target
+      - name: Install Rust toolchain
         script: |
           set -euo pipefail
           if ! command -v rustup >/dev/null 2>&1; then
@@ -28,40 +29,70 @@ workflows:
           cargo --version
           rustup target list --installed
 
-      - name: Inspect Xcode project
+      - name: Inspect Xcode projects
         script: |
           set -euo pipefail
+          xcodebuild -list -project "$CM_BUILD_DIR/iDared32bitCore.xcodeproj"
           xcodebuild -list -project "$CM_BUILD_DIR/iphone/iDared32bit.xcodeproj"
 
-      - name: Build ARM64 host with iOS 12 deployment target
+      - name: Build Rust emulator static library for iOS ARM64
         script: |
           set -euo pipefail
-          mkdir -p "$CM_BUILD_DIR/build/ios12"
-          set -o pipefail
+          mkdir -p "$CM_BUILD_DIR/build/core"
+          xcodebuild \
+            -project "$CM_BUILD_DIR/iDared32bitCore.xcodeproj" \
+            -target "touchHLE.a (static library)" \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath "$CM_BUILD_DIR/build/core" \
+            IPHONEOS_DEPLOYMENT_TARGET=12.0 \
+            build 2>&1 | tee "$CM_BUILD_DIR/build/core-build.log"
+
+          STATIC_LIB="$CM_BUILD_DIR/build/core/Build/Products/Release-iphoneos/libiDared32bit_static.a"
+          test -s "$STATIC_LIB"
+          file "$STATIC_LIB"
+          lipo -info "$STATIC_LIB"
+
+      - name: Link iOS host app against Rust static library
+        script: |
+          set -euo pipefail
+          APP_DERIVED="$CM_BUILD_DIR/build/host"
+          APP_PRODUCTS="$APP_DERIVED/Build/Products/Release-iphoneos"
+          mkdir -p "$APP_PRODUCTS"
+          cp "$CM_BUILD_DIR/build/core/Build/Products/Release-iphoneos/libiDared32bit_static.a" "$APP_PRODUCTS/libiDared32bit_static.a"
+
           xcodebuild \
             -project "$CM_BUILD_DIR/iphone/iDared32bit.xcodeproj" \
             -target "iDared 32bit" \
             -configuration Release \
             -sdk iphoneos \
             -arch arm64 \
-            -derivedDataPath "$CM_BUILD_DIR/build/DerivedData-iOS12" \
+            -derivedDataPath "$APP_DERIVED" \
             IPHONEOS_DEPLOYMENT_TARGET=12.0 \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee "$CM_BUILD_DIR/build/ios12/xcodebuild.log"
+            build 2>&1 | tee "$CM_BUILD_DIR/build/host-build.log"
 
-      - name: Package unsigned IPA for jailbroken-device testing
+      - name: Verify and package unsigned IPA
         script: |
           set -euo pipefail
-          APP_PATH="$CM_BUILD_DIR/build/DerivedData-iOS12/Build/Products/Release-iphoneos/iDared 32bit.app"
+          APP_PATH="$CM_BUILD_DIR/build/host/Build/Products/Release-iphoneos/iDared 32bit.app"
           test -d "$APP_PATH"
-          mkdir -p "$CM_BUILD_DIR/build/ios12/Payload"
-          ditto "$APP_PATH" "$CM_BUILD_DIR/build/ios12/Payload/iDared 32bit.app"
-          cd "$CM_BUILD_DIR/build/ios12"
-          /usr/bin/zip -qry iDared32bit-iOS12-arm64-unsigned.ipa Payload
-          /usr/bin/unzip -l iDared32bit-iOS12-arm64-unsigned.ipa
+          EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP_PATH/Info.plist")
+          test -s "$APP_PATH/$EXECUTABLE"
+          file "$APP_PATH/$EXECUTABLE"
+          lipo -info "$APP_PATH/$EXECUTABLE"
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP_PATH/Info.plist" || true
+
+          mkdir -p "$CM_BUILD_DIR/build/ipa/Payload"
+          ditto "$APP_PATH" "$CM_BUILD_DIR/build/ipa/Payload/iDared 32bit.app"
+          cd "$CM_BUILD_DIR/build/ipa"
+          /usr/bin/zip -qry "$CM_BUILD_DIR/build/iDared32bit-iOS12-arm64-unsigned.ipa" Payload
+          /usr/bin/unzip -t "$CM_BUILD_DIR/build/iDared32bit-iOS12-arm64-unsigned.ipa"
 
     artifacts:
-      - build/ios12/*.ipa
-      - build/ios12/*.log
+      - build/iDared32bit-iOS12-arm64-unsigned.ipa
+      - build/core-build.log
+      - build/host-build.log
