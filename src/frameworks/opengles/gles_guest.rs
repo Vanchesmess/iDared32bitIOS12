@@ -901,7 +901,7 @@ unsafe fn translate_pointer_or_offset_to_host(
 /// See also: [translate_pointer_or_offset_to_host]
 unsafe fn translate_pointer_or_offset_to_guest(
     gles: &mut dyn GLES,
-    mem: &Mem,
+    _mem: &Mem,
     pointer_or_offset: *const GLvoid,
     which_binding: GLenum,
 ) -> ConstVoidPtr {
@@ -913,8 +913,10 @@ unsafe fn translate_pointer_or_offset_to_guest(
     } else if pointer_or_offset.is_null() {
         Ptr::null()
     } else {
-        let pointer = pointer_or_offset;
-        mem.host_ptr_to_guest_ptr(pointer)
+        // Client-memory pointers are recovered from the context's guest
+        // shadow state in glGetPointerv. A native pointer without a matching
+        // shadow entry is not a guest address and must not be reverse-mapped.
+        std::ptr::null()
     }
 }
 
