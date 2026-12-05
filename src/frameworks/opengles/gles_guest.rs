@@ -698,35 +698,25 @@ fn glColorPointer(
     stride: GLsizei,
     guest_pointer: ConstVoidPtr,
 ) {
-    let (state, texture_unit) = with_ctx_and_mem(env, |gles, mem| unsafe {
+    let state = with_ctx_and_mem(env, |gles, mem| unsafe {
         let host_pointer = translate_pointer_or_offset_to_host(
             gles, mem, guest_pointer, gles11::ARRAY_BUFFER_BINDING,
         );
         gles.ColorPointer(size, type_, stride, host_pointer);
         let mut binding = 0;
-        let mut texture_unit = gles11::TEXTURE0 as GLint;
         gles.GetIntegerv(gles11::ARRAY_BUFFER_BINDING, &mut binding);
-        gles.GetIntegerv(gles11::CLIENT_ACTIVE_TEXTURE, &mut texture_unit);
-        (
-            ClientArrayPointerState {
-                pointer: guest_pointer,
-                size,
-                type_,
-                stride,
-                array_buffer_binding: binding as GLuint,
-            },
-            texture_unit as GLenum,
-        )
+        ClientArrayPointerState {
+            pointer: guest_pointer,
+            size,
+            type_,
+            stride,
+            array_buffer_binding: binding as GLuint,
+        }
     });
     let current_ctx = env.framework_state.opengles
         .current_ctx_for_thread(env.current_thread).unwrap();
-    let texture_key = if gles11::COLOR_ARRAY == gles11::TEXTURE_COORD_ARRAY {
-        texture_unit
-    } else {
-        gles11::TEXTURE0
-    };
     env.objc.borrow_mut::<EAGLContextHostObject>(current_ctx)
-        .client_array_pointers.insert((texture_key, gles11::COLOR_ARRAY), state);
+        .client_array_pointers.insert((gles11::TEXTURE0, gles11::COLOR_ARRAY), state);
 }
 fn glNormalPointer(
     env: &mut Environment,
@@ -734,35 +724,25 @@ fn glNormalPointer(
     stride: GLsizei,
     guest_pointer: ConstVoidPtr,
 ) {
-    let (state, texture_unit) = with_ctx_and_mem(env, |gles, mem| unsafe {
+    let state = with_ctx_and_mem(env, |gles, mem| unsafe {
         let host_pointer = translate_pointer_or_offset_to_host(
             gles, mem, guest_pointer, gles11::ARRAY_BUFFER_BINDING,
         );
         gles.NormalPointer(type_, stride, host_pointer);
         let mut binding = 0;
-        let mut texture_unit = gles11::TEXTURE0 as GLint;
         gles.GetIntegerv(gles11::ARRAY_BUFFER_BINDING, &mut binding);
-        gles.GetIntegerv(gles11::CLIENT_ACTIVE_TEXTURE, &mut texture_unit);
-        (
-            ClientArrayPointerState {
-                pointer: guest_pointer,
-                size: 3,
-                type_,
-                stride,
-                array_buffer_binding: binding as GLuint,
-            },
-            texture_unit as GLenum,
-        )
+        ClientArrayPointerState {
+            pointer: guest_pointer,
+            size: 3,
+            type_,
+            stride,
+            array_buffer_binding: binding as GLuint,
+        }
     });
     let current_ctx = env.framework_state.opengles
         .current_ctx_for_thread(env.current_thread).unwrap();
-    let texture_key = if gles11::NORMAL_ARRAY == gles11::TEXTURE_COORD_ARRAY {
-        texture_unit
-    } else {
-        gles11::TEXTURE0
-    };
     env.objc.borrow_mut::<EAGLContextHostObject>(current_ctx)
-        .client_array_pointers.insert((texture_key, gles11::NORMAL_ARRAY), state);
+        .client_array_pointers.insert((gles11::TEXTURE0, gles11::NORMAL_ARRAY), state);
 }
 fn glTexCoordPointer(
     env: &mut Environment,
@@ -793,50 +773,35 @@ fn glTexCoordPointer(
     });
     let current_ctx = env.framework_state.opengles
         .current_ctx_for_thread(env.current_thread).unwrap();
-    let texture_key = if gles11::TEXTURE_COORD_ARRAY == gles11::TEXTURE_COORD_ARRAY {
-        texture_unit
-    } else {
-        gles11::TEXTURE0
-    };
     env.objc.borrow_mut::<EAGLContextHostObject>(current_ctx)
-        .client_array_pointers.insert((texture_key, gles11::TEXTURE_COORD_ARRAY), state);
+        .client_array_pointers.insert((texture_unit, gles11::TEXTURE_COORD_ARRAY), state);
 }
 fn glVertexPointer(
     env: &mut Environment,
     size: GLint,
-        type_: GLenum,
-        stride: GLsizei,
+    type_: GLenum,
+    stride: GLsizei,
     guest_pointer: ConstVoidPtr,
 ) {
-    let (state, texture_unit) = with_ctx_and_mem(env, |gles, mem| unsafe {
+    let state = with_ctx_and_mem(env, |gles, mem| unsafe {
         let host_pointer = translate_pointer_or_offset_to_host(
             gles, mem, guest_pointer, gles11::ARRAY_BUFFER_BINDING,
         );
         gles.VertexPointer(size, type_, stride, host_pointer);
         let mut binding = 0;
-        let mut texture_unit = gles11::TEXTURE0 as GLint;
         gles.GetIntegerv(gles11::ARRAY_BUFFER_BINDING, &mut binding);
-        gles.GetIntegerv(gles11::CLIENT_ACTIVE_TEXTURE, &mut texture_unit);
-        (
-            ClientArrayPointerState {
-                pointer: guest_pointer,
-                size: size,
-                type_,
-                stride,
-                array_buffer_binding: binding as GLuint,
-            },
-            texture_unit as GLenum,
-        )
+        ClientArrayPointerState {
+            pointer: guest_pointer,
+            size,
+            type_,
+            stride,
+            array_buffer_binding: binding as GLuint,
+        }
     });
     let current_ctx = env.framework_state.opengles
         .current_ctx_for_thread(env.current_thread).unwrap();
-    let texture_key = if gles11::VERTEX_ARRAY == gles11::TEXTURE_COORD_ARRAY {
-        texture_unit
-    } else {
-        gles11::TEXTURE0
-    };
     env.objc.borrow_mut::<EAGLContextHostObject>(current_ctx)
-        .client_array_pointers.insert((texture_key, gles11::VERTEX_ARRAY), state);
+        .client_array_pointers.insert((gles11::TEXTURE0, gles11::VERTEX_ARRAY), state);
 }
 
 // Drawing
