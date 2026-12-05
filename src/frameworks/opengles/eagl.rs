@@ -17,7 +17,7 @@ use crate::gles::gles11_raw::types::*;
 use crate::gles::present::{present_frame, FpsCounter, TextureCoordinates};
 use crate::gles::util::to_pot_texture_dim;
 use crate::gles::{create_gles1_ctx, gles1_on_gl2, GLESContext, GLES};
-use crate::mem::MutPtr;
+use crate::mem::{ConstVoidPtr, MutPtr};
 use crate::objc::{id, msg, nil, objc_classes, release, retain, ClassExports, HostObject};
 use crate::options::Options;
 use crate::Environment;
@@ -66,6 +66,16 @@ const kEAGLRenderingAPIOpenGLES2: EAGLRenderingAPI = 2;
 #[allow(dead_code)]
 const kEAGLRenderingAPIOpenGLES3: EAGLRenderingAPI = 3;
 
+/// Guest-side description of a GLES client array pointer.
+#[derive(Clone, Copy)]
+pub(super) struct ClientArrayPointerState {
+    pub pointer: ConstVoidPtr,
+    pub size: GLint,
+    pub type_: GLenum,
+    pub stride: GLsizei,
+    pub array_buffer_binding: GLuint,
+}
+
 pub(super) struct EAGLContextHostObject {
     pub(super) gles_ctx: Option<Box<dyn GLESContext>>,
     /// Mapping of OpenGL ES renderbuffer names to `EAGLDrawable` instances
@@ -74,6 +84,8 @@ pub(super) struct EAGLContextHostObject {
     fps_counter: Option<FpsCounter>,
     next_frame_due: Option<Instant>,
     pub mapped_buffers: HashMap<GLuint, (MutPtr<GLvoid>, *mut GLvoid)>,
+    /// Guest pointer state, keyed by (client-active texture, array enum).
+    pub(super) client_array_pointers: HashMap<(GLenum, GLenum), ClientArrayPointerState>,
     /// On iOS, the framebuffer object SDL bound as current for this
     /// context's own view right after it was created. There is no true
     /// "default framebuffer" 0 on iOS the way there is on desktop GL: SDL
@@ -101,6 +113,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         fps_counter: None,
         next_frame_due: None,
         mapped_buffers: HashMap::new(),
+        client_array_pointers: HashMap::new(),
         drawable_framebuffer: 0,
     });
     env.objc.alloc_object(this, host_object, &mut env.mem)
