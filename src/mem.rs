@@ -837,6 +837,45 @@ impl Mem {
         ptr
     }
 
+    /// Copy a null-terminated guest C string into host-owned storage.
+    ///
+    /// Reads in bounded chunks so strings may cross guest-page boundaries
+    /// without requiring a contiguous host mapping.
+    pub fn cstr_at_owned<const MUT: bool>(&self, ptr: Ptr<u8, MUT>) -> Vec<u8> {
+        const CHUNK_SIZE: usize = 256;
+        let mut result = Vec::new();
+        let mut cursor = ptr.to_bits();
+        let mut chunk = [0u8; CHUNK_SIZE];
+
+        loop {
+            let remaining = (u32::MAX as u64 + 1 - u64::from(cursor)) as usize;
+            assert!(remaining != 0, "Unterminated C string reaches end of guest address space");
+            let count = remaining.min(CHUNK_SIZE);
+            self.copy_from_guest(Ptr::from_bits(cursor).cast(), &mut chunk[..count])
+                .unwrap_or_else(|| Self::null_check_fail(cursor, count as GuestUSize));
+
+            if let Some(end) = chunk[..count].iter().position(|byte| *byte == 0) {
+                result.extend_from_slice(&chunk[..end]);
+                return result;
+            }
+
+            result.try_reserve(count).expect("C string allocation failed");
+            result.extend_from_slice(&chunk[..count]);
+            cursor = cursor.checked_add(count as GuestUSize).unwrap_or_else(|| {
+                panic!("Unterminated C string reaches end of guest address space")
+            });
+        }
+    }
+
+    /// Decode an owned guest C string as UTF-8, retaining invalid bytes on
+    /// failure just like the borrowed UTF-8 accessor.
+    pub fn cstr_at_utf8_owned<const MUT: bool>(
+        &self,
+        ptr: Ptr<u8, MUT>,
+    ) -> Result<String, Vec<u8>> {
+        String::from_utf8(self.cstr_at_owned(ptr))
+    }
+
     /// Get a C string (null-terminated) as a slice. The null terminator is not
     /// included in the slice.
     pub fn cstr_at<const MUT: bool>(&self, ptr: Ptr<u8, MUT>) -> &[u8] {
