@@ -324,11 +324,9 @@ impl GdbServer {
                         // Important for e.g. software breakpoints.
                         env.cpu.invalidate_cache_range(addr, length);
                         self.send_packet("OK");
-                    }
-                        None => {
-                            // Error 0
-                            self.send_packet("E00");
-                        }
+                    } else {
+                        // Error 0
+                        self.send_packet("E00");
                     }
                 }
                 // Continue or "Continue with signal".
