@@ -109,9 +109,21 @@ Guest allocator pages are 4 KiB. The iOS host page size is 16 KiB. The sparse ba
 No runtime or build success is implied by this audit.
 
 
-### Current EBO safety guard
+### EBO + client-array handling
 
-The current bridge now detects and skips `glDrawElements` when an element array buffer is bound and any enabled vertex/color/normal/texture-coordinate array is client-memory-backed. This is a deliberate safe fallback, not full support: the draw is omitted with a one-time warning because the EBO indices cannot yet be read. Client-index DrawElements still needs index staging and array synchronization before sparse backing is safe; DrawArrays now has a first per-draw staging path documented below.
+The bridge initially skipped EBO draws that mixed element-buffer indices with
+guest client-memory arrays. A read-only EBO index inspection path has now been
+added: it checks the byte range against `BUFFER_SIZE`, maps the EBO with
+`READ_ONLY_OES`, copies only the requested indices, and unmaps before drawing.
+The maximum index then determines how much of each enabled guest client array
+must be staged. The actual draw retains the original EBO binding and byte
+offset. If mapping, range validation, or staging fails, the mixed draw is
+skipped rather than dereferencing an unverified pointer.
+
+This relies on the active GLES implementation supporting read-only
+`MapBufferOES`; a null map result is handled as a safe skip. The GLES 1.1
+backend may itself map EBO data during fixed-point array translation, so the
+second map/unmap performed inside that backend still needs runtime validation.
 
 
 ### GLES DrawArrays staging groundwork
@@ -163,13 +175,14 @@ implementation:
   client-active texture unit, and fog state are restored afterwards.
 - Negative/zero counts do not cause guest index reads. Oversized, unreadable,
   or unallocatable index ranges are skipped with a one-time diagnostic.
-- EBO draws remain unchanged when no client-memory arrays are enabled. EBO
-  draws that mix EBO indices with client-memory arrays are still skipped;
-  reading EBO contents back from native GLES is not implemented.
+- EBO draws remain unchanged when no client-memory arrays are enabled. When
+  client-memory arrays are enabled, the wrapper reads the EBO index range
+  read-only, stages the referenced guest arrays, and draws with the original
+  EBO offset. Invalid ranges or unsupported read-only mapping are skipped.
 
 This is preliminary, uncompiled code. It assumes the iOS ARM host's
 little-endian representation for 16-bit guest indices, which matches the
-target A7 environment. The staging allocation cap applies separately to the
-index buffer and attribute staging buffers, so total temporary memory can
-exceed 64 MiB when both are near their limits. Rust tests and an iOS build have
-not been run.
+target A7 environment. Client-memory index bytes and attribute staging share
+a combined 64 MiB temporary-memory budget per draw. EBO readback additionally
+depends on `MapBufferOES(READ_ONLY_OES)` being supported by the active GLES
+implementation. Rust tests and an iOS build have not been run.
