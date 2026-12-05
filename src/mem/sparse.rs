@@ -125,7 +125,7 @@ impl SparsePageStore {
             let release_page = self
                 .pages
                 .get(&page_number)
-                .is_some_and(|page| page.iter().all(|byte| *byte == 0));
+                .map_or(false, |page| page.iter().all(|byte| *byte == 0));
             if release_page {
                 self.pages.remove(&page_number);
             }
