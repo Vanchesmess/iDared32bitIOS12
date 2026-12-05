@@ -70,13 +70,31 @@
 #define ARM_STUB cpu->irqh.hitStub(cpu, opcode)
 #define ARM_ILL cpu->irqh.hitIllegal(cpu, opcode)
 
+static inline uint32_t ARMFetch32(struct ARMCore* cpu, uint32_t address) {
+	if (cpu->memory.fetch32) {
+		return cpu->memory.fetch32(cpu, address & cpu->memory.activeMask);
+	}
+	uint32_t value;
+	LOAD_32(value, address & cpu->memory.activeMask, cpu->memory.activeRegion);
+	return value;
+}
+
+static inline uint16_t ARMFetch16(struct ARMCore* cpu, uint32_t address) {
+	if (cpu->memory.fetch16) {
+		return cpu->memory.fetch16(cpu, address & cpu->memory.activeMask);
+	}
+	uint16_t value;
+	LOAD_16(value, address & cpu->memory.activeMask, cpu->memory.activeRegion);
+	return value;
+}
+
 static inline int32_t ARMWritePC(struct ARMCore* cpu) {
 	cpu->pcWritten = true;
 	uint32_t pc = cpu->gprs[ARM_PC] & -WORD_SIZE_THUMB;
 	cpu->memory.setActiveRegion(cpu, pc);
-	LOAD_32(cpu->prefetch[0], pc & cpu->memory.activeMask, cpu->memory.activeRegion);
+	cpu->prefetch[0] = ARMFetch32(cpu, pc);
 	pc += WORD_SIZE_ARM;
-	LOAD_32(cpu->prefetch[1], pc & cpu->memory.activeMask, cpu->memory.activeRegion);
+	cpu->prefetch[1] = ARMFetch32(cpu, pc);
 	cpu->gprs[ARM_PC] = pc;
 	return 2 + cpu->memory.activeNonseqCycles32 + cpu->memory.activeSeqCycles32;
 }
@@ -85,9 +103,9 @@ static inline int32_t ThumbWritePC(struct ARMCore* cpu) {
 	cpu->pcWritten = true;
 	uint32_t pc = cpu->gprs[ARM_PC] & -WORD_SIZE_THUMB;
 	cpu->memory.setActiveRegion(cpu, pc);
-	LOAD_16(cpu->prefetch[0], pc & cpu->memory.activeMask, cpu->memory.activeRegion);
+	cpu->prefetch[0] = ARMFetch16(cpu, pc);
 	pc += WORD_SIZE_THUMB;
-	LOAD_16(cpu->prefetch[1], pc & cpu->memory.activeMask, cpu->memory.activeRegion);
+	cpu->prefetch[1] = ARMFetch16(cpu, pc);
 	cpu->gprs[ARM_PC] = pc;
 	return 2 + cpu->memory.activeNonseqCycles16 + cpu->memory.activeSeqCycles16;
 }
