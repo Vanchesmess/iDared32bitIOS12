@@ -254,7 +254,7 @@ fn glGetPointerv(env: &mut Environment, pname: GLenum, params: MutPtr<ConstVoidP
     let guest_pointer = if array_buffer_binding == 0 {
         let current_ctx = env.framework_state.opengles
             .current_ctx_for_thread(env.current_thread).unwrap();
-        let context = env.objc.borrow::<EAGLContextHostObject>(current_ctx);
+        let context = env.objc.borrow_mut::<EAGLContextHostObject>(current_ctx);
         context.client_array_pointers
             .get(&(texture_key, name))
             .map(|state| state.pointer)
