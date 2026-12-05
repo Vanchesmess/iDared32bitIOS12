@@ -115,6 +115,12 @@ struct ARMMemory {
 	uint32_t (*load16)(struct ARMCore*, uint32_t address, int* cycleCounter);
 	uint32_t (*load8)(struct ARMCore*, uint32_t address, int* cycleCounter);
 
+	/* Optional instruction-fetch callbacks for hosts without a contiguous
+	 * guest address-space mapping. When NULL, the legacy activeRegion path
+	 * remains in use. */
+	uint32_t (*fetch32)(struct ARMCore*, uint32_t address);
+	uint16_t (*fetch16)(struct ARMCore*, uint32_t address);
+
 	void (*store32)(struct ARMCore*, uint32_t address, int32_t value, int* cycleCounter);
 	void (*store16)(struct ARMCore*, uint32_t address, int16_t value, int* cycleCounter);
 	void (*store8)(struct ARMCore*, uint32_t address, int8_t value, int* cycleCounter);
