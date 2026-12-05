@@ -116,5 +116,10 @@ pub fn main() {
         println!("cargo:rustc-link-arg=OpenGLES");
         println!("cargo:rustc-link-arg=-framework");
         println!("cargo:rustc-link-arg=GameController");
+
+        // SDL's iOS joystick backend references CoreHaptics, introduced in iOS 13.
+        // Weak-link it so those symbols resolve without raising the host minimum OS.
+        println!("cargo:rustc-link-arg=-weak_framework");
+        println!("cargo:rustc-link-arg=CoreHaptics");
     }
 }
