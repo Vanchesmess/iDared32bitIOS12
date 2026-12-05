@@ -871,7 +871,7 @@ fn glNormal3x(env: &mut Environment, nx: GLfixed, ny: GLfixed, nz: GLfixed) {
 /// See also: [translate_pointer_or_offset_to_guest]
 unsafe fn translate_pointer_or_offset_to_host(
     gles: &mut dyn GLES,
-    mem: &Mem,
+    _mem: &Mem,
     pointer_or_offset: ConstVoidPtr,
     which_binding: GLenum,
 ) -> *const GLvoid {
