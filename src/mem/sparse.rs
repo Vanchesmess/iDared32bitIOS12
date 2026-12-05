@@ -225,15 +225,24 @@ mod tests {
     }
 
     #[test]
-    fn overlapping_memmove_matches_c_semantics() {
+    fn overlapping_memmove_matches_c_semantics_across_multiple_chunks() {
         let mut memory = SparsePageStore::new();
-        memory.copy_to_guest(0x100, b"abcdefgh").unwrap();
+        let length = PAGE_SIZE as usize * 3 + 128;
+        let input: Vec<u8> = (0..length).map(|index| (index % 251) as u8).collect();
+        let mut expected = input.clone();
+        memory.copy_to_guest(0x1000, &input).unwrap();
 
-        memory.memmove(0x102, 0x100, 6).unwrap();
+        expected.copy_within(0..length - 17, 17);
+        memory.memmove(0x1011, 0x1000, (length - 17) as u32).unwrap();
 
-        let mut output = [0; 8];
-        memory.copy_from_guest(0x100, &mut output).unwrap();
-        assert_eq!(&output, b"ababcdef");
+        let mut output = vec![0; length];
+        memory.copy_from_guest(0x1000, &mut output).unwrap();
+        assert_eq!(output, expected);
+
+        expected.copy_within(17..length, 0);
+        memory.memmove(0x1000, 0x1011, (length - 17) as u32).unwrap();
+        memory.copy_from_guest(0x1000, &mut output).unwrap();
+        assert_eq!(output, expected);
     }
 
     #[test]
