@@ -1,0 +1,92 @@
+# iOS 12 sparse guest-memory audit
+
+Status: design audit only. This document records constraints found on branch `hyperhle-ios12-research`; it does not claim that sparse memory is implemented or build-tested.
+
+## Why the current allocation fails
+
+`Mem::new()` reserves a single `[u8; 1 << 32]` mapping plus 1 MiB of readable slack. The iOS 12 device reports a 16 KiB host page size, and runtime probes show that 2 GiB and larger contiguous reservations fail while smaller mappings may succeed. Switching from `mmap` to Mach `vm_allocate` did not solve the reservation failure.
+
+The guest address space must remain 32-bit. Reducing it to 1 GiB is not a valid workaround: guest pointers and Mach-O segment addresses span the 32-bit address range.
+
+## Confirmed consumers and constraints
+
+### Core memory API — `src/mem.rs`
+
+The current contiguous backing is assumed by:
+
+- `bytes()` / `bytes_mut()`, which expose the entire 4 GiB array internally.
+- `bytes_at()`, `bytes_at_mut()`, `unchecked_bytes_at()`, and the pointer variants, which return contiguous slices or raw pointers.
+- `read()`, `write()`, `memmove()`, C-string and wide-string accessors.
+- Heap and VM allocation paths, which zero ranges with `fill(0)`.
+- `host_ptr_to_guest_ptr()`, which subtracts one host base address from a GLES pointer.
+- `Drop`, which frees one contiguous mapping.
+
+A page table alone cannot preserve these APIs: a range may cross independently allocated pages and therefore cannot be returned as one borrowed slice.
+
+### CPU
+
+The mGBA wrapper has callback paths for scalar and multiple data accesses. Instruction-fetch callbacks were added in commit `0eb6a9117177f55228189d6dcbf6fcfbb10849c6`; direct CPU host-memory access was disabled in `a1a014d8da560a07dd1610ca425be1f4671df811`.
+
+These changes prepare the CPU for non-contiguous storage, but the callbacks still call the existing `Mem` methods. The backing store itself is not yet sparse.
+
+### OpenGL ES — `src/frameworks/opengles/gles_guest.rs`
+
+There are two materially different pointer lifetimes:
+
+1. Call-scoped pointers: matrices, parameter arrays, texture upload data, pixel readback, buffer data, and generated/deleted object arrays. These can be adapted with explicit copy-in/copy-out staging buffers, provided output data is copied back before returning.
+2. Retained client-array pointers: `glVertexPointer`, `glColorPointer`, `glNormalPointer`, and `glTexCoordPointer`. GLES may dereference these later during `glDrawArrays` or `glDrawElements`. A temporary staging buffer local to the pointer-setting call would become invalid or stale.
+
+For retained arrays, the host bridge needs a per-context shadow of client-array state and must refresh staged data before each draw, while preserving buffer-object offsets when the corresponding GLES buffer binding is non-zero. `glGetPointerv` also needs a reverse mapping from staged host pointers to guest addresses.
+
+`glMapBufferOES` already uses a guest allocation as a staging copy and copies it back on unmap. This is a useful existing pattern.
+
+The 1 MiB host slack currently exists because native GLES may read beyond the top of the guest stack through stale client-array pointers. Removing it without replacing that behavior would risk out-of-bounds host reads. A staging-based client-array implementation should bound and define this behavior explicitly.
+
+### Debugger — `src/gdb.rs`
+
+GDB memory read/write commands use `get_bytes_fallible()` and `get_bytes_fallible_mut()` to borrow contiguous ranges. These should become copy-based operations (or page-aware read/write loops) and retain the existing failure behavior for invalid/null-page ranges.
+
+### Mach-O loader and stack
+
+- `src/mach_o.rs` copies segment file contents into `bytes_at_mut()` and assumes newly reserved memory is zeroed.
+- `src/stack.rs` builds the initial stack in one mutable contiguous slice.
+- `src/environment.rs` optionally zeroes a stack range after guest-to-host calls.
+- These operations can use page-aware copy/fill helpers; the loader must preserve zero-fill semantics for the remainder of each segment.
+
+### Foundation data objects
+
+`src/frameworks/foundation/ns_data.rs` stores guest pointers and lengths in `NSDataHostObject`. The guest-visible `bytes` pointer must remain a guest virtual address, not a host pointer. Methods that currently borrow a guest slice to write files, format descriptions, or return data to Rust need owned host copies or scoped page-aware access.
+
+The `initWithBytesNoCopy:freeWhenDone:` behavior is especially sensitive: ownership and lifetime must continue to refer to guest allocations, not a temporary host staging buffer.
+
+## Required API direction
+
+Before switching the backing store, introduce and test page-aware primitives:
+
+- `copy_from_guest(addr, dst)`: copy guest bytes into a host buffer.
+- `copy_to_guest(addr, src)`: copy host bytes into guest memory, allocating backing pages as required.
+- `fill_guest(addr, len, value)`: page-aware fill/zero operation.
+- `read_guest<T>()` / `write_guest<T>()`: scalar access without exposing a contiguous host slice.
+- `memmove_guest(dst, src, len)`: overlap-safe copy across page boundaries.
+- Fallible variants that preserve null-page and out-of-range handling.
+
+Then migrate call sites according to pointer lifetime:
+
+- GDB, Mach-O loading, stack construction, NSData host conversions: copy-based APIs.
+- GLES call-scoped arguments: staging buffers with output copy-back where needed.
+- GLES retained client arrays: per-context persistent staging plus pre-draw synchronization and reverse pointer mapping.
+- CPU: callbacks backed directly by page-aware scalar reads/writes.
+
+## Page-size considerations
+
+Guest allocator pages are 4 KiB. The iOS host page size is 16 KiB. The sparse backing implementation must not assume that a 4 KiB guest page can be independently mapped with host VM calls. A conservative first implementation can store guest pages in owned host allocations (for example boxed 4 KiB arrays) and use page-aware copies; optimize allocation granularity only after correctness is established.
+
+## Next implementation sequence
+
+1. Add unit-tested page-aware copy/read/write/fill/memmove primitives alongside the old backing.
+2. Migrate non-GLES consumers and GDB to the new primitives.
+3. Introduce GLES staging helpers, then handle retained client arrays and `glGetPointerv`.
+4. Replace the contiguous allocation with sparse page storage.
+5. Run Rust tests and an iOS Codemagic build before asking for on-device runtime logs.
+
+No runtime or build success is implied by this audit.
