@@ -84,7 +84,7 @@ pub(super) struct EAGLContextHostObject {
     fps_counter: Option<FpsCounter>,
     next_frame_due: Option<Instant>,
     pub mapped_buffers: HashMap<GLuint, (MutPtr<GLvoid>, *mut GLvoid)>,
-    /// Guest pointer state, keyed by (client-active texture, array enum).
+    /// Guest pointer state, keyed by (texture unit, array enum); non-texture arrays use TEXTURE0.
     pub(super) client_array_pointers: HashMap<(GLenum, GLenum), ClientArrayPointerState>,
     /// On iOS, the framebuffer object SDL bound as current for this
     /// context's own view right after it was created. There is no true
