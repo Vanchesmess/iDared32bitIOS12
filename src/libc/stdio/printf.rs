@@ -236,9 +236,9 @@ pub fn printf_inner<const NS_LOG: bool, F: Fn(&Mem, GuestUSize) -> u8>(
                     if !c_string.is_null() {
                         if let Some(precision) = precision {
                             let str_len = strlen(env, c_string);
-                            res.extend_from_slice(
-                                &{ let mut bytes = vec![0; str_len.min(precision as _) as usize]; env.mem.copy_from_guest(c_string.cast(), &mut bytes).unwrap(); bytes },
-                            )
+                            let mut bytes = vec![0; str_len.min(precision as _) as usize];
+                            env.mem.copy_from_guest(c_string.cast(), &mut bytes).unwrap();
+                            res.extend_from_slice(&bytes);
                         } else if pad_width > 0 {
                             let pad_width = pad_width as usize;
                             let str = env.mem.cstr_at_utf8_owned(c_string).unwrap();
