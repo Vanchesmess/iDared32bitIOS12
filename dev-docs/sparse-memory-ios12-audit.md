@@ -468,3 +468,17 @@ exists, the fallback is null rather than an unsafe reverse mapping. For VBO
 state, the native offset is still converted directly to the guest's 32-bit
 offset representation. This removes the GLES bridge's remaining call to
 `Mem::host_ptr_to_guest_ptr`.
+
+
+## Follow-up audit: Mach-O loader, VM APIs, allocator, and stack
+
+Source inspection on `hyperhle-ios12-research` confirms the following boundaries:
+
+- `src/mach_o.rs` already stages file-backed segment bytes with `copy_to_guest`. Segment virtual ranges are reserved through `Mem::reserve`; the loader intentionally relies on newly reserved guest memory being zero-filled for the `vmsize - filesize` tail. A sparse backend must therefore make absent pages read as zero and preserve zero semantics for newly reserved pages. Relocations and dyld fixups use typed `Mem::read`/`Mem::write`, so those paths are compatible with a copy-based backend.
+- `src/libc/mach/vm_map.rs` implements `vm_allocate` with `Mem::vm_alloc` and writes the guest address through `Mem::write`. `vm_deallocate` calls `Mem::vm_free`. The wrapper tracks the original requested size, while the allocator may round to page boundaries; the sparse migration must preserve this exact deallocation contract and the allocator's range validation.
+- `src/libc/sys/mman.rs` implements `mmap`/ `munmap` on top of `vm_alloc`/`vm_free`. File-backed mappings currently load the full requested length through `posix_io::read`; anonymous mappings require `fd == -1`. `munmap` requires an exact base-and-length match in its tracking map. This is a behavioral constraint, not just a storage detail. `mprotect` and `madvise` remain unsupported and are not evidence of page protection support.
+- `src/mem.rs` allocation paths already use `fill_guest` for zeroing, `memmove` for realloc copies, and typed/copy APIs for scalar values. The heap and VM allocators track guest virtual ranges independently of host backing. This is a good foundation for sparse storage, but it does not yet activate it.
+- `src/stack.rs` constructs the initial stack in a host-owned `Vec<u8>` and commits it with `copy_to_guest`; it does not retain a host pointer into guest memory. The stack is placed at the top of the 32-bit guest address space, so range checks must allow the final guest byte at `0xffff_ffff` without wrapping.
+- The remaining contiguous-storage choke points are inside `Mem` itself: `bytes: *mut Bytes`, `Bytes = [u8; 1 << 32]`, `Mem::new`/Drop host allocation, `bytes()`/ `bytes_mut()`, borrowed slice APIs (`bytes_at`, `bytes_at_mut`, `unchecked_bytes_at`, fallible GDB slice accessors), raw pointer APIs (`ptr_at`, `ptr_at_mut`, `unchecked_ptr_at`, `direct_memory_access_ptr`), and `host_ptr_to_guest_ptr`. The CPU direct pointer path was already disconnected in earlier work, but the public compatibility method remains and must be checked for any callers before removal.
+- Borrowed string accessors `cstr_at` and `wcstr_at` still produce slices/strings tied to the contiguous backing. Their owned counterparts exist, and call sites should be audited and migrated before removing the borrowed versions. `cstr_at_utf8` also returns borrowed data and must be included in that audit.
+- No storage switch is made by this audit. In particular, `reserve` must remain a virtual-address reservation operation distinct from `vm_alloc`'s zero-initializing allocation semantics; the sparse page store must define how reserved-but-unmaterialized pages behave.
