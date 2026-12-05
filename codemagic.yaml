@@ -53,8 +53,9 @@ workflows:
             -configuration Release \
             -sdk iphoneos \
             -arch arm64 \
-            -buildRoot "$CM_BUILD_DIR/build/core/Build" \
-            IPHONEOS_DEPLOYMENT_TARGET=12.0 \
+                        IPHONEOS_DEPLOYMENT_TARGET=12.0 \
+            CONFIGURATION_BUILD_DIR="$CM_BUILD_DIR/build/core/Build/Products/Release-iphoneos" \
+            OBJROOT="$CM_BUILD_DIR/build/core/Build/Intermediates.noindex" \
             build 2>&1 | tee "$CM_BUILD_DIR/build/core-build.log"
 
           STATIC_LIB="$CM_BUILD_DIR/build/core/Build/Products/Release-iphoneos/libiDared32bit_static.a"
@@ -76,8 +77,9 @@ workflows:
             -configuration Release \
             -sdk iphoneos \
             -arch arm64 \
-            -buildRoot "$APP_DERIVED/Build" \
-            IPHONEOS_DEPLOYMENT_TARGET=12.0 \
+                        IPHONEOS_DEPLOYMENT_TARGET=12.0 \
+            CONFIGURATION_BUILD_DIR="$APP_PRODUCTS" \
+            OBJROOT="$APP_DERIVED/Build/Intermediates.noindex" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
