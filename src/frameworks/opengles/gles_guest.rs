@@ -183,42 +183,36 @@ fn glDisableClientState(env: &mut Environment, array: GLenum) {
 }
 fn glGetBooleanv(env: &mut Environment, pname: GLenum, params: MutPtr<GLboolean>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let mut values = if params.is_null() { None } else {
-            match stage_guest_values::<GLboolean>(mem, params.cast(), 16) {
-                Some(values) => Some(values),
-                None => { log_once!("Warning: glGetBooleanv skipped because its output could not be staged."); return; }
-            }
-        };
-        if let Some(values) = values.as_mut() {
-            unsafe { gles.GetBooleanv(pname, values.as_mut_ptr()) };
-            if copy_values_to_guest(mem, params.cast(), values).is_none() {
-                log_once!("Warning: glGetBooleanv output could not be copied back to guest memory.");
-            }
-        } else {
+        if params.is_null() {
             unsafe { gles.GetBooleanv(pname, std::ptr::null_mut()) };
+            return;
         }
-        unsafe { gles.GetBooleanv(pname, params) };
+        let mut values = match stage_guest_values::<GLboolean>(mem, params.cast(), 16) {
+            Some(values) => values,
+            None => { log_once!("Warning: glGetBooleanv skipped because its output could not be staged."); return; }
+        };
+        unsafe { gles.GetBooleanv(pname, values.as_mut_ptr()) };
+        if copy_values_to_guest(mem, params.cast(), &values).is_none() {
+            log_once!("Warning: glGetBooleanv output could not be copied back to guest memory.");
+        }
     });
 }
 fn glGetFloatv(env: &mut Environment, pname: GLenum, params: MutPtr<GLfloat>) {
     assert_ne!(gles11::NUM_COMPRESSED_TEXTURE_FORMATS, pname);
     assert_ne!(gles11::COMPRESSED_TEXTURE_FORMATS, pname);
     with_ctx_and_mem(env, |gles, mem| {
-        let mut values = if params.is_null() { None } else {
-            match stage_guest_values::<GLfloat>(mem, params.cast(), 16) {
-                Some(values) => Some(values),
-                None => { log_once!("Warning: glGetFloatv skipped because its output could not be staged."); return; }
-            }
-        };
-        if let Some(values) = values.as_mut() {
-            unsafe { gles.GetFloatv(pname, values.as_mut_ptr()) };
-            if copy_values_to_guest(mem, params.cast(), values).is_none() {
-                log_once!("Warning: glGetFloatv output could not be copied back to guest memory.");
-            }
-        } else {
+        if params.is_null() {
             unsafe { gles.GetFloatv(pname, std::ptr::null_mut()) };
+            return;
         }
-        unsafe { gles.GetFloatv(pname, params) };
+        let mut values = match stage_guest_values::<GLfloat>(mem, params.cast(), 16) {
+            Some(values) => values,
+            None => { log_once!("Warning: glGetFloatv skipped because its output could not be staged."); return; }
+        };
+        unsafe { gles.GetFloatv(pname, values.as_mut_ptr()) };
+        if copy_values_to_guest(mem, params.cast(), &values).is_none() {
+            log_once!("Warning: glGetFloatv output could not be copied back to guest memory.");
+        }
     });
 }
 fn glGetIntegerv(env: &mut Environment, pname: GLenum, params: MutPtr<GLint>) {
@@ -302,40 +296,34 @@ fn glGetPointerv(env: &mut Environment, pname: GLenum, params: MutPtr<ConstVoidP
 }
 fn glGetTexEnviv(env: &mut Environment, target: GLenum, pname: GLenum, params: MutPtr<GLint>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let mut values = if params.is_null() { None } else {
-            match stage_guest_values::<GLint>(mem, params.cast(), 16) {
-                Some(values) => Some(values),
-                None => { log_once!("Warning: glGetTexEnviv skipped because its output could not be staged."); return; }
-            }
-        };
-        if let Some(values) = values.as_mut() {
-            unsafe { gles.GetTexEnviv(target, pname, values.as_mut_ptr()) };
-            if copy_values_to_guest(mem, params.cast(), values).is_none() {
-                log_once!("Warning: glGetTexEnviv output could not be copied back to guest memory.");
-            }
-        } else {
+        if params.is_null() {
             unsafe { gles.GetTexEnviv(target, pname, std::ptr::null_mut()) };
+            return;
         }
-        unsafe { gles.GetTexEnviv(target, pname, params) };
+        let mut values = match stage_guest_values::<GLint>(mem, params.cast(), 16) {
+            Some(values) => values,
+            None => { log_once!("Warning: glGetTexEnviv skipped because its output could not be staged."); return; }
+        };
+        unsafe { gles.GetTexEnviv(target, pname, values.as_mut_ptr()) };
+        if copy_values_to_guest(mem, params.cast(), &values).is_none() {
+            log_once!("Warning: glGetTexEnviv output could not be copied back to guest memory.");
+        }
     });
 }
 fn glGetTexEnvfv(env: &mut Environment, target: GLenum, pname: GLenum, params: MutPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let mut values = if params.is_null() { None } else {
-            match stage_guest_values::<GLfloat>(mem, params.cast(), 16) {
-                Some(values) => Some(values),
-                None => { log_once!("Warning: glGetTexEnvfv skipped because its output could not be staged."); return; }
-            }
-        };
-        if let Some(values) = values.as_mut() {
-            unsafe { gles.GetTexEnvfv(target, pname, values.as_mut_ptr()) };
-            if copy_values_to_guest(mem, params.cast(), values).is_none() {
-                log_once!("Warning: glGetTexEnvfv output could not be copied back to guest memory.");
-            }
-        } else {
+        if params.is_null() {
             unsafe { gles.GetTexEnvfv(target, pname, std::ptr::null_mut()) };
+            return;
         }
-        unsafe { gles.GetTexEnvfv(target, pname, params) };
+        let mut values = match stage_guest_values::<GLfloat>(mem, params.cast(), 16) {
+            Some(values) => values,
+            None => { log_once!("Warning: glGetTexEnvfv skipped because its output could not be staged."); return; }
+        };
+        unsafe { gles.GetTexEnvfv(target, pname, values.as_mut_ptr()) };
+        if copy_values_to_guest(mem, params.cast(), &values).is_none() {
+            log_once!("Warning: glGetTexEnvfv output could not be copied back to guest memory.");
+        }
     });
 }
 
@@ -2413,21 +2401,18 @@ fn glGetFramebufferAttachmentParameterivOES(
     params: MutPtr<GLint>,
 ) {
     with_ctx_and_mem(env, |gles, mem| {
-        let mut values = if params.is_null() { None } else {
-            match stage_guest_values::<GLint>(mem, params.cast(), 1) {
-                Some(values) => Some(values),
-                None => { log_once!("Warning: glGetFramebufferAttachmentParameterivOES skipped because its output could not be staged."); return; }
-            }
-        };
-        if let Some(values) = values.as_mut() {
-            unsafe { gles.GetFramebufferAttachmentParameterivOES(target, attachment, pname, values.as_mut_ptr()) };
-            if copy_values_to_guest(mem, params.cast(), values).is_none() {
-                log_once!("Warning: glGetFramebufferAttachmentParameterivOES output could not be copied back to guest memory.");
-            }
-        } else {
+        if params.is_null() {
             unsafe { gles.GetFramebufferAttachmentParameterivOES(target, attachment, pname, std::ptr::null_mut()) };
+            return;
         }
-        unsafe { gles.GetFramebufferAttachmentParameterivOES(target, attachment, pname, params) }
+        let mut values = match stage_guest_values::<GLint>(mem, params.cast(), 1) {
+            Some(values) => values,
+            None => { log_once!("Warning: glGetFramebufferAttachmentParameterivOES skipped because its output could not be staged."); return; }
+        };
+        unsafe { gles.GetFramebufferAttachmentParameterivOES(target, attachment, pname, values.as_mut_ptr()) };
+        if copy_values_to_guest(mem, params.cast(), &values).is_none() {
+            log_once!("Warning: glGetFramebufferAttachmentParameterivOES output could not be copied back to guest memory.");
+        }
     })
 }
 fn glGetRenderbufferParameterivOES(
@@ -2438,26 +2423,20 @@ fn glGetRenderbufferParameterivOES(
 ) {
     let factor = env.options.scale_hack.get() as GLint;
     with_ctx_and_mem(env, |gles, mem| {
-        let mut values = if params.is_null() { None } else {
-            match stage_guest_values::<GLint>(mem, params.cast(), 1) {
-                Some(values) => Some(values),
-                None => { log_once!("Warning: glGetRenderbufferParameterivOES skipped because its output could not be staged."); return; }
-            }
-        };
-        if let Some(values) = values.as_mut() {
-            unsafe { gles.GetRenderbufferParameterivOES(target, pname, values.as_mut_ptr()) };
-            if pname == gles11::RENDERBUFFER_WIDTH_OES || pname == gles11::RENDERBUFFER_HEIGHT_OES { values[0] /= factor; }
-            if copy_values_to_guest(mem, params.cast(), values).is_none() {
-                log_once!("Warning: glGetRenderbufferParameterivOES output could not be copied back to guest memory.");
-            }
-        } else {
+        if params.is_null() {
             unsafe { gles.GetRenderbufferParameterivOES(target, pname, std::ptr::null_mut()) };
+            return;
         }
-        unsafe { gles.GetRenderbufferParameterivOES(target, pname, params) };
-        // apply scale hack: scale down the reported size of the framebuffer,
-        // assuming the framebuffer's true size is larger than it should be
+        let mut values = match stage_guest_values::<GLint>(mem, params.cast(), 1) {
+            Some(values) => values,
+            None => { log_once!("Warning: glGetRenderbufferParameterivOES skipped because its output could not be staged."); return; }
+        };
+        unsafe { gles.GetRenderbufferParameterivOES(target, pname, values.as_mut_ptr()) };
         if pname == gles11::RENDERBUFFER_WIDTH_OES || pname == gles11::RENDERBUFFER_HEIGHT_OES {
-            unsafe { params.write_unaligned(params.read_unaligned() / factor) }
+            values[0] /= factor;
+        }
+        if copy_values_to_guest(mem, params.cast(), &values).is_none() {
+            log_once!("Warning: glGetRenderbufferParameterivOES output could not be copied back to guest memory.");
         }
     })
 }
