@@ -713,7 +713,7 @@ pub const CLASSES: ClassExports = objc_classes! {
             if used + size > max_length {
                 break;
             }
-            env.mem.bytes_at_mut(buffer + used, size).copy_from_slice(&bytes);
+            env.mem.copy_to_guest((buffer + used).cast_void(), &bytes).unwrap();
         }
         used += size;
         converted += width;
@@ -1014,7 +1014,7 @@ pub const CLASSES: ClassExports = objc_classes! {
 
     let len: GuestUSize = guest_size_of::<unichar>() * utf16.len() as GuestUSize;
     let tmp_vec: Vec<u8> = utf16.iter().flat_map(|c| u16::to_le_bytes(*c)).collect();
-    _ = env.mem.bytes_at_mut(buffer.cast(), len).write(tmp_vec.as_slice()).unwrap();
+    env.mem.copy_to_guest(buffer.cast_void(), &tmp_vec).unwrap();
 }
 
 - (ConstPtr<u8>)cStringUsingEncoding:(NSStringEncoding)encoding {
@@ -1051,7 +1051,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     let bytes_size = bytes.len() as GuestUSize;
     let total_size: GuestUSize = bytes_size + null_size;
     let c_string: MutPtr<u8> = env.mem.alloc(total_size).cast();
-    _ = env.mem.bytes_at_mut(c_string, bytes_size).write(&bytes).unwrap();
+    env.mem.copy_to_guest(c_string.cast_void(), &bytes).unwrap();
     assert_eq!(env.mem.read(c_string + total_size - 1), b'\0');
     // NSData will handle releasing the string (it is autoreleased)
     let _: id = msg_class![env; NSData dataWithBytesNoCopy:(c_string.cast_void())
@@ -1660,8 +1660,9 @@ pub const CLASSES: ClassExports = objc_classes! {
              length:(NSUInteger)len
            encoding:(NSStringEncoding)encoding {
     // TODO: error handling
-    let slice = env.mem.bytes_at(bytes, len);
-    let host_object = StringHostObject::decode(Cow::Borrowed(slice), encoding);
+    let mut slice = vec![0; len as usize];
+    env.mem.copy_from_guest(bytes.cast(), &mut slice).unwrap();
+    let host_object = StringHostObject::decode(Cow::Owned(slice), encoding);
 
     *env.objc.borrow_mut(this) = host_object;
 
