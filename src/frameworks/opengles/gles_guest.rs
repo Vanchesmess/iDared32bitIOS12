@@ -804,6 +804,52 @@ fn glVertexPointer(
         .client_array_pointers.insert((gles11::TEXTURE0, gles11::VERTEX_ARRAY), state);
 }
 
+// An element-buffer offset cannot be inspected through guest memory. Until the
+// bridge has a verified readback path for EBO contents, refuse the mixed case
+// where the draw would also dereference one or more guest client arrays.
+fn has_enabled_client_memory_arrays(gles: &mut dyn GLES) -> bool {
+    unsafe {
+        let fixed_arrays = [
+            (gles11::VERTEX_ARRAY, gles11::VERTEX_ARRAY_BUFFER_BINDING),
+            (gles11::NORMAL_ARRAY, gles11::NORMAL_ARRAY_BUFFER_BINDING),
+            (gles11::COLOR_ARRAY, gles11::COLOR_ARRAY_BUFFER_BINDING),
+        ];
+        for (array, binding_pname) in fixed_arrays {
+            let mut enabled = 0;
+            let mut binding = 0;
+            gles.GetBooleanv(array, &mut enabled);
+            if enabled != 0 {
+                gles.GetIntegerv(binding_pname, &mut binding);
+                if binding == 0 {
+                    return true;
+                }
+            }
+        }
+
+        let mut previous_client_texture = gles11::TEXTURE0 as GLint;
+        let mut max_texture_units = 1;
+        gles.GetIntegerv(gles11::CLIENT_ACTIVE_TEXTURE, &mut previous_client_texture);
+        gles.GetIntegerv(gles11::MAX_TEXTURE_UNITS, &mut max_texture_units);
+        let max_texture_units = max_texture_units.max(1);
+        let mut has_client_texture_array = false;
+        for unit in 0..max_texture_units {
+            gles.ClientActiveTexture(gles11::TEXTURE0 + unit as GLenum);
+            let mut enabled = 0;
+            let mut binding = 0;
+            gles.GetBooleanv(gles11::TEXTURE_COORD_ARRAY, &mut enabled);
+            if enabled != 0 {
+                gles.GetIntegerv(gles11::TEXTURE_COORD_ARRAY_BUFFER_BINDING, &mut binding);
+                if binding == 0 {
+                    has_client_texture_array = true;
+                    break;
+                }
+            }
+        }
+        gles.ClientActiveTexture(previous_client_texture as GLenum);
+        has_client_texture_array
+    }
+}
+
 // Drawing
 fn glDrawArrays(env: &mut Environment, mode: GLenum, first: GLint, count: GLsizei) {
     with_ctx_and_mem(env, |gles, _mem| unsafe {
@@ -821,6 +867,15 @@ fn glDrawElements(
 ) {
     with_ctx_and_mem(env, |gles, mem| unsafe {
         let fog_state_backup = clamp_fog_state_values(gles);
+        let mut element_array_buffer = 0;
+        gles.GetIntegerv(gles11::ELEMENT_ARRAY_BUFFER_BINDING, &mut element_array_buffer);
+        if element_array_buffer != 0 && has_enabled_client_memory_arrays(gles) {
+            log_once!(
+                "Warning: skipping glDrawElements with an element buffer and guest client arrays; EBO index readback is not implemented yet."
+            );
+            restore_fog_state_values(gles, fog_state_backup);
+            return;
+        }
         let indices = translate_pointer_or_offset_to_host(
             gles,
             mem,
