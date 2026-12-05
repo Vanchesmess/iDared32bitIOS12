@@ -635,14 +635,7 @@ fn glBufferSubData(
             return;
         }
         if data.is_null() {
-            unsafe {
-                gles.BufferSubData(
-                    target,
-                    offset as HostGLintptr,
-                    size as HostGLsizeiptr,
-                    std::ptr::null(),
-                )
-            };
+            log_once!("Warning: glBufferSubData skipped because its guest data pointer is null.");
             return;
         }
         let size = match usize::try_from(size) {
@@ -1669,7 +1662,11 @@ fn glReadPixels(
     pixels: MutVoidPtr,
 ) {
     with_ctx_and_mem(env, |gles, mem| {
-        if pixels.is_null() || width < 0 || height < 0 {
+        if pixels.is_null() {
+            log_once!("Warning: glReadPixels skipped because its guest output pointer is null.");
+            return;
+        }
+        if width < 0 || height < 0 {
             unsafe { gles.ReadPixels(x, y, width, height, format, type_, std::ptr::null_mut()) };
             return;
         }
@@ -1880,7 +1877,11 @@ fn glTexSubImage2D(
     pixels: ConstVoidPtr,
 ) {
     with_ctx_and_mem(env, |gles, mem| {
-        if pixels.is_null() || width < 0 || height < 0 {
+        if pixels.is_null() {
+            log_once!("Warning: glTexSubImage2D skipped because its guest pixel pointer is null.");
+            return;
+        }
+        if width < 0 || height < 0 {
             unsafe {
                 gles.TexSubImage2D(target, level, xoffset, yoffset, width, height, format, type_, std::ptr::null())
             };
