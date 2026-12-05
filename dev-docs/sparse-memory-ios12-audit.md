@@ -356,3 +356,16 @@ C-string length path now use the owned variants. The legacy methods remain for
 unmigrated callers and must not be removed until the remaining call sites are
 converted. The generic pointer APIs and GLES retained-pointer model also
 remain unresolved.
+
+
+## Additional owned-string consumer migration
+
+The following libc consumers now use the owned guest-string accessors instead of borrowing slices from the contiguous guest mapping:
+
+- `stdio`: `fopen` mode parsing, `puts`, and `remove`.
+- `posix_io`: path handling in `open`, `rename`, `chdir`, and `truncate`.
+- `dirent`: `opendir` path decoding.
+- `dlfcn`: library and symbol path/name decoding for `dlopen`, `dlsym`, and `dlclose`.
+- `unistd`: path decoding in `access`, `unlink`, and `readlink`.
+
+These are source-level migrations only. Remaining borrowed byte-slice access in stdio/printf, POSIX read/write and pipe paths, GDB, and guest pointers retained by GLES still requires lifetime-aware staging or a dedicated mapping strategy. No Rust compilation or device runtime test has been performed for these changes.
