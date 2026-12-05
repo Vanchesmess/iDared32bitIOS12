@@ -140,7 +140,7 @@ fn CGDataProviderCreateSequential(
         }
         assert!(read <= chunk_size); // safeguard
         let mut chunk_bytes = vec![0; read as usize];
-        env.mem.copy_from_guest(chunk.cast(), &mut chunk_bytes)
+        env.mem.copy_from_guest(chunk.cast_const().cast(), &mut chunk_bytes)
             .expect("CGDataProvider callback returned data outside guest memory");
         bytes.extend_from_slice(&chunk_bytes);
     }
