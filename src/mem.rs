@@ -601,11 +601,21 @@ impl Mem {
         let src_start = src.to_bits() as usize;
         let dest_start = dest.to_bits() as usize;
         let size = size as usize;
-        let src_end = src_start.checked_add(size).expect("Guest memmove source overflow");
-        let dest_end = dest_start.checked_add(size).expect("Guest memmove destination overflow");
+        let src_end = src_start
+            .checked_add(size)
+            .expect("Guest memmove source overflow");
+        let dest_end = dest_start
+            .checked_add(size)
+            .expect("Guest memmove destination overflow");
         let guest_address_space_end = u32::MAX as usize + 1;
-        assert!(src_end <= guest_address_space_end, "Guest memmove source exceeds 32-bit address space");
-        assert!(dest_end <= guest_address_space_end, "Guest memmove destination exceeds 32-bit address space");
+        assert!(
+            src_end <= guest_address_space_end,
+            "Guest memmove source exceeds 32-bit address space"
+        );
+        assert!(
+            dest_end <= guest_address_space_end,
+            "Guest memmove destination exceeds 32-bit address space"
+        );
         let backwards = dest_start > src_start && dest_start < src_end;
 
         let mut staged = Vec::new();
@@ -623,12 +633,19 @@ impl Mem {
                     ConstVoidPtr::from_bits((src_start + offset) as u32),
                     &mut staged[..count],
                 )
-                .unwrap_or_else(|| panic!("Invalid guest memmove source at {:#x}", src_start + offset));
+                .unwrap_or_else(|| {
+                    panic!("Invalid guest memmove source at {:#x}", src_start + offset)
+                });
                 self.copy_to_guest(
                     MutVoidPtr::from_bits((dest_start + offset) as u32),
                     &staged[..count],
                 )
-                .unwrap_or_else(|| panic!("Invalid guest memmove destination at {:#x}", dest_start + offset));
+                .unwrap_or_else(|| {
+                    panic!(
+                        "Invalid guest memmove destination at {:#x}",
+                        dest_start + offset
+                    )
+                });
                 remaining = offset;
             }
         } else {
@@ -648,7 +665,6 @@ impl Mem {
                 offset += count;
             }
         }
-
     }
 
     /// Allocate `size` bytes in the default heap.
