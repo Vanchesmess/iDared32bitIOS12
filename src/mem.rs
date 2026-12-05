@@ -576,21 +576,49 @@ impl Mem {
     {
         let size = guest_size_of::<T>();
         assert!(size > 0);
-        let slice = self.bytes_at_mut(ptr.cast(), size);
-        let ptr: *mut T = slice.as_mut_ptr().cast();
-        // It's unaligned because what is well-aligned for the guest is not
-        // necessarily well-aligned for the host.
-        // This would be unsafe if the non-unaligned method was used.
-        unsafe { ptr.write_unaligned(value) }
+        // SafeWrite is currently implemented only for the scalar and pointer
+        // types covered by SafeRead; these have no uninitialized padding bytes.
+        let input = unsafe {
+            std::slice::from_raw_parts((&value as *const T).cast::<u8>(), size as usize)
+        };
+        self.copy_to_guest(ptr.cast_void(), input)
+            .unwrap_or_else(|| {
+                panic!(
+                    "Invalid guest write at {:#x} ({:#x} bytes)",
+                    ptr.to_bits(),
+                    size
+                )
+            });
     }
 
     /// C-style `memmove`.
     pub fn memmove(&mut self, dest: MutVoidPtr, src: ConstVoidPtr, size: GuestUSize) {
-        let src = src.to_bits() as usize;
-        let dest = dest.to_bits() as usize;
-        let size = size as usize;
-        self.bytes_mut()
-            .copy_within(src..src.checked_add(size).unwrap(), dest)
+        if size == 0 {
+            return;
+        }
+
+        let mut staged = Vec::new();
+        staged
+            .try_reserve_exact(size as usize)
+            .expect("Could not allocate temporary storage for guest memmove");
+        staged.resize(size as usize, 0);
+
+        self.copy_from_guest(src, &mut staged)
+            .unwrap_or_else(|| {
+                panic!(
+                    "Invalid guest memmove source at {:#x} ({:#x} bytes)",
+                    src.to_bits(),
+                    size
+                )
+            });
+        self.copy_to_guest(dest, &staged)
+            .unwrap_or_else(|| {
+                panic!(
+                    "Invalid guest memmove destination at {:#x} ({:#x} bytes)",
+                    dest.to_bits(),
+                    size
+                )
+            });
     }
 
     /// Allocate `size` bytes in the default heap.
