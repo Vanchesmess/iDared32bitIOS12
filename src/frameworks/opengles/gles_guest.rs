@@ -18,7 +18,7 @@ use touchHLE_gl_bindings::gles11::{
 };
 
 use crate::dyld::{export_c_func, FunctionExports};
-use crate::frameworks::opengles::eagl::EAGLContextHostObject;
+use crate::frameworks::opengles::eagl::{ClientArrayPointerState, EAGLContextHostObject};
 use crate::gles::{gles11_raw as gles11, GLES}; // constants only
 use crate::mem::{ConstPtr, ConstVoidPtr, GuestISize, GuestUSize, Mem, MutPtr, MutVoidPtr, Ptr};
 use crate::objc::nil;
@@ -229,17 +229,35 @@ fn glGetIntegerv(env: &mut Environment, pname: GLenum, params: MutPtr<GLint>) {
 }
 fn glGetPointerv(env: &mut Environment, pname: GLenum, params: MutPtr<ConstVoidPtr>) {
     use crate::gles::gles1_on_gl2::{ArrayInfo, ARRAYS};
-    let &ArrayInfo { buffer_binding, .. } =
+    let &ArrayInfo { name, buffer_binding, .. } =
         ARRAYS.iter().find(|info| info.pointer == pname).unwrap();
-    with_ctx_and_mem(env, |gles, mem| {
-        // params always points to just one pointer for this function
+    let (fallback, texture_unit, array_buffer_binding) = with_ctx_and_mem(env, |gles, mem| {
+        // params always points to just one pointer for this function.
         let mut host_pointer_or_offset = std::ptr::null();
-        let guest_pointer_or_offset = unsafe {
+        let mut array_buffer_binding = 0;
+        let mut texture_unit = gles11::TEXTURE0 as GLint;
+        unsafe {
             gles.GetPointerv(pname, &mut host_pointer_or_offset);
+            gles.GetIntegerv(buffer_binding, &mut array_buffer_binding);
+            gles.GetIntegerv(gles11::CLIENT_ACTIVE_TEXTURE, &mut texture_unit);
+        }
+        let fallback = unsafe {
             translate_pointer_or_offset_to_guest(gles, mem, host_pointer_or_offset, buffer_binding)
         };
-        mem.write(params, guest_pointer_or_offset);
+        (fallback, texture_unit as GLenum, array_buffer_binding)
     });
+    let guest_pointer = if array_buffer_binding == 0 {
+        let current_ctx = env.framework_state.opengles
+            .current_ctx_for_thread(env.current_thread).unwrap();
+        let context = env.objc.borrow::<EAGLContextHostObject>(current_ctx);
+        context.client_array_pointers
+            .get(&(texture_unit, name))
+            .map(|state| state.pointer)
+            .unwrap_or(fallback)
+    } else {
+        fallback
+    };
+    env.mem.write(params, guest_pointer);
 }
 fn glGetTexEnviv(env: &mut Environment, target: GLenum, pname: GLenum, params: MutPtr<GLint>) {
     with_ctx_and_mem(env, |gles, mem| {
@@ -671,48 +689,129 @@ unsafe fn translate_pointer_or_offset_to_guest(
 fn glColorPointer(
     env: &mut Environment,
     size: GLint,
-    type_: GLenum,
-    stride: GLsizei,
-    pointer: ConstVoidPtr,
+        type_: GLenum,
+        stride: GLsizei,
+    guest_pointer: ConstVoidPtr,
 ) {
-    with_ctx_and_mem(env, |gles, mem| unsafe {
-        let pointer =
-            translate_pointer_or_offset_to_host(gles, mem, pointer, gles11::ARRAY_BUFFER_BINDING);
-        gles.ColorPointer(size, type_, stride, pointer)
-    })
+    let (state, texture_unit) = with_ctx_and_mem(env, |gles, mem| unsafe {
+        let host_pointer = translate_pointer_or_offset_to_host(
+            gles, mem, guest_pointer, gles11::ARRAY_BUFFER_BINDING,
+        );
+        gles.ColorPointer(size, type_, stride, host_pointer);
+        let mut binding = 0;
+        let mut texture_unit = gles11::TEXTURE0 as GLint;
+        gles.GetIntegerv(gles11::ARRAY_BUFFER_BINDING, &mut binding);
+        gles.GetIntegerv(gles11::CLIENT_ACTIVE_TEXTURE, &mut texture_unit);
+        (
+            ClientArrayPointerState {
+                pointer: guest_pointer,
+                size: size,
+                type_,
+                stride,
+                array_buffer_binding: binding as GLuint,
+            },
+            texture_unit as GLenum,
+        )
+    });
+    let current_ctx = env.framework_state.opengles
+        .current_ctx_for_thread(env.current_thread).unwrap();
+    env.objc.borrow_mut::<EAGLContextHostObject>(current_ctx)
+        .client_array_pointers.insert((texture_unit, gles11::COLOR_ARRAY), state);
 }
-fn glNormalPointer(env: &mut Environment, type_: GLenum, stride: GLsizei, pointer: ConstVoidPtr) {
-    with_ctx_and_mem(env, |gles, mem| unsafe {
-        let pointer =
-            translate_pointer_or_offset_to_host(gles, mem, pointer, gles11::ARRAY_BUFFER_BINDING);
-        gles.NormalPointer(type_, stride, pointer)
-    })
+fn glNormalPointer(
+    env: &mut Environment,
+    type_: GLenum,
+        stride: GLsizei,
+    guest_pointer: ConstVoidPtr,
+) {
+    let (state, texture_unit) = with_ctx_and_mem(env, |gles, mem| unsafe {
+        let host_pointer = translate_pointer_or_offset_to_host(
+            gles, mem, guest_pointer, gles11::ARRAY_BUFFER_BINDING,
+        );
+        gles.NormalPointer(type_, stride, host_pointer);
+        let mut binding = 0;
+        let mut texture_unit = gles11::TEXTURE0 as GLint;
+        gles.GetIntegerv(gles11::ARRAY_BUFFER_BINDING, &mut binding);
+        gles.GetIntegerv(gles11::CLIENT_ACTIVE_TEXTURE, &mut texture_unit);
+        (
+            ClientArrayPointerState {
+                pointer: guest_pointer,
+                size: 3,
+                type_,
+                stride,
+                array_buffer_binding: binding as GLuint,
+            },
+            texture_unit as GLenum,
+        )
+    });
+    let current_ctx = env.framework_state.opengles
+        .current_ctx_for_thread(env.current_thread).unwrap();
+    env.objc.borrow_mut::<EAGLContextHostObject>(current_ctx)
+        .client_array_pointers.insert((texture_unit, gles11::NORMAL_ARRAY), state);
 }
 fn glTexCoordPointer(
     env: &mut Environment,
     size: GLint,
-    type_: GLenum,
-    stride: GLsizei,
-    pointer: ConstVoidPtr,
+        type_: GLenum,
+        stride: GLsizei,
+    guest_pointer: ConstVoidPtr,
 ) {
-    with_ctx_and_mem(env, |gles, mem| unsafe {
-        let pointer =
-            translate_pointer_or_offset_to_host(gles, mem, pointer, gles11::ARRAY_BUFFER_BINDING);
-        gles.TexCoordPointer(size, type_, stride, pointer)
-    })
+    let (state, texture_unit) = with_ctx_and_mem(env, |gles, mem| unsafe {
+        let host_pointer = translate_pointer_or_offset_to_host(
+            gles, mem, guest_pointer, gles11::ARRAY_BUFFER_BINDING,
+        );
+        gles.TexCoordPointer(size, type_, stride, host_pointer);
+        let mut binding = 0;
+        let mut texture_unit = gles11::TEXTURE0 as GLint;
+        gles.GetIntegerv(gles11::ARRAY_BUFFER_BINDING, &mut binding);
+        gles.GetIntegerv(gles11::CLIENT_ACTIVE_TEXTURE, &mut texture_unit);
+        (
+            ClientArrayPointerState {
+                pointer: guest_pointer,
+                size: size,
+                type_,
+                stride,
+                array_buffer_binding: binding as GLuint,
+            },
+            texture_unit as GLenum,
+        )
+    });
+    let current_ctx = env.framework_state.opengles
+        .current_ctx_for_thread(env.current_thread).unwrap();
+    env.objc.borrow_mut::<EAGLContextHostObject>(current_ctx)
+        .client_array_pointers.insert((texture_unit, gles11::TEXTURE_COORD_ARRAY), state);
 }
 fn glVertexPointer(
     env: &mut Environment,
     size: GLint,
-    type_: GLenum,
-    stride: GLsizei,
-    pointer: ConstVoidPtr,
+        type_: GLenum,
+        stride: GLsizei,
+    guest_pointer: ConstVoidPtr,
 ) {
-    with_ctx_and_mem(env, |gles, mem| unsafe {
-        let pointer =
-            translate_pointer_or_offset_to_host(gles, mem, pointer, gles11::ARRAY_BUFFER_BINDING);
-        gles.VertexPointer(size, type_, stride, pointer)
-    })
+    let (state, texture_unit) = with_ctx_and_mem(env, |gles, mem| unsafe {
+        let host_pointer = translate_pointer_or_offset_to_host(
+            gles, mem, guest_pointer, gles11::ARRAY_BUFFER_BINDING,
+        );
+        gles.VertexPointer(size, type_, stride, host_pointer);
+        let mut binding = 0;
+        let mut texture_unit = gles11::TEXTURE0 as GLint;
+        gles.GetIntegerv(gles11::ARRAY_BUFFER_BINDING, &mut binding);
+        gles.GetIntegerv(gles11::CLIENT_ACTIVE_TEXTURE, &mut texture_unit);
+        (
+            ClientArrayPointerState {
+                pointer: guest_pointer,
+                size: size,
+                type_,
+                stride,
+                array_buffer_binding: binding as GLuint,
+            },
+            texture_unit as GLenum,
+        )
+    });
+    let current_ctx = env.framework_state.opengles
+        .current_ctx_for_thread(env.current_thread).unwrap();
+    env.objc.borrow_mut::<EAGLContextHostObject>(current_ctx)
+        .client_array_pointers.insert((texture_unit, gles11::VERTEX_ARRAY), state);
 }
 
 // Drawing
