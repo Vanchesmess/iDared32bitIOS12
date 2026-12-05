@@ -383,3 +383,54 @@ This removes the file's direct uses of borrowed `cstr_at`, `cstr_at_utf8`, `wcst
 `src/libc/posix_io.rs` now stages regular-file reads into host-owned vectors and copies only the bytes read back with `copy_to_guest`. Writes copy guest bytes into an owned vector before passing them to the host file. Pipe reads/writes follow the same model; pipe reads release the pipe borrow before copying the result back into guest memory. `getcwd` now builds a terminated host buffer and uses `copy_to_guest`. The remaining path decode in `truncate` uses the owned UTF-8 accessor.
 
 This removes direct borrowed guest slices from POSIX file/pipe I/O. Allocation sizes still follow the guest-provided `size`, so resource limits and fallible allocation policy remain future hardening work. Source-only; compilation and runtime tests have not been run.
+
+
+## GDB and Foundation retained-pointer audit
+
+The GDB remote memory packets are already on the copy boundary: packet `m`
+uses `Mem::copy_from_guest` into a host-owned vector, and packet `M`
+decodes into a host-owned vector before `copy_to_guest`. The `qXfer`
+target-description path serves the host-owned static `TARGET_XML` string; it
+does not borrow guest memory. The old `get_bytes_fallible` and
+`get_bytes_fallible_mut` helpers in `Mem` have no remaining call sites in
+`src/gdb.rs` (or the audited GDB implementation) and are legacy borrowed
+slice APIs, not a GDB blocker. They should be removed after a repository-wide
+reference check, rather than retained as a supposed debugger requirement.
+
+Foundation's `NSData` implementation is more subtle than an ordinary byte
+copy. Its host object stores a *guest virtual pointer* and a length. The
+`bytes` and `NSMutableData.mutableBytes` methods return that guest pointer
+to emulated Objective-C callers; `getBytes:`, `subdataWithRange:`,
+`writeToFile:`, descriptions, equality, and conversion helpers access the
+contents through guest-memory operations. The host object does not hand a
+native host pointer into the backing allocation to Foundation callers. This
+means the current NSData code is compatible with a non-contiguous backing only
+if every operation that consumes those guest pointers continues to go through
+page-aware guest copy/move APIs.
+
+Important ownership/lifetime constraints remain:
+
+- `initWithBytesNoCopy:length:freeWhenDone:` retains the supplied guest
+  pointer and may later pass it to `Mem::free`. The sparse migration must
+  preserve guest allocator ownership and deallocation semantics; it must not
+  reinterpret the guest address as a host allocation.
+- `NSData.bytes` and `NSMutableData.mutableBytes` expose guest virtual
+  addresses that callers may retain. A page-store migration cannot replace
+  these with transient host-vector addresses. Guest pointers must remain
+  stable as 32-bit virtual addresses, while reads/writes through them must be
+  mediated by the emulator.
+- `NSMutableData.appendBytes:` and the range accessors use `Mem::memmove`,
+  which is now chunked through copy APIs and handles overlap. This is the
+  desired model for sparse backing.
+- The current no-copy constructors are used by NSString conversion helpers
+  for guest-allocated C-string buffers. Those allocations are autoreleased
+  through NSData ownership, so changes to copy/no-copy behavior must preserve
+  the existing lifetime contract and avoid double-freeing.
+
+The GDB implementation therefore has no outstanding borrowed-memory blocker
+in its packet handlers, while NSData's *guest-pointer API contract* remains a
+design constraint rather than a direct native-pointer leak. The generic
+`Mem::bytes_at`, `ptr_at`, `unchecked_ptr_at`, and direct CPU/GLES pointer
+paths are still the primary blockers to replacing the contiguous backing.
+This audit is source-level only; no compiler, test, or device run has been
+performed.
