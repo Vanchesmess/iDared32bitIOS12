@@ -70,6 +70,41 @@ pub(super) unsafe fn allocate_memory(size: usize) -> std::io::Result<*mut core::
         ];
         let mut probe_results = Vec::new();
 
+        // Compare mmap with the native Mach VM allocator. On Darwin,
+        // mmap is layered on Mach VM, but this probe verifies whether the
+        // public vm_allocate path behaves differently on older iOS releases.
+        #[cfg(target_os = "ios")]
+        for probe_size in [
+            4 * 1024 * 1024 * 1024usize + 1024 * 1024,
+            4 * 1024 * 1024 * 1024usize,
+            2 * 1024 * 1024 * 1024usize,
+        ] {
+            let mut address: libc::vm_address_t = 0;
+            let result = unsafe {
+                libc::vm_allocate(
+                    libc::mach_task_self(),
+                    &mut address,
+                    probe_size,
+                    libc::VM_FLAGS_ANYWHERE,
+                )
+            };
+
+            if result == libc::KERN_SUCCESS {
+                let free_result = unsafe {
+                    libc::vm_deallocate(libc::mach_task_self(), address, probe_size)
+                };
+                probe_results.push(format!(
+                    "{} MiB: Mach vm_allocate succeeded at {address:#x}; vm_deallocate={free_result}",
+                    probe_size / 1024 / 1024
+                ));
+            } else {
+                probe_results.push(format!(
+                    "{} MiB: Mach vm_allocate failed (kern_return_t={result})",
+                    probe_size / 1024 / 1024
+                ));
+            }
+        }
+
         // On iOS, also test reserving the guest range without access and then
         // enabling read/write access. This distinguishes a VM reservation
         // limit from a limit specific to initially writable mappings.
