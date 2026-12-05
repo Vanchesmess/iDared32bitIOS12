@@ -116,7 +116,7 @@ fn shm_open(env: &mut Environment, name: ConstPtr<u8>, oflag: i32, _dots: DotDot
     log!(
         "TODO: shm_open({:?} '{:?}', {}, ...) -> -1",
         name,
-        env.mem.cstr_at_utf8(name),
+        env.mem.cstr_at_utf8_owned(name),
         oflag
     );
     set_errno(env, EINVAL);
