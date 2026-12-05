@@ -204,8 +204,8 @@ fn fread(
         _ = &pushbacks[offset..].reverse();
         let to_copy: GuestUSize = to_copy.try_into().unwrap();
         env.mem
-            .bytes_at_mut(buffer.cast(), to_copy)
-            .copy_from_slice(&pushbacks[offset..]);
+            .copy_to_guest(buffer.cast(), &pushbacks[offset..])
+            .expect("fread pushback destination is outside guest memory");
         pushbacks.truncate(offset);
 
         if total_size == to_copy {
@@ -371,15 +371,19 @@ fn fwrite(
     // TODO: Refactor, use traits instead of this hack
     match fd {
         STDOUT_FILENO => {
-            let buffer_slice = env.mem.bytes_at(buffer.cast(), total_size);
-            match std::io::stdout().write(buffer_slice) {
+            let mut buffer_bytes = vec![0; total_size as usize];
+            env.mem.copy_from_guest(buffer, &mut buffer_bytes)
+                .expect("fwrite source is outside guest memory");
+            match std::io::stdout().write(&buffer_bytes) {
                 Ok(bytes_written) => (bytes_written / (item_size as usize)) as GuestUSize,
                 Err(_err) => 0,
             }
         }
         STDERR_FILENO => {
-            let buffer_slice = env.mem.bytes_at(buffer.cast(), total_size);
-            match std::io::stderr().write(buffer_slice) {
+            let mut buffer_bytes = vec![0; total_size as usize];
+            env.mem.copy_from_guest(buffer, &mut buffer_bytes)
+                .expect("fwrite source is outside guest memory");
+            match std::io::stderr().write(&buffer_bytes) {
                 Ok(bytes_written) => (bytes_written / (item_size as usize)) as GuestUSize,
                 Err(_err) => 0,
             }
