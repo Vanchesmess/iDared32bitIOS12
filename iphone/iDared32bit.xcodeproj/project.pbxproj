@@ -13,7 +13,6 @@
 		E36F8FBF2DD1B0D000950EF2 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FBC2DD1B0D000950EF2 /* Foundation.framework */; };
 		E36F8FC32DD1B0E300950EF2 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FC02DD1B0E300950EF2 /* CoreGraphics.framework */; };
 		E36F8FC42DD1B0E300950EF2 /* CoreBluetooth.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FC12DD1B0E300950EF2 /* CoreBluetooth.framework */; };
-		E36F8FC52DD1B0E300950EF2 /* CoreHaptics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FC22DD1B0E300950EF2 /* CoreHaptics.framework */; };
 		E36F8FC72DD1B0EE00950EF2 /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FC62DD1B0EE00950EF2 /* GameController.framework */; };
 		E36F8FC92DD1B0F200950EF2 /* OpenGLES.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FC82DD1B0F200950EF2 /* OpenGLES.framework */; };
 		E36F8FCB2DD1B10200950EF2 /* AVFAudio.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FCA2DD1B10200950EF2 /* AVFAudio.framework */; };
@@ -42,7 +41,6 @@
 		E36F8FBC2DD1B0D000950EF2 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		E36F8FC02DD1B0E300950EF2 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		E36F8FC12DD1B0E300950EF2 /* CoreBluetooth.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreBluetooth.framework; path = System/Library/Frameworks/CoreBluetooth.framework; sourceTree = SDKROOT; };
-		E36F8FC22DD1B0E300950EF2 /* CoreHaptics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreHaptics.framework; path = System/Library/Frameworks/CoreHaptics.framework; sourceTree = SDKROOT; };
 		E36F8FC62DD1B0EE00950EF2 /* GameController.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GameController.framework; path = System/Library/Frameworks/GameController.framework; sourceTree = SDKROOT; };
 		E36F8FC82DD1B0F200950EF2 /* OpenGLES.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = OpenGLES.framework; path = System/Library/Frameworks/OpenGLES.framework; sourceTree = SDKROOT; };
 		E36F8FCA2DD1B10200950EF2 /* AVFAudio.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFAudio.framework; path = System/Library/Frameworks/AVFAudio.framework; sourceTree = SDKROOT; };
@@ -75,6 +73,8 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				"/Localized: LaunchScreen.storyboard",
+				"AppPicker.swift",
+				"MoviePlayer.swift",
 			);
 			target = E3A46EC22DD1A44100619FED /* iDared 32bit */;
 		};
@@ -108,7 +108,6 @@
 				E36F8FC92DD1B0F200950EF2 /* OpenGLES.framework in Frameworks */,
 				E36F8FC32DD1B0E300950EF2 /* CoreGraphics.framework in Frameworks */,
 				E36F8FC42DD1B0E300950EF2 /* CoreBluetooth.framework in Frameworks */,
-				E36F8FC52DD1B0E300950EF2 /* CoreHaptics.framework in Frameworks */,
 				4F5818492F84076100018CE3 /* libiDared32bit_static.a in Frameworks */,
 				E36F8FBD2DD1B0D000950EF2 /* CoreFoundation.framework in Frameworks */,
 				E36F8FBF2DD1B0D000950EF2 /* Foundation.framework in Frameworks */,
@@ -141,7 +140,6 @@
 				E36F8FC62DD1B0EE00950EF2 /* GameController.framework */,
 				E36F8FC12DD1B0E300950EF2 /* CoreBluetooth.framework */,
 				E36F8FC02DD1B0E300950EF2 /* CoreGraphics.framework */,
-				E36F8FC22DD1B0E300950EF2 /* CoreHaptics.framework */,
 				E36F8FBB2DD1B0D000950EF2 /* AVFoundation.framework */,
 				E36F8FBA2DD1B0D000950EF2 /* CoreFoundation.framework */,
 				E36F8FBC2DD1B0D000950EF2 /* Foundation.framework */,
@@ -356,7 +354,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
