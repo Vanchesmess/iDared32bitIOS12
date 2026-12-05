@@ -238,3 +238,30 @@ staging/shadow-state design. The remaining direct `Mem::write` calls in
 special-cased `glGetIntegerv` results are scalar guest writes, not host
 pointer exposure. These changes are source-level only; no Rust tests or iOS
 build have been run.
+
+### Sparse page-store foundation
+
+A standalone `src/mem/sparse.rs` page store has been added and wired as a
+private `Mem` submodule, but it is not yet the active backing store. It uses a
+hash map keyed by 4 KiB guest page number and individually allocated page
+buffers. Missing pages read as zero; all-zero writes to absent pages do not
+allocate storage; zeroing a page releases it when the complete page becomes
+zero. Copy operations split ranges at guest-page boundaries and validate the
+full 32-bit guest address range using 64-bit arithmetic, including the final
+byte at `0xffff_ffff`. Its `memmove` stages the source first to preserve
+overlap semantics.
+
+The page store intentionally exposes copy/fill/move operations only, not
+borrowed slices or raw guest pointers. It has focused unit tests for sparse
+zero reads, cross-page copies, zero-page reclamation, overlapping moves, and
+32-bit address-boundary validation. These tests have been authored but have
+not been executed in this environment.
+
+This is an isolated foundation, not yet a fix for the iPad reservation failure:
+`Mem` still owns the old contiguous allocation and its existing slice/pointer
+APIs still address that allocation. The next migration must move allocator,
+loader, Foundation, graphics, and other consumers onto page-aware operations
+before switching `Mem` to `SparsePageStore`. CPU data reads/writes already
+flow through the wrapper's `touchHLE_cpu_read/write_u*` callbacks; instruction
+fetch also has callback groundwork, so the CPU no longer requires a stable
+4 GiB host pointer for ordinary data access.
