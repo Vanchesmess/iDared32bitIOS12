@@ -42,5 +42,8 @@ fn main() {
             package_root.join(file).to_str().unwrap()
         );
     }
+    println!("cargo:rerun-if-changed={}", mgba_root.join("include/mgba/internal/arm/arm.h").to_str().unwrap());
+    println!("cargo:rerun-if-changed={}", mgba_root.join("include/mgba/internal/arm/isa-inlines.h").to_str().unwrap());
+    println!("cargo:rerun-if-changed={}", mgba_root.join("src/arm.c").to_str().unwrap());
     println!("cargo:rerun-if-changed={}", mgba_root.to_str().unwrap());
 }
