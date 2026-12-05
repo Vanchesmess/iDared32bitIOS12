@@ -174,26 +174,26 @@ pub const CLASSES: ClassExports = objc_classes! {
     let file = to_rust_string(env, path);
     log_dbg!("[(NSData*){:?} writeToFile:{:?} atomically:_]", this, file);
     let host_object = env.objc.borrow::<NSDataHostObject>(this);
-    // Mem::bytes_at() panics when the pointer is NULL, but NSData's pointer can
-    // be NULL if the length is 0.
-    let slice = if host_object.length == 0 {
-        &[]
-    } else {
-        env.mem.bytes_at(host_object.bytes.cast(), host_object.length)
-    };
-    env.fs.write(GuestPath::new(&file), slice).is_ok()
+    let mut bytes = vec![0; host_object.length as usize];
+    if host_object.length != 0
+        && env.mem.copy_from_guest(host_object.bytes.cast(), &mut bytes).is_none()
+    {
+        return false;
+    }
+    env.fs.write(GuestPath::new(&file), &bytes).is_ok()
 }
 
 // The bytes in hex, in groups of four, e.g. "<48656c6c 6f>".
 - (id)description {
     let host_object = env.objc.borrow::<NSDataHostObject>(this);
-    let slice = if host_object.length == 0 {
-        &[]
-    } else {
-        env.mem.bytes_at(host_object.bytes.cast(), host_object.length)
-    };
+    let mut bytes = vec![0; host_object.length as usize];
+    if host_object.length != 0 {
+        env.mem
+            .copy_from_guest(host_object.bytes.cast(), &mut bytes)
+            .expect("NSData bytes are outside guest memory");
+    }
     let mut desc = String::from("<");
-    for (i, byte) in slice.iter().enumerate() {
+    for (i, byte) in bytes.iter().enumerate() {
         if i > 0 && i % 4 == 0 {
             desc.push(' ');
         }
