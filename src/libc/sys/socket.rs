@@ -1166,7 +1166,7 @@ fn send(
     assert_eq!(flags, 0); // TODO
 
     let mut guest_bytes = vec![0; length as usize];
-    env.mem.copy_from_guest(buffer.cast(), &mut guest_bytes)
+    env.mem.copy_from_guest(buffer.cast_const().cast(), &mut guest_bytes)
         .expect("send source is outside guest memory");
 
     let num_bytes_written = match type_ {
@@ -1251,7 +1251,7 @@ fn sendto(
     }
 
     let mut guest_bytes = vec![0; length as usize];
-    env.mem.copy_from_guest(buffer.cast(), &mut guest_bytes)
+    env.mem.copy_from_guest(buffer.cast_const().cast(), &mut guest_bytes)
         .expect("sendto source is outside guest memory");
 
     let num_bytes_written = match type_ {
