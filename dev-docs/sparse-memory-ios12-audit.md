@@ -376,3 +376,10 @@ These are source-level migrations only. Remaining borrowed byte-slice access in 
 `src/libc/stdio/printf.rs` now uses owned C and UTF-32 string accessors for formatting and scanning diagnostics/inputs. The `%s` precision path stages only the requested guest bytes through `copy_from_guest`. The output paths in `vasprintf`, `vsnprintf`, `vsprintf`, and `sprintf` assemble host-owned byte vectors and commit them with `copy_to_guest`, rather than holding mutable guest slices. The wide formatting/scanning paths use `wcstr_at_owned`.
 
 This removes the file's direct uses of borrowed `cstr_at`, `cstr_at_utf8`, `wcstr_at`, `bytes_at`, and `bytes_at_mut`. It does not complete the broader stdio migration: POSIX file and pipe read/write still need copy-based I/O, and remaining raw-pointer APIs must be audited separately. Source-only change; compilation and runtime behavior remain unverified.
+
+
+## POSIX file and pipe I/O staging
+
+`src/libc/posix_io.rs` now stages regular-file reads into host-owned vectors and copies only the bytes read back with `copy_to_guest`. Writes copy guest bytes into an owned vector before passing them to the host file. Pipe reads/writes follow the same model; pipe reads release the pipe borrow before copying the result back into guest memory. `getcwd` now builds a terminated host buffer and uses `copy_to_guest`. The remaining path decode in `truncate` uses the owned UTF-8 accessor.
+
+This removes direct borrowed guest slices from POSIX file/pipe I/O. Allocation sizes still follow the guest-provided `size`, so resource limits and fallible allocation policy remain future hardening work. Source-only; compilation and runtime tests have not been run.
