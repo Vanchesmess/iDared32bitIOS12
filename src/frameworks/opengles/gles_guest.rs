@@ -1921,20 +1921,33 @@ fn glCompressedTexImage2D(
     image_size: GLsizei,
     data: ConstVoidPtr,
 ) {
-    with_ctx_and_mem(env, |gles, mem| unsafe {
-        let data = mem
-            .ptr_at(data.cast::<u8>(), image_size.try_into().unwrap())
-            .cast();
-        gles.CompressedTexImage2D(
-            target,
-            level,
-            internalformat,
-            width,
-            height,
-            border,
-            image_size,
-            data,
-        )
+    with_ctx_and_mem(env, |gles, mem| {
+        if image_size < 0 || data.is_null() {
+            unsafe {
+                gles.CompressedTexImage2D(
+                    target, level, internalformat, width, height, border, image_size,
+                    std::ptr::null(),
+                )
+            };
+            return;
+        }
+        let size = match usize::try_from(image_size) {
+            Ok(size) => size,
+            Err(_) => return,
+        };
+        let staged = match copy_guest_bytes(mem, data, size) {
+            Some(bytes) => bytes,
+            None => {
+                log_once!("Warning: glCompressedTexImage2D skipped because guest data could not be staged.");
+                return;
+            }
+        };
+        unsafe {
+            gles.CompressedTexImage2D(
+                target, level, internalformat, width, height, border, image_size,
+                staged.as_ptr().cast(),
+            )
+        };
     })
 }
 fn glCopyTexImage2D(
@@ -2205,13 +2218,25 @@ fn glMapBufferOES(env: &mut Environment, target: GLenum, access: GLenum) -> MutP
     if host_buffer.is_null() {
         nil.cast()
     } else {
-        let buffer_size = _get_buffer_size(env, target) as u32;
-        let guest_buffer: MutVoidPtr = env.mem.alloc(buffer_size).cast();
-        // Copy host buffer to guest buffer
-        unsafe {
-            env.mem
-                .bytes_at_mut(guest_buffer.cast(), buffer_size)
-                .copy_from_slice(from_raw_parts(host_buffer as *mut u8, buffer_size as usize));
+        let buffer_size = match usize::try_from(_get_buffer_size(env, target)) {
+            Ok(size) => size,
+            Err(_) => {
+                with_ctx_and_mem(env, |gles, _mem| unsafe {
+                    gles.UnmapBufferOES(target)
+                });
+                return nil.cast();
+            }
+        };
+        let guest_buffer: MutVoidPtr = env.mem.alloc(buffer_size as GuestUSize).cast();
+        // Copy the host mapping into guest-owned memory without exposing a
+        // host pointer into the guest address space.
+        let host_bytes = unsafe { from_raw_parts(host_buffer as *const u8, buffer_size) };
+        if env.mem.copy_to_guest(guest_buffer, host_bytes).is_none() {
+            env.mem.free(guest_buffer.cast());
+            with_ctx_and_mem(env, |gles, _mem| unsafe {
+                gles.UnmapBufferOES(target)
+            });
+            return nil.cast();
         }
 
         let current_ctx = env
@@ -2254,13 +2279,24 @@ fn glUnmapBufferOES(env: &mut Environment, target: GLenum) -> GLboolean {
         .mapped_buffers
         .remove(&buffer_object_name)
     {
-        let buffer_size = _get_buffer_size(env, target) as u32;
-        // Copy guest buffer to host buffer
-        unsafe {
-            host_buffer.copy_from(
-                env.mem.bytes_at(guest_buffer.cast(), buffer_size).as_ptr() as *mut GLvoid,
-                buffer_size as usize,
-            );
+        let buffer_size = match usize::try_from(_get_buffer_size(env, target)) {
+            Ok(size) => size,
+            Err(_) => 0,
+        };
+        // Stage guest edits into host-owned memory before updating the native
+        // mapping. This keeps the guest allocator independent of host pointers.
+        let mut staged = Vec::new();
+        if staged.try_reserve_exact(buffer_size).is_ok() {
+            staged.resize(buffer_size, 0);
+            if env.mem.copy_from_guest(guest_buffer.cast(), &mut staged).is_some() {
+                unsafe {
+                    host_buffer.copy_from(staged.as_mut_ptr().cast::<GLvoid>(), buffer_size);
+                }
+            } else {
+                log_once!("Warning: glUnmapBufferOES could not copy guest edits to the native buffer.");
+            }
+        } else {
+            log_once!("Warning: glUnmapBufferOES could not allocate its staging buffer.");
         }
         env.mem.free(guest_buffer);
     }
