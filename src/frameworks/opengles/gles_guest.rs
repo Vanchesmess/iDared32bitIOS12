@@ -909,6 +909,56 @@ mod client_array_span_tests {
 
 }
 
+// GLES 1.x glDrawElements accepts only unsigned byte or unsigned short
+// indices. Unsigned-int indices are not part of the GLES 1.1 API.
+fn client_index_size(type_: GLenum) -> Option<usize> {
+    match type_ {
+        gles11::UNSIGNED_BYTE => Some(1),
+        gles11::UNSIGNED_SHORT => Some(2),
+        _ => None,
+    }
+}
+
+fn max_client_index(type_: GLenum, indices: &[u8]) -> Option<u32> {
+    let width = client_index_size(type_)?;
+    if indices.is_empty() || indices.len() % width != 0 {
+        return None;
+    }
+    match width {
+        1 => indices.iter().copied().map(u32::from).max(),
+        2 => indices
+            .chunks_exact(2)
+            .map(|chunk| u16::from_le_bytes([chunk[0], chunk[1]]) as u32)
+            .max(),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod client_index_tests {
+    use super::*;
+
+    #[test]
+    fn finds_maximum_unsigned_byte_index() {
+        assert_eq!(max_client_index(gles11::UNSIGNED_BYTE, &[2, 255, 7]), Some(255));
+    }
+
+    #[test]
+    fn finds_maximum_unsigned_short_index() {
+        assert_eq!(
+            max_client_index(gles11::UNSIGNED_SHORT, &[3, 0, 0x34, 0x12, 8, 0]),
+            Some(0x1234)
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_index_formats_and_empty_data() {
+        assert_eq!(max_client_index(gles11::UNSIGNED_SHORT, &[1]), None);
+        assert_eq!(max_client_index(gles11::UNSIGNED_BYTE, &[]), None);
+        assert_eq!(max_client_index(0xDEAD, &[1, 2]), None);
+    }
+}
+
 // Bound temporary host allocations even when a guest supplies extreme draw
 // parameters. Realistic game vertex buffers are far smaller than this limit.
 const MAX_CLIENT_ARRAY_STAGING_BYTES: usize = 64 * 1024 * 1024;
