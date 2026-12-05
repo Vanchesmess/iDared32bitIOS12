@@ -31,13 +31,26 @@ HyperHLE's iOS build script hard-codes `IPHONEOS_DEPLOYMENT_TARGET=15.0`; its iO
 - `src/frameworks/openal.rs` is materially larger and contains additional context/error/extension behavior. The two files share the basic OpenAL entry points, so selected behavior can be reviewed independently.
 - HyperHLE has `src/frameworks/audio_toolbox/audio_file_stream.rs`; the current iOS 12 branch does not. This is a separate framework addition, not a drop-in patch.
 
+## First isolated backport committed
+
+Commit: `fa8f16a` — `fix(opengles): handle EAGL drawable unbinding`
+
+The iOS 12 branch's `EAGLContext renderbufferStorage:fromDrawable:` previously asserted when the guest passed a nil drawable and asserted on an unexpected renderbuffer target. The HyperHLE implementation documents nil as a valid teardown/unbind operation. The research branch now:
+
+- returns `false` for an invalid target rather than aborting the host;
+- on nil drawable, reads the currently bound renderbuffer;
+- removes that renderbuffer's drawable association and releases the retained drawable;
+- returns success without allocating new storage.
+
+This is a small API-semantics backport, not a wholesale EAGL replacement. Static source verification confirms the nil assertion is gone and the new branch is present. **It has not been compiled or run yet.**
+
 ## South Park-specific priorities
 
 The target is the original ARMv7-only South Park Mega Millionaire iOS app (bundle `com.mrgoodliving.SouthPark3-iPad`, version 1.4.0) on iPad Air 1 / iOS 12.5.8.
 
 Prioritize evidence-driven checks in this order:
 
-1. Capture the game's actual EAGL setup: requested rendering API, drawable color format, retained backing, renderbuffer dimensions, and presentation calls.
+1. Capture the game's actual EAGL setup: requested rendering API, drawable color format, retained backing, renderbuffer dimensions, and presentation calls. The IPA audit confirms OpenGLES is linked and the binary contains GSEAGLView, but this alone does not prove which EAGL methods or formats are used at runtime.
 2. Capture OpenAL entry points, extension queries, buffer formats, source state transitions, and the first non-zero ALC/AL error.
 3. Check whether the app imports or calls AudioToolbox/AudioFileStream at all before adding that framework surface.
 4. Use the Android/J2ME/Windows asset analysis to validate rendering and sound output independently of the emulator's CPU backend.
