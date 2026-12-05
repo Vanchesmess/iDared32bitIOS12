@@ -550,10 +550,18 @@ impl Mem {
     where
         T: SafeRead,
     {
-        // This is unsafe unless we are careful with which types SafeRead is
-        // implemented for!
-        // This would also be unsafe if the non-unaligned method was used.
-        unsafe { self.ptr_at(ptr, 1).read_unaligned() }
+        // Read into properly aligned, host-owned storage. This keeps ordinary
+        // scalar/pointer reads independent of a contiguous guest-memory slice.
+        let mut value = std::mem::MaybeUninit::<T>::uninit();
+        let size = guest_size_of::<T>() as usize;
+        let output = unsafe {
+            std::slice::from_raw_parts_mut(value.as_mut_ptr().cast::<u8>(), size)
+        };
+        self.copy_from_guest(ptr.cast_void(), output)
+            .unwrap_or_else(|| Self::null_check_fail(ptr.to_bits(), size as GuestUSize));
+
+        // SafeRead guarantees that every possible bit pattern is valid for T.
+        unsafe { value.assume_init() }
     }
     /// Write a value to memory. This is the preferred way to write memory in
     /// most cases.
