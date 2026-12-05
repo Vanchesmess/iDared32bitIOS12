@@ -111,8 +111,6 @@ pub fn main() {
         println!("cargo:rustc-link-arg=-framework");
         println!("cargo:rustc-link-arg=UIKit");
         println!("cargo:rustc-link-arg=-framework");
-        println!("cargo:rustc-link-arg=CoreHaptics");
-        println!("cargo:rustc-link-arg=-framework");
         println!("cargo:rustc-link-arg=CoreBluetooth");
         println!("cargo:rustc-link-arg=-framework");
         println!("cargo:rustc-link-arg=OpenGLES");
