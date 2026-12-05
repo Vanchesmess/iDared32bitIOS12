@@ -61,7 +61,7 @@ The `initWithBytesNoCopy:freeWhenDone:` behavior is especially sensitive: owners
 
 ## Required API direction
 
-Initial copy-based abstractions have now been added to `Mem`: `copy_from_guest`, `copy_to_guest`, and `fill_guest`. The GDB memory read/write commands use these APIs instead of borrowing guest-memory slices. Their current implementation still accesses the old contiguous mapping; the abstraction is in place, but page walking and sparse storage are not.
+Initial copy-based abstractions have now been added to `Mem`: `copy_from_guest`, `copy_to_guest`, and `fill_guest`. The GDB memory read/write commands use these APIs instead of borrowing guest-memory slices. Mach-O segment loading, initial stack construction, post-call stack clearing, and `NSData` host-side file/description conversion have also been moved to copy/fill APIs. Their current implementation still accesses the old contiguous mapping; the abstraction is in place, but page walking and sparse storage are not.
 
 Before switching the backing store, extend and test these primitives with page-aware implementations:
 
@@ -86,7 +86,7 @@ Guest allocator pages are 4 KiB. The iOS host page size is 16 KiB. The sparse ba
 ## Next implementation sequence
 
 1. Add unit tests for copy/read/write/fill/memmove boundary behavior and implement page walking behind the new primitives.
-2. Migrate remaining non-GLES consumers away from borrowed slices and raw pointers; GDB has been migrated.
+2. Migrate remaining non-GLES consumers away from borrowed slices and raw pointers; GDB, Mach-O segment copies, initial stack construction/zeroing, and selected NSData conversions have been migrated.
 3. Introduce GLES staging helpers, then handle retained client arrays and `glGetPointerv`.
 4. Replace the contiguous allocation with sparse page storage.
 5. Run Rust tests and an iOS Codemagic build before asking for on-device runtime logs.
