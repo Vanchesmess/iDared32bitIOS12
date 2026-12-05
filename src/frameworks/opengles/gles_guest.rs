@@ -1709,6 +1709,10 @@ fn glLoadIdentity(env: &mut Environment) {
 }
 fn glLoadMatrixf(env: &mut Environment, m: ConstPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
+        if m.is_null() {
+            unsafe { gles.LoadMatrixf(std::ptr::null()) };
+            return;
+        }
         let values = match stage_guest_values::<GLfloat>(mem, m.cast(), 16) {
             Some(values) => values,
             None => { log_once!("Warning: glLoadMatrixf skipped because its matrix could not be staged."); return; }
@@ -1718,6 +1722,10 @@ fn glLoadMatrixf(env: &mut Environment, m: ConstPtr<GLfloat>) {
 }
 fn glLoadMatrixx(env: &mut Environment, m: ConstPtr<GLfixed>) {
     with_ctx_and_mem(env, |gles, mem| {
+        if m.is_null() {
+            unsafe { gles.LoadMatrixx(std::ptr::null()) };
+            return;
+        }
         let values = match stage_guest_values::<GLfixed>(mem, m.cast(), 16) {
             Some(values) => values,
             None => { log_once!("Warning: glLoadMatrixx skipped because its matrix could not be staged."); return; }
@@ -1727,6 +1735,10 @@ fn glLoadMatrixx(env: &mut Environment, m: ConstPtr<GLfixed>) {
 }
 fn glMultMatrixf(env: &mut Environment, m: ConstPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
+        if m.is_null() {
+            unsafe { gles.MultMatrixf(std::ptr::null()) };
+            return;
+        }
         let values = match stage_guest_values::<GLfloat>(mem, m.cast(), 16) {
             Some(values) => values,
             None => { log_once!("Warning: glMultMatrixf skipped because its matrix could not be staged."); return; }
@@ -1736,6 +1748,10 @@ fn glMultMatrixf(env: &mut Environment, m: ConstPtr<GLfloat>) {
 }
 fn glMultMatrixx(env: &mut Environment, m: ConstPtr<GLfixed>) {
     with_ctx_and_mem(env, |gles, mem| {
+        if m.is_null() {
+            unsafe { gles.MultMatrixx(std::ptr::null()) };
+            return;
+        }
         let values = match stage_guest_values::<GLfixed>(mem, m.cast(), 16) {
             Some(values) => values,
             None => { log_once!("Warning: glMultMatrixx skipped because its matrix could not be staged."); return; }
