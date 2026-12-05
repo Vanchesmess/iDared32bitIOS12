@@ -603,6 +603,9 @@ impl Mem {
         let size = size as usize;
         let src_end = src_start.checked_add(size).expect("Guest memmove source overflow");
         let dest_end = dest_start.checked_add(size).expect("Guest memmove destination overflow");
+        let guest_address_space_end = u32::MAX as usize + 1;
+        assert!(src_end <= guest_address_space_end, "Guest memmove source exceeds 32-bit address space");
+        assert!(dest_end <= guest_address_space_end, "Guest memmove destination exceeds 32-bit address space");
         let backwards = dest_start > src_start && dest_start < src_end;
 
         let mut staged = Vec::new();
@@ -646,7 +649,6 @@ impl Mem {
             }
         }
 
-        let _ = dest_end;
     }
 
     /// Allocate `size` bytes in the default heap.
