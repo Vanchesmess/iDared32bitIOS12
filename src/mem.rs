@@ -855,6 +855,7 @@ impl Mem {
                 .unwrap_or_else(|| Self::null_check_fail(cursor, count as GuestUSize));
 
             if let Some(end) = chunk[..count].iter().position(|byte| *byte == 0) {
+                result.try_reserve(end).expect("C string allocation failed");
                 result.extend_from_slice(&chunk[..end]);
                 return result;
             }
@@ -892,6 +893,39 @@ impl Mem {
     pub fn cstr_at_utf8<const MUT: bool>(&self, ptr: Ptr<u8, MUT>) -> Result<&str, &[u8]> {
         let bytes = self.cstr_at(ptr);
         std::str::from_utf8(bytes).map_err(|_| bytes)
+    }
+
+    /// Copy a null-terminated UTF-32 guest string into a host-owned String.
+    pub fn wcstr_at_owned<const MUT: bool>(&self, ptr: Ptr<wchar_t, MUT>) -> String {
+        const CHUNK_UNITS: usize = 64;
+        let mut result = String::new();
+        let mut cursor = ptr.to_bits();
+        let mut chunk = [0u8; CHUNK_UNITS * 4];
+
+        loop {
+            let remaining_bytes = (u32::MAX as u64 + 1 - u64::from(cursor)) as usize;
+            assert!(remaining_bytes >= 4, "Unterminated wide string reaches end of guest address space");
+            let count = (remaining_bytes / 4).min(CHUNK_UNITS);
+            let byte_count = count * 4;
+            self.copy_from_guest(Ptr::from_bits(cursor).cast(), &mut chunk[..byte_count])
+                .unwrap_or_else(|| Self::null_check_fail(cursor, byte_count as GuestUSize));
+
+            let mut terminated = false;
+            for bytes in chunk[..byte_count].chunks_exact(4) {
+                let codepoint = u32::from_le_bytes(bytes.try_into().unwrap());
+                if codepoint == 0 {
+                    terminated = true;
+                    break;
+                }
+                result.push(char::from_u32(codepoint).expect("Invalid UTF-32 guest string"));
+            }
+            if terminated {
+                return result;
+            }
+            cursor = cursor.checked_add(byte_count as GuestUSize).unwrap_or_else(|| {
+                panic!("Unterminated wide string reaches end of guest address space")
+            });
+        }
     }
 
     pub fn wcstr_at<const MUT: bool>(&self, ptr: Ptr<wchar_t, MUT>) -> String {
