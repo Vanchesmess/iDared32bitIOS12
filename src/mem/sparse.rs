@@ -143,16 +143,41 @@ impl SparsePageStore {
         src: GuestUSize,
         len: GuestUSize,
     ) -> Option<()> {
-        Self::checked_range(src, len as usize)?;
-        Self::checked_range(dest, len as usize)?;
+        let (src_start, src_end) = Self::checked_range(src, len as usize)?;
+        let (dest_start, dest_end) = Self::checked_range(dest, len as usize)?;
+        if len == 0 {
+            return Some(());
+        }
 
+        const CHUNK_SIZE: usize = PAGE_SIZE as usize;
         let mut staged = Vec::new();
-        staged.try_reserve_exact(len as usize).ok()?;
-        staged.resize(len as usize, 0);
-        self.copy_from_guest(src, &mut staged)?;
-        self.copy_to_guest(dest, &staged)
-    }
-}
+        staged.try_reserve_exact(CHUNK_SIZE).ok()?;
+        staged.resize(CHUNK_SIZE, 0);
+
+        let backwards = dest_start > src_start && dest_start < src_end;
+        if backwards {
+            let mut remaining = len as u64;
+            while remaining != 0 {
+                let count = remaining.min(CHUNK_SIZE as u64) as usize;
+                let offset = remaining - count as u64;
+                self.copy_from_guest((src_start + offset) as GuestUSize, &mut staged[..count])?;
+                self.copy_to_guest((dest_start + offset) as GuestUSize, &staged[..count])?;
+                remaining = offset;
+            }
+        } else {
+            let mut offset = 0u64;
+            let length = len as u64;
+            while offset < length {
+                let count = (length - offset).min(CHUNK_SIZE as u64) as usize;
+                self.copy_from_guest((src_start + offset) as GuestUSize, &mut staged[..count])?;
+                self.copy_to_guest((dest_start + offset) as GuestUSize, &staged[..count])?;
+                offset += count as u64;
+            }
+        }
+
+        let _ = dest_end;
+        Some(())
+    }}
 
 #[cfg(test)]
 mod tests {
