@@ -535,8 +535,8 @@ fn strptime(
 ) -> MutPtr<u8> {
     log_dbg!(
         "strptime({:?}, {:?})",
-        env.mem.cstr_at_utf8(buffer),
-        env.mem.cstr_at_utf8(format)
+        env.mem.cstr_at_utf8_owned(buffer),
+        env.mem.cstr_at_utf8_owned(format)
     );
 
     let mut time_val = env.mem.read(time_ptr);
@@ -649,7 +649,7 @@ pub fn strftime(
         "strftime({:?}, {}, {:?}, {:?})",
         s,
         max_size,
-        env.mem.cstr_at_utf8(format),
+        env.mem.cstr_at_utf8_owned(format),
         time_ptr
     );
 
@@ -769,10 +769,9 @@ pub fn strftime(
         &res[..]
     };
 
-    let dest_slice = env.mem.bytes_at_mut(s, max_size);
-    for (i, &byte) in middle.iter().chain(b"\0".iter()).enumerate() {
-        dest_slice[i] = byte;
-    }
+    let mut output = middle.to_vec();
+    output.push(b'\0');
+    env.mem.copy_to_guest(s.cast_void(), &output).unwrap();
 
     res.len().try_into().unwrap()
 }
