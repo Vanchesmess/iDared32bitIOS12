@@ -1606,6 +1606,29 @@ pub unsafe fn alcGetString(_device: *mut alc_types::ALCdevice, param: ALCenum) -
     s.as_ptr() as *const ALCchar
 }
 
+/// # Safety
+/// `values` must point to writable storage for at least one `ALCint` when
+/// `size` is positive. `device` must be null or a valid device token.
+pub unsafe fn alcGetIntegerv(
+    _device: *mut alc_types::ALCdevice,
+    param: ALCenum,
+    size: ALCsizei,
+    values: *mut ALCint,
+) {
+    if values.is_null() || size <= 0 {
+        return;
+    }
+
+    // This SDL-backed implementation requests a 44.1 kHz output device.
+    // The remaining standard ALC attributes are not currently modelled.
+    let value = match param {
+        ALC_FREQUENCY => 44100,
+        ALC_REFRESH | ALC_SYNC | ALC_MONO_SOURCES | ALC_STEREO_SOURCES => 0,
+        _ => 0,
+    };
+    *values = value;
+}
+
 // === Helpers ===
 
 unsafe fn read3(values: *const ALfloat) -> [f32; 3] {
