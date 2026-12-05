@@ -194,7 +194,7 @@ pub fn open_direct(env: &mut Environment, path: ConstPtr<u8>, flags: i32) -> Fil
         options.exclusive();
     }
 
-    let path_string = match env.mem.cstr_at_utf8(path) {
+    let path_string = match env.mem.cstr_at_utf8_owned(path) {
         Ok(path_str) => path_str.to_owned(),
         Err(err) => {
             log!(
@@ -671,8 +671,8 @@ fn rename(env: &mut Environment, old: ConstPtr<u8>, new: ConstPtr<u8>) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let old = env.mem.cstr_at_utf8(old).unwrap();
-    let new = env.mem.cstr_at_utf8(new).unwrap();
+    let old = env.mem.cstr_at_utf8_owned(old).unwrap();
+    let new = env.mem.cstr_at_utf8_owned(new).unwrap();
     let res = match env.fs.rename(GuestPath::new(&old), GuestPath::new(&new)) {
         Ok(_) => 0,
         Err(_) => -1,
@@ -735,7 +735,7 @@ fn chdir(env: &mut Environment, path_ptr: ConstPtr<u8>) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let path = GuestPath::new(env.mem.cstr_at_utf8(path_ptr).unwrap());
+    let path = GuestPath::new(env.mem.cstr_at_utf8_owned(path_ptr).unwrap());
     match env.fs.change_working_directory(path) {
         Ok(new) => {
             log_dbg!(
