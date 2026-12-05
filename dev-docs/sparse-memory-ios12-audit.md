@@ -434,3 +434,28 @@ design constraint rather than a direct native-pointer leak. The generic
 paths are still the primary blockers to replacing the contiguous backing.
 This audit is source-level only; no compiler, test, or device run has been
 performed.
+
+
+### GLES client-array pointers no longer expose guest backing addresses
+
+The GLES pointer-setting bridge now records guest client-array addresses only in
+its per-context shadow state. When no array buffer is bound, the native GLES
+pointer is set to null rather than a host pointer derived from the contiguous
+guest mapping. `glDrawArrays` and the client-array path of `glDrawElements`
+already stage the referenced guest ranges into host-owned vectors, install
+those temporary pointers for the duration of the native draw, then restore the
+native pointer to null. `glGetPointerv` reports the original guest address
+from the shadow state when no VBO is bound. VBO offsets continue to be passed
+through unchanged.
+
+This removes the final direct `unchecked_ptr_at` call from
+`gles_guest.rs` and removes the requirement that native GLES retain a pointer
+into the guest memory mapping between draw calls. It is a meaningful sparse
+memory boundary improvement, but not a complete GLES proof: every drawing
+entry point and every retained pointer state must continue to use the staging
+path, and other host APIs may still require contiguous guest storage.
+
+The change has not been compiled or exercised on-device. In particular, test
+`glGetPointerv` for all four client arrays, multiple texture-coordinate units,
+VBO offsets, and draws with mixed VBO/client-memory arrays before treating this
+as runtime-verified.
