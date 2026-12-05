@@ -850,6 +850,72 @@ fn has_enabled_client_memory_arrays(gles: &mut dyn GLES) -> bool {
     }
 }
 
+// Return the byte width of a GLES scalar type used by client arrays.
+fn client_array_scalar_size(type_: GLenum) -> Option<usize> {
+    match type_ {
+        gles11::BYTE | gles11::UNSIGNED_BYTE => Some(1),
+        gles11::SHORT | gles11::UNSIGNED_SHORT => Some(2),
+        gles11::FIXED | gles11::FLOAT => Some(4),
+        _ => None,
+    }
+}
+
+// Calculate the smallest guest-memory prefix that contains every element
+// referenced by glDrawArrays. The returned length is measured from the
+// original client-array pointer (not from first), because GLES still
+// receives first when drawing from the staged copy.
+fn client_array_draw_span(
+    size: GLint,
+    type_: GLenum,
+    stride: GLsizei,
+    first: GLint,
+    count: GLsizei,
+) -> Option<usize> {
+    if size <= 0 || first < 0 || count <= 0 || stride < 0 {
+        return None;
+    }
+    let scalar_size = client_array_scalar_size(type_)?;
+    let element_size = (size as usize).checked_mul(scalar_size)?;
+    let stride = if stride == 0 {
+        element_size
+    } else {
+        stride as usize
+    };
+    let last_index = (first as usize).checked_add((count - 1) as usize)?;
+    last_index.checked_mul(stride)?.checked_add(element_size)
+}
+
+#[cfg(test)]
+mod client_array_span_tests {
+    use super::*;
+
+    #[test]
+    fn packed_arrays_include_all_elements_before_first() {
+        assert_eq!(client_array_draw_span(3, gles11::FLOAT, 0, 2, 4), Some(72));
+    }
+
+    #[test]
+    fn strided_arrays_include_final_element_payload() {
+        assert_eq!(client_array_draw_span(4, gles11::UNSIGNED_BYTE, 8, 1, 3), Some(20));
+    }
+
+    #[test]
+    fn rejects_invalid_ranges_and_types() {
+        assert_eq!(client_array_draw_span(3, gles11::FLOAT, 0, -1, 1), None);
+        assert_eq!(client_array_draw_span(3, gles11::FLOAT, 0, 0, 0), None);
+        assert_eq!(client_array_draw_span(3, gles11::UNSIGNED_SHORT, 0, 0, 1), Some(6));
+        assert_eq!(client_array_draw_span(3, gles11::UNSIGNED_INT, 0, 0, 1), None);
+    }
+
+    #[test]
+    fn rejects_overflowing_ranges() {
+        assert_eq!(
+            client_array_draw_span(4, gles11::FLOAT, i32::MAX, i32::MAX, 2),
+            None
+        );
+    }
+}
+
 // Drawing
 fn glDrawArrays(env: &mut Environment, mode: GLenum, first: GLint, count: GLsizei) {
     with_ctx_and_mem(env, |gles, _mem| unsafe {
