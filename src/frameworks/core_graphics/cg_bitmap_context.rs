@@ -160,10 +160,10 @@ pub fn CGBitmapContextCreateImage(env: &mut Environment, context: CGContextRef) 
     );
     // Convert to RGBA.
     let (r, g, b, a) = pixel_offsets(&bitmap_data);
-    let row_bytes = env.mem.bytes_at(
-        bitmap_data.data.cast(),
-        bitmap_data.bytes_per_row * bitmap_data.height,
-    );
+    let row_byte_count = bitmap_data.bytes_per_row * bitmap_data.height;
+    let mut row_bytes = vec![0; row_byte_count as usize];
+    env.mem.copy_from_guest(bitmap_data.data.cast(), &mut row_bytes)
+        .expect("CGBitmapContext pixels are outside guest memory");
     let mut pixels = Vec::with_capacity((bitmap_data.width * bitmap_data.height * 4) as usize);
     // A 0x0 context has no rows (and may have 0 bytes per row).
     for row in row_bytes.chunks(bitmap_data.bytes_per_row.max(1) as usize) {
@@ -245,9 +245,12 @@ fn bytes_per_pixel(data: &CGBitmapContextData) -> GuestUSize {
     }
 }
 
-fn get_pixels<'a>(data: &CGBitmapContextData, mem: &'a mut Mem) -> &'a mut [u8] {
+fn get_pixels(data: &CGBitmapContextData, mem: &Mem) -> Vec<u8> {
     let pixel_data_size = data.height.checked_mul(data.bytes_per_row).unwrap();
-    mem.bytes_at_mut(data.data.cast(), pixel_data_size)
+    let mut pixels = vec![0; pixel_data_size as usize];
+    mem.copy_from_guest(data.data.cast(), &mut pixels)
+        .expect("CGBitmapContext pixels are outside guest memory");
+    pixels
 }
 
 /// Blends two RGBA non gamma-encoded values, with straight alpha,
@@ -505,8 +508,17 @@ pub struct CGBitmapContextDrawer<'a> {
     blend_mode: CGBlendMode,
     transform: CGAffineTransform,
     clip: Option<Rc<tiny_skia::Mask>>,
-    pixels: &'a mut [u8],
+    pixels: Vec<u8>,
+    mem: &'a mut Mem,
 }
+impl Drop for CGBitmapContextDrawer<'_> {
+    fn drop(&mut self) {
+        self.mem
+            .copy_to_guest(self.bitmap_info.data.cast(), &self.pixels)
+            .expect("CGBitmapContext pixel writeback is outside guest memory");
+    }
+}
+
 impl CGBitmapContextDrawer<'_> {
     pub fn new<'a>(
         objc: &ObjC,
@@ -531,6 +543,7 @@ impl CGBitmapContextDrawer<'_> {
             transform,
             clip: clip.clone(),
             pixels,
+            mem,
         }
     }
 
