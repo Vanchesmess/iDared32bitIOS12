@@ -281,3 +281,13 @@ activate sparse storage or change runtime reservation behavior. It narrows
 the allocator's dependency on borrowed slices and gives the later sparse
 backing switch a single implementation point for these operations. The
 changes have not been compiled or tested in this environment.
+
+
+Ordinary typed `Mem::read` operations have also been moved off
+`ptr_at`: they now copy the exact guest byte range into aligned,
+host-owned `MaybeUninit<T>` storage before assuming the value initialized.
+This is valid under the existing `SafeRead` contract (all bit patterns for
+these types are valid) and removes the guest backing pointer from the normal
+scalar/pointer read path. The lower-level pointer APIs remain for call sites
+that genuinely require contiguous memory. This change is source-reviewed
+only; it has not been compiled or tested.
