@@ -97,9 +97,6 @@ extern "C" fn touchHLE_cpu_write_u64(mem: *mut touchHLE_Mem, addr: VAddr, value:
 
 pub struct Cpu {
     mgba_wrapper: *mut touchHLE_MgbaWrapper,
-    /// Copy of the direct memory access pointer used to check it has not
-    /// changed. If this is null, direct memory access is not in use.
-    direct_memory_access_ptr: *const std::ffi::c_void,
 }
 
 impl Drop for Cpu {
@@ -146,35 +143,17 @@ impl Cpu {
     /// When this bit is set in CPSR, the CPU is in user mode.
     pub const CPSR_USER_MODE: u32 = 0x00000010;
 
-    /// Construct a new CPU instance. If a mutable reference to a [Mem] instance
-    /// is provided, direct memory access is enabled, and the CPU instance
-    /// becomes bound to that [Mem] instance (subsequent calls must use the same
-    /// one).
-    pub fn new(direct_memory_access: Option<&mut Mem>) -> Cpu {
-        // Null page count is in pages rather than bytes. Mem ensures it is
-        // page aligned.
-        let null_page_count: usize = direct_memory_access
-            .as_ref()
-            .map_or(0, |mem| mem.null_segment_size() / 0x1000)
-            .try_into()
-            .unwrap();
-        // The CPU core fetches instructions straight through the guest
-        // mapping (see set_fetch_region in the wrapper, and run_or_step
-        // below). With direct memory access, data accesses outside the null
-        // page do too, and only the rest go through the
-        // touchHLE_cpu_read/write_* callbacks (see direct_data in the
-        // wrapper); the null page must therefore already be set up. This
-        // pointer is checked for consistency in run_or_step.
-        let direct_memory_access_ptr = direct_memory_access
-            .map_or(std::ptr::null_mut(), |mem| unsafe {
-                mem.direct_memory_access_ptr()
-            });
+    /// Construct a CPU instance.
+    ///
+    /// The optional argument is retained for source compatibility with
+    /// existing callers, but direct host-pointer access is deliberately
+    /// disabled. All instruction fetches and data accesses go through the
+    /// memory callbacks so the guest address space can later use non-contiguous
+    /// backing pages.
+    pub fn new(_direct_memory_access: Option<&mut Mem>) -> Cpu {
         let mgba_wrapper =
-            unsafe { touchHLE_MgbaWrapper_new(direct_memory_access_ptr, null_page_count) };
-        Cpu {
-            mgba_wrapper,
-            direct_memory_access_ptr,
-        }
+            unsafe { touchHLE_MgbaWrapper_new(std::ptr::null_mut(), 0) };
+        Cpu { mgba_wrapper }
     }
 
     pub fn regs(&self) -> &[u32; 16] {
@@ -283,19 +262,6 @@ impl Cpu {
     /// something else happened which requires attention from the host.
     #[must_use]
     pub fn run_or_step(&mut self, mem: &mut Mem, ticks: Option<&mut u64>) -> CpuState {
-        // See ::new() for why this is done.
-        if !self.direct_memory_access_ptr.is_null() {
-            assert!(self.direct_memory_access_ptr == unsafe { mem.direct_memory_access_ptr() });
-        }
-
-        // mGBA fetches instructions straight through the guest mapping, with
-        // no callback path, so it needs this whether or not direct memory
-        // access is enabled for data. Setting it per-run also means a Cpu
-        // built without a Mem (see ::new) still works.
-        unsafe {
-            touchHLE_MgbaWrapper_set_fetch_region(self.mgba_wrapper, mem.direct_memory_access_ptr())
-        };
-
         let res = unsafe {
             touchHLE_MgbaWrapper_run_or_step(
                 self.mgba_wrapper,
