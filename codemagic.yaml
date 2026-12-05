@@ -90,7 +90,7 @@ workflows:
             CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee "$CM_BUILD_DIR/build/host-build.log"
 
-      - name: Verify and package unsigned IPA
+      - name: Verify and package unsigned and fake-signed IPAs
         script: |
           set -euo pipefail
           APP_PATH="$CM_BUILD_DIR/build/host/Build/Products/Release-iphoneos/iDared 32bit.app"
@@ -103,13 +103,38 @@ workflows:
           echo "MinimumOSVersion=$MIN_OS"
           test "$MIN_OS" = "12.0"
 
-          mkdir -p "$CM_BUILD_DIR/build/ipa/Payload"
-          ditto "$APP_PATH" "$CM_BUILD_DIR/build/ipa/Payload/iDared 32bit.app"
-          cd "$CM_BUILD_DIR/build/ipa"
+          # Keep the original unsigned IPA for debugging and non-jailbroken signing workflows.
+          mkdir -p "$CM_BUILD_DIR/build/ipa-unsigned/Payload"
+          ditto "$APP_PATH" "$CM_BUILD_DIR/build/ipa-unsigned/Payload/iDared 32bit.app"
+          cd "$CM_BUILD_DIR/build/ipa-unsigned"
           /usr/bin/zip -qry "$CM_BUILD_DIR/build/iDared32bit-iOS12-arm64-unsigned.ipa" Payload
           /usr/bin/unzip -t "$CM_BUILD_DIR/build/iDared32bit-iOS12-arm64-unsigned.ipa"
 
+          # AppSync Unified on the jailbroken iOS 12 device accepts an ad-hoc/fake-signed app.
+          if ! command -v ldid >/dev/null 2>&1; then
+            brew install ldid
+          fi
+          command -v ldid
+
+          FAKE_APP="$CM_BUILD_DIR/build/ipa-fakesigned/Payload/iDared 32bit.app"
+          mkdir -p "$CM_BUILD_DIR/build/ipa-fakesigned/Payload"
+          ditto "$APP_PATH" "$FAKE_APP"
+
+          # Sign every Mach-O binary in the app bundle (main executable and any embedded helpers).
+          while IFS= read -r -d '' BINARY; do
+            if file "$BINARY" | grep -q 'Mach-O'; then
+              echo "Fake-signing: $BINARY"
+              ldid -S "$BINARY"
+            fi
+          done < <(find "$FAKE_APP" -type f -print0)
+
+          test -s "$FAKE_APP/$EXECUTABLE"
+          cd "$CM_BUILD_DIR/build/ipa-fakesigned"
+          /usr/bin/zip -qry "$CM_BUILD_DIR/build/iDared32bit-iOS12-arm64-fakesigned.ipa" Payload
+          /usr/bin/unzip -t "$CM_BUILD_DIR/build/iDared32bit-iOS12-arm64-fakesigned.ipa"
+
     artifacts:
       - build/iDared32bit-iOS12-arm64-unsigned.ipa
+      - build/iDared32bit-iOS12-arm64-fakesigned.ipa
       - build/core-build.log
       - build/host-build.log
