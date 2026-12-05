@@ -205,18 +205,25 @@ pub(super) fn from_cg_image(env: &mut Environment, cg_image: CGImageRef) -> CGDa
 }
 
 /// Generic interface for host code.
-pub(super) fn borrow_bytes(env: &mut Environment, provider: CGDataProviderRef) -> &[u8] {
+pub(super) fn copy_bytes(env: &mut Environment, provider: CGDataProviderRef) -> Vec<u8> {
     match *env.objc.borrow(provider) {
         CGDataProviderHostObject::DataWithSize { data, size, .. } => {
-            env.mem.bytes_at(data.cast(), size)
+            let mut bytes = vec![0; size as usize];
+            env.mem.copy_from_guest(data, &mut bytes)
+                .expect("CGDataProvider data is outside guest memory");
+            bytes
         }
         CGDataProviderHostObject::CGImage(cg_image) => {
-            cg_image::borrow_image(&env.objc, cg_image).pixels()
+            cg_image::borrow_image(&env.objc, cg_image).pixels().to_vec()
         }
         CGDataProviderHostObject::CFData(cf_data) => {
             let data = CFDataGetBytePtr(env, cf_data);
             let size = CFDataGetLength(env, cf_data);
-            env.mem.bytes_at(data, size.try_into().unwrap())
+            let size: GuestUSize = size.try_into().unwrap();
+            let mut bytes = vec![0; size as usize];
+            env.mem.copy_from_guest(data.cast(), &mut bytes)
+                .expect("CFData bytes are outside guest memory");
+            bytes
         }
     }
 }
