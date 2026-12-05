@@ -134,11 +134,11 @@ per-draw staging path for `glDrawArrays`:
   rather than passing an unsafe pointer to native GLES.
 - VBO-backed arrays are left to native GLES and are not copied.
 
-This is only the `glDrawArrays` path. Client-index `glDrawElements` still needs
-index staging, validation, maximum-index calculation, and the same array
-staging. The EBO + client-array fallback remains in place. The staging path
-also still uses the current contiguous `Mem` implementation through
-`copy_from_guest`; it does not mean sparse memory is ready.
+This section describes the `glDrawArrays` path. The client-index
+`glDrawElements` path is described in the following section. The EBO +
+client-array fallback remains in place. Both staging paths still use the
+current contiguous `Mem` implementation through `copy_from_guest`; sparse
+memory is not ready.
 
 Pure span-calculation tests were added, but no Rust test suite or iOS build has
 been run in this environment. Treat this as uncompiled implementation work
