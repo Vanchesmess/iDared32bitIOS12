@@ -927,43 +927,49 @@ fn stage_client_arrays_for_draw(
 ) -> Option<Vec<(GLenum, GLenum, ClientArrayPointerState, Vec<u8>)>> {
     let mut arrays = Vec::new();
     unsafe {
-        for array in [gles11::VERTEX_ARRAY, gles11::NORMAL_ARRAY, gles11::COLOR_ARRAY] {
-            let mut enabled = gles11::FALSE;
-            gles.GetBooleanv(array, &mut enabled);
-            if enabled == gles11::FALSE {
-                continue;
+        let mut previous_client_texture = gles11::TEXTURE0 as GLint;
+        gles.GetIntegerv(gles11::CLIENT_ACTIVE_TEXTURE, &mut previous_client_texture);
+        let result = (|| {
+            for array in [gles11::VERTEX_ARRAY, gles11::NORMAL_ARRAY, gles11::COLOR_ARRAY] {
+                let mut enabled = gles11::FALSE;
+                gles.GetBooleanv(array, &mut enabled);
+                if enabled == gles11::FALSE {
+                    continue;
+                }
+                let state = *states.get(&(gles11::TEXTURE0, array))?;
+                if state.array_buffer_binding != 0 {
+                    continue;
+                }
+                let size = client_array_draw_span(state.size, state.type_, state.stride, first, count)?;
+                let mut data = vec![0; size];
+                mem.copy_from_guest(state.pointer, &mut data)?;
+                arrays.push((gles11::TEXTURE0, array, state, data));
             }
-            let state = *states.get(&(gles11::TEXTURE0, array))?;
-            if state.array_buffer_binding != 0 {
-                continue;
-            }
-            let size = client_array_draw_span(state.size, state.type_, state.stride, first, count)?;
-            let mut data = vec![0; size];
-            mem.copy_from_guest(state.pointer, &mut data)?;
-            arrays.push((gles11::TEXTURE0, array, state, data));
-        }
 
-        let mut max_texture_units = 1;
-        gles.GetIntegerv(gles11::MAX_TEXTURE_UNITS, &mut max_texture_units);
-        for unit in 0..max_texture_units.max(1) {
-            let texture_unit = gles11::TEXTURE0 + unit as GLenum;
-            gles.ClientActiveTexture(texture_unit);
-            let mut enabled = gles11::FALSE;
-            gles.GetBooleanv(gles11::TEXTURE_COORD_ARRAY, &mut enabled);
-            if enabled == gles11::FALSE {
-                continue;
+            let mut max_texture_units = 1;
+            gles.GetIntegerv(gles11::MAX_TEXTURE_UNITS, &mut max_texture_units);
+            for unit in 0..max_texture_units.max(1) {
+                let texture_unit = gles11::TEXTURE0 + unit as GLenum;
+                gles.ClientActiveTexture(texture_unit);
+                let mut enabled = gles11::FALSE;
+                gles.GetBooleanv(gles11::TEXTURE_COORD_ARRAY, &mut enabled);
+                if enabled == gles11::FALSE {
+                    continue;
+                }
+                let state = *states.get(&(texture_unit, gles11::TEXTURE_COORD_ARRAY))?;
+                if state.array_buffer_binding != 0 {
+                    continue;
+                }
+                let size = client_array_draw_span(state.size, state.type_, state.stride, first, count)?;
+                let mut data = vec![0; size];
+                mem.copy_from_guest(state.pointer, &mut data)?;
+                arrays.push((texture_unit, gles11::TEXTURE_COORD_ARRAY, state, data));
             }
-            let state = *states.get(&(texture_unit, gles11::TEXTURE_COORD_ARRAY))?;
-            if state.array_buffer_binding != 0 {
-                continue;
-            }
-            let size = client_array_draw_span(state.size, state.type_, state.stride, first, count)?;
-            let mut data = vec![0; size];
-            mem.copy_from_guest(state.pointer, &mut data)?;
-            arrays.push((texture_unit, gles11::TEXTURE_COORD_ARRAY, state, data));
-        }
+            Some(arrays)
+        })();
+        gles.ClientActiveTexture(previous_client_texture as GLenum);
+        result
     }
-    Some(arrays)
 }
 
 unsafe fn set_client_array_pointer(
