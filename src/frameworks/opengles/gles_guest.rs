@@ -1641,12 +1641,31 @@ fn glReadPixels(
     pixels: MutVoidPtr,
 ) {
     with_ctx_and_mem(env, |gles, mem| {
-        let pixels = {
-            let pixel_count: GuestUSize = width.checked_mul(height).unwrap().try_into().unwrap();
-            let size = image_size_estimate(pixel_count, format, type_);
-            mem.ptr_at_mut(pixels.cast::<u8>(), size).cast::<GLvoid>()
+        if pixels.is_null() || width < 0 || height < 0 {
+            unsafe { gles.ReadPixels(x, y, width, height, format, type_, std::ptr::null_mut()) };
+            return;
+        }
+        let mut alignment = 4;
+        unsafe { gles.GetIntegerv(0x0D05 /* PACK_ALIGNMENT */, &mut alignment) };
+        let size = match pixel_data_size(width, height, format, type_, alignment) {
+            Some(size) => size,
+            None => {
+                log_once!("Warning: glReadPixels skipped because its output range could not be sized safely.");
+                return;
+            }
         };
-        unsafe { gles.ReadPixels(x, y, width, height, format, type_, pixels) }
+        let mut staged = Vec::new();
+        if staged.try_reserve_exact(size).is_err() {
+            log_once!("Warning: glReadPixels skipped because its staging allocation failed.");
+            return;
+        }
+        staged.resize(size, 0);
+        unsafe {
+            gles.ReadPixels(x, y, width, height, format, type_, staged.as_mut_ptr().cast());
+        }
+        if mem.copy_to_guest(pixels.cast(), &staged).is_none() {
+            log_once!("Warning: glReadPixels result discarded because the guest output range is invalid.");
+        }
     })
 }
 fn glGenTextures(env: &mut Environment, n: GLsizei, textures: MutPtr<GLuint>) {
@@ -1742,23 +1761,40 @@ fn glTexParameterxv(
         gles.TexParameterxv(target, pname, params)
     })
 }
-fn image_size_estimate(pixel_count: GuestUSize, format: GLenum, type_: GLenum) -> GuestUSize {
-    let bytes_per_pixel: GuestUSize = match type_ {
+fn pixel_data_size(
+    width: GLsizei,
+    height: GLsizei,
+    format: GLenum,
+    type_: GLenum,
+    alignment: GLint,
+) -> Option<usize> {
+    if width < 0 || height < 0 || !matches!(alignment, 1 | 2 | 4 | 8) {
+        return None;
+    }
+    let bytes_per_pixel = match type_ {
         gles11::UNSIGNED_BYTE => match format {
-            gles11::ALPHA | gles11::LUMINANCE => 1,
+            gles11::ALPHA | gles11::LUMINANCE => 1usize,
             gles11::LUMINANCE_ALPHA => 2,
             gles11::RGB => 3,
-            gles11::RGBA => 4,
-            gles11::BGRA_EXT => 4,
-            _ => panic!("Unexpected format {format:#x}"),
+            gles11::RGBA | gles11::BGRA_EXT => 4,
+            _ => return None,
         },
         gles11::UNSIGNED_SHORT_5_6_5
         | gles11::UNSIGNED_SHORT_4_4_4_4
         | gles11::UNSIGNED_SHORT_5_5_5_1 => 2,
-        _ => panic!("Unexpected type {type_:#x}"),
+        _ => return None,
     };
-    // This is approximate, it doesn't account for alignment.
-    pixel_count.checked_mul(bytes_per_pixel).unwrap()
+    let row_bytes = usize::try_from(width).ok()?.checked_mul(bytes_per_pixel)?;
+    let alignment = alignment as usize;
+    let row_stride = row_bytes
+        .checked_add(alignment.checked_sub(1)?)?
+        & !(alignment - 1);
+    if height == 0 || width == 0 {
+        return Some(0);
+    }
+    row_stride
+        .checked_mul(usize::try_from(height - 1).ok()?)?
+        .checked_add(row_bytes)
 }
 fn glTexImage2D(
     env: &mut Environment,
@@ -1772,25 +1808,35 @@ fn glTexImage2D(
     type_: GLenum,
     pixels: ConstVoidPtr,
 ) {
-    with_ctx_and_mem(env, |gles, mem| unsafe {
-        let pixels = if pixels.is_null() {
-            std::ptr::null()
-        } else {
-            let pixel_count: GuestUSize = width.checked_mul(height).unwrap().try_into().unwrap();
-            let size = image_size_estimate(pixel_count, format, type_);
-            mem.ptr_at(pixels.cast::<u8>(), size).cast::<GLvoid>()
+    with_ctx_and_mem(env, |gles, mem| {
+        if pixels.is_null() || width < 0 || height < 0 {
+            unsafe {
+                gles.TexImage2D(target, level, internalformat, width, height, border, format, type_, std::ptr::null())
+            };
+            return;
+        }
+        let mut alignment = 4;
+        unsafe { gles.GetIntegerv(0x0CF5 /* UNPACK_ALIGNMENT */, &mut alignment) };
+        let size = match pixel_data_size(width, height, format, type_, alignment) {
+            Some(size) => size,
+            None => {
+                log_once!("Warning: glTexImage2D skipped because its input range could not be sized safely.");
+                return;
+            }
         };
-        gles.TexImage2D(
-            target,
-            level,
-            internalformat,
-            width,
-            height,
-            border,
-            format,
-            type_,
-            pixels,
-        )
+        let staged = match copy_guest_bytes(mem, pixels, size) {
+            Some(bytes) => bytes,
+            None => {
+                log_once!("Warning: glTexImage2D skipped because guest pixels could not be staged.");
+                return;
+            }
+        };
+        unsafe {
+            gles.TexImage2D(
+                target, level, internalformat, width, height, border, format, type_,
+                staged.as_ptr().cast(),
+            )
+        };
     })
 }
 fn glTexSubImage2D(
@@ -1805,17 +1851,34 @@ fn glTexSubImage2D(
     type_: GLenum,
     pixels: ConstVoidPtr,
 ) {
-    with_ctx_and_mem(env, |gles, mem| unsafe {
-        let pixel_count: GuestUSize = width.checked_mul(height).unwrap().try_into().unwrap();
-        let size = image_size_estimate(pixel_count, format, type_);
-        let pixels = if pixels.is_null() {
-            std::ptr::null()
-        } else {
-            mem.ptr_at(pixels.cast::<u8>(), size).cast::<GLvoid>()
+    with_ctx_and_mem(env, |gles, mem| {
+        if pixels.is_null() || width < 0 || height < 0 {
+            unsafe {
+                gles.TexSubImage2D(target, level, xoffset, yoffset, width, height, format, type_, std::ptr::null())
+            };
+            return;
+        }
+        let mut alignment = 4;
+        unsafe { gles.GetIntegerv(0x0CF5 /* UNPACK_ALIGNMENT */, &mut alignment) };
+        let size = match pixel_data_size(width, height, format, type_, alignment) {
+            Some(size) => size,
+            None => {
+                log_once!("Warning: glTexSubImage2D skipped because its input range could not be sized safely.");
+                return;
+            }
         };
-        gles.TexSubImage2D(
-            target, level, xoffset, yoffset, width, height, format, type_, pixels,
-        )
+        let staged = match copy_guest_bytes(mem, pixels, size) {
+            Some(bytes) => bytes,
+            None => {
+                log_once!("Warning: glTexSubImage2D skipped because guest pixels could not be staged.");
+                return;
+            }
+        };
+        unsafe {
+            gles.TexSubImage2D(
+                target, level, xoffset, yoffset, width, height, format, type_, staged.as_ptr().cast(),
+            )
+        };
     })
 }
 fn glCompressedTexImage2D(
