@@ -1612,7 +1612,7 @@ pub unsafe fn alcGetString(_device: *mut alc_types::ALCdevice, param: ALCenum) -
 pub unsafe fn alcGetIntegerv(
     _device: *mut alc_types::ALCdevice,
     param: ALCenum,
-    size: ALCsizei,
+    size: ALCint,
     values: *mut ALCint,
 ) {
     if values.is_null() || size <= 0 {
