@@ -139,7 +139,10 @@ fn CGDataProviderCreateSequential(
             break;
         }
         assert!(read <= chunk_size); // safeguard
-        bytes.extend_from_slice(env.mem.bytes_at(chunk.cast(), read));
+        let mut chunk_bytes = vec![0; read as usize];
+        env.mem.copy_from_guest(chunk.cast(), &mut chunk_bytes)
+            .expect("CGDataProvider callback returned data outside guest memory");
+        bytes.extend_from_slice(&chunk_bytes);
     }
     env.mem.free(chunk);
 
@@ -152,8 +155,8 @@ fn CGDataProviderCreateSequential(
     let total_size: GuestUSize = bytes.len().try_into().unwrap();
     let data: MutPtr<u8> = env.mem.alloc(total_size).cast();
     env.mem
-        .bytes_at_mut(data, total_size)
-        .copy_from_slice(&bytes);
+        .copy_to_guest(data.cast_void(), &bytes)
+        .expect("CGDataProvider data allocation is outside guest memory");
 
     let cf_data = CFDataCreate(
         env,
@@ -232,8 +235,8 @@ fn CGDataProviderCopyData(env: &mut Environment, provider: CGDataProviderRef) ->
             let len: NSUInteger = bytes.len().try_into().unwrap();
             let alloc = env.mem.alloc(len);
             env.mem
-                .bytes_at_mut(alloc.cast(), len)
-                .copy_from_slice(bytes);
+                .copy_to_guest(alloc.cast_void(), bytes)
+                .expect("CGImage pixel allocation is outside guest memory");
 
             // TODO: it would be cleaner to use CFDataCreateWithBytesNoCopy, but
             // that's a bit more tricky.
@@ -254,7 +257,7 @@ fn CGDataProviderCreateWithFilename(
 ) -> CGDataProviderRef {
     log_dbg!(
         "CGDataProviderCreateWithFilename('{:?}')",
-        env.mem.cstr_at_utf8(filename)
+        env.mem.cstr_at_utf8_owned(filename)
     );
     let path: id = msg_class![env; NSString stringWithCString:filename];
     let data: id = msg_class![env; NSData dataWithContentsOfFile:path];
