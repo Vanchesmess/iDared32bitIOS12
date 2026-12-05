@@ -333,3 +333,18 @@ for encoded characters and C strings use `copy_to_guest`. Remaining NSString
 constant-string registration and a bounded output helper still borrow guest
 slices, as do the core C-string accessors in `Mem`; these are explicit
 remaining blockers for activating sparse backing.
+
+
+The remaining `NSString` guest-slice operations have now also been removed:
+constant UTF-8/UTF-16 string registration copies bytes into host-owned
+vectors, and the shared encoded-string output helper builds a host buffer and
+copies only the required output range to guest memory. Within
+`ns_string.rs`, no `bytes_at` or `bytes_at_mut` calls remain. The module
+still uses scalar `Mem::read/write` and other APIs, which now route through
+the copy boundary for typed values.
+
+The core `Mem::cstr_at`, `cstr_at_utf8`, and `wcstr_at` methods still
+return host-borrowed views backed by contiguous guest memory. They are a
+remaining high-fanout migration boundary: callers must move to owned strings
+or host buffers before the raw slice accessors can be removed. The generic
+pointer APIs and GLES retained-pointer model also remain unresolved.
