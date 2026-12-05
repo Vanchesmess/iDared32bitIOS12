@@ -46,6 +46,11 @@ workflows:
       - name: Build Rust emulator static library for iOS ARM64
         script: |
           set -euo pipefail
+          # CMake 4.x needs an explicit policy baseline for legacy SDL CMakeLists.
+          # This is inherited by xcodebuild -> cargo -> cmake during the Rust build.
+          export CMAKE_POLICY_VERSION_MINIMUM=3.5
+          echo "CMAKE_POLICY_VERSION_MINIMUM=$CMAKE_POLICY_VERSION_MINIMUM"
+          cmake --version
           mkdir -p "$CM_BUILD_DIR/build/core"
           xcodebuild \
             -project "$CM_BUILD_DIR/iDared32bitCore.xcodeproj" \
