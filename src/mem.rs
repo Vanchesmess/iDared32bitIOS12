@@ -16,6 +16,8 @@
 
 mod allocator;
 mod host;
+#[allow(dead_code)]
+mod sparse;
 
 pub use allocator::{HeapAllocator, VMAllocError};
 
