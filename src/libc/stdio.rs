@@ -123,7 +123,7 @@ fn fopen(env: &mut Environment, filename: ConstPtr<u8>, mode: ConstPtr<u8>) -> M
     // even though that's not a real flag. The one thing that is required is for
     // a known basic mode (r/w/a) to come first.
 
-    let mode = env.mem.cstr_at(mode);
+    let mode = env.mem.cstr_at_owned(mode);
     let [basic_mode @ (b'r' | b'w' | b'a'), flags @ ..] = mode else {
         panic!(
             "Unexpected or missing fopen() mode first character: {:?}",
@@ -567,7 +567,7 @@ fn puts(env: &mut Environment, s: ConstPtr<u8>) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let _ = std::io::stdout().write_all(env.mem.cstr_at(s));
+    let _ = std::io::stdout().write_all(&env.mem.cstr_at_owned(s));
     let _ = std::io::stdout().write_all(b"\n");
     // TODO: I/O error handling
     // TODO: is this the return value iPhone OS uses?
@@ -594,7 +594,7 @@ fn remove(env: &mut Environment, path: ConstPtr<u8>) -> i32 {
 
     match env
         .fs
-        .remove(GuestPath::new(&env.mem.cstr_at_utf8(path).unwrap()))
+        .remove(GuestPath::new(&env.mem.cstr_at_utf8_owned(path).unwrap()))
     {
         Ok(()) => {
             log_dbg!("remove({:?}) => 0", path);
