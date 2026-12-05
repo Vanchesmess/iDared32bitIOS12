@@ -247,8 +247,18 @@ fn glGetIntegerv(env: &mut Environment, pname: GLenum, params: MutPtr<GLint>) {
                 mem.write(params, 1 as _);
             }
             _ => {
-                let params = mem.ptr_at_mut(params, 16 /* upper bound */);
-                unsafe { gles.GetIntegerv(pname, params) };
+                if params.is_null() {
+                    unsafe { gles.GetIntegerv(pname, std::ptr::null_mut()) };
+                    return;
+                }
+                let mut values = match stage_guest_values::<GLint>(mem, params.cast(), 16) {
+                    Some(values) => values,
+                    None => { log_once!("Warning: glGetIntegerv skipped because its output could not be staged."); return; }
+                };
+                unsafe { gles.GetIntegerv(pname, values.as_mut_ptr()) };
+                if copy_values_to_guest(mem, params.cast(), &values).is_none() {
+                    log_once!("Warning: glGetIntegerv output could not be copied back to guest memory.");
+                }
             }
         }
     });
@@ -2518,9 +2528,19 @@ fn glGetBufferParameteriv(
     pname: GLenum,
     params: MutPtr<GLint>,
 ) {
-    let params = env.mem.ptr_at_mut(params, 1);
-    with_ctx_and_mem(env, |gles, _mem| unsafe {
-        gles.GetBufferParameteriv(target, pname, params)
+    with_ctx_and_mem(env, |gles, mem| {
+        if params.is_null() {
+            unsafe { gles.GetBufferParameteriv(target, pname, std::ptr::null_mut()) };
+            return;
+        }
+        let mut values = match stage_guest_values::<GLint>(mem, params.cast(), 1) {
+            Some(values) => values,
+            None => { log_once!("Warning: glGetBufferParameteriv skipped because its output could not be staged."); return; }
+        };
+        unsafe { gles.GetBufferParameteriv(target, pname, values.as_mut_ptr()) };
+        if copy_values_to_guest(mem, params.cast(), &values).is_none() {
+            log_once!("Warning: glGetBufferParameteriv output could not be copied back to guest memory.");
+        }
     })
 }
 fn glMapBufferOES(env: &mut Environment, target: GLenum, access: GLenum) -> MutPtr<GLvoid> {
