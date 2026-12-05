@@ -241,9 +241,48 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 - (bool)renderbufferStorage:(NSUInteger)target
                fromDrawable:(id)drawable { // EAGLDrawable (always CAEAGLayer*)
-    assert!(drawable != nil); // TODO: handle unbinding
+    // Match EAGL's documented failure behavior instead of asserting on an
+    // unexpected target. This keeps a guest API error from aborting the host.
+    if target != gles11::RENDERBUFFER_OES {
+        log!(
+            "[EAGLContext renderbufferStorage:{:#x} fromDrawable:{:?}] invalid target; returning NO",
+            target,
+            drawable
+        );
+        return false;
+    }
 
-    assert!(target == gles11::RENDERBUFFER_OES);
+    // Apple documents nil as unbinding the current renderbuffer from its
+    // drawable. Release the retained drawable association without allocating
+    // new storage. Older touchHLE-derived code asserted here during teardown.
+    if drawable == nil {
+        let window = env.window.as_mut().expect("OpenGL ES is not supported in headless mode");
+        let current_renderbuffer = {
+            let mut gles = super::sync_context(
+                &mut env.framework_state.opengles,
+                &mut env.objc,
+                window,
+                env.current_thread,
+            );
+            let mut renderbuffer: GLint = 0;
+            unsafe {
+                gles.GetIntegerv(gles11::RENDERBUFFER_BINDING_OES, &mut renderbuffer);
+            }
+            renderbuffer as GLuint
+        };
+
+        let removed = {
+            let host_obj = env.objc.borrow_mut::<EAGLContextHostObject>(this);
+            host_obj
+                .renderbuffer_drawable_bindings
+                .borrow_mut()
+                .remove(&current_renderbuffer)
+        };
+        if let Some(old_drawable) = removed {
+            release(env, old_drawable);
+        }
+        return true;
+    }
 
     let props: id = msg![env; drawable drawableProperties];
 
