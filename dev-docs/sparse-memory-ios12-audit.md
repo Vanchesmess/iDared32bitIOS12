@@ -111,7 +111,7 @@ No runtime or build success is implied by this audit.
 
 ### Current EBO safety guard
 
-The current bridge now detects and skips `glDrawElements` when an element array buffer is bound and any enabled vertex/color/normal/texture-coordinate array is client-memory-backed. This is a deliberate safe fallback, not full support: the draw is omitted with a one-time warning because the EBO indices cannot yet be read. DrawArrays and client-index DrawElements still need persistent per-context staging before sparse backing is safe.
+The current bridge now detects and skips `glDrawElements` when an element array buffer is bound and any enabled vertex/color/normal/texture-coordinate array is client-memory-backed. This is a deliberate safe fallback, not full support: the draw is omitted with a one-time warning because the EBO indices cannot yet be read. Client-index DrawElements still needs index staging and array synchronization before sparse backing is safe; DrawArrays now has a first per-draw staging path documented below.
 
 
 ### GLES DrawArrays staging groundwork
