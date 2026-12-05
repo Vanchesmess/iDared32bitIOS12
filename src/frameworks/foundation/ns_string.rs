@@ -2033,7 +2033,9 @@ pub fn register_constant_strings(bin: &MachO, mem: &mut Mem, objc: &mut ObjC) {
         // See https://lists.llvm.org/pipermail/cfe-dev/2008-August/002518.html
         let (host_object, class_name) = if flags == 0x7C8 {
             // ASCII
-            let decoded = std::str::from_utf8(mem.bytes_at(bytes, length)).unwrap();
+            let mut guest_bytes = vec![0; length as usize];
+            mem.copy_from_guest(bytes.cast(), &mut guest_bytes).unwrap();
+            let decoded = std::str::from_utf8(&guest_bytes).unwrap();
 
             (
                 StringHostObject::Utf8(Cow::Owned(String::from(decoded))),
@@ -2041,8 +2043,10 @@ pub fn register_constant_strings(bin: &MachO, mem: &mut Mem, objc: &mut ObjC) {
             )
         } else if flags == 0x7D0 {
             // UTF16 (length is in code units, not bytes)
-            let decoded = mem
-                .bytes_at(bytes, length * 2)
+            let byte_length = length * 2;
+            let mut guest_bytes = vec![0; byte_length as usize];
+            mem.copy_from_guest(bytes.cast(), &mut guest_bytes).unwrap();
+            let decoded = guest_bytes
                 .chunks(2)
                 .map(|chunk| u16::from_le_bytes(chunk.try_into().unwrap()))
                 .collect();
@@ -2420,24 +2424,21 @@ pub fn get_bytes_buffer_inner(
         // The first 128 characters are identical to the ASCII
         assert!(src.as_bytes().iter().all(|byte| byte.is_ascii()));
     }
-    let dest = env.mem.bytes_at_mut(buffer, buffer_size);
     let src_len = if include_null_terminator {
         src_bytes.len() + 1
     } else {
         src_bytes.len()
     };
-    if dest.len() < src_len {
+    if buffer_size as usize < src_len {
         return false;
     }
 
-    let iter: Box<dyn Iterator<Item = &u8>> = if include_null_terminator {
-        Box::new(src_bytes.iter().chain(b"\0".iter()))
-    } else {
-        Box::new(src_bytes.iter())
-    };
-    for (i, &byte) in iter.enumerate() {
-        dest[i] = byte;
+    let mut output = Vec::with_capacity(src_len);
+    output.extend_from_slice(src_bytes);
+    if include_null_terminator {
+        output.push(0);
     }
+    env.mem.copy_to_guest(buffer.cast_void(), &output).unwrap();
 
     true
 }
