@@ -1017,7 +1017,7 @@ fn stage_client_arrays_for_draw(
                 }
                 let size = client_array_draw_span(state.size, state.type_, state.stride, first, count)?;
                 total_staged_bytes = total_staged_bytes.checked_add(size)?;
-                if total_staged_bytes > MAX_CLIENT_ARRAY_STAGING_BYTES {
+                if total_staged_bytes > max_staging_bytes {
                     return None;
                 }
                 let mut data = Vec::new();
