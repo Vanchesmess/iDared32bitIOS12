@@ -1822,8 +1822,8 @@ impl Environment {
                                 log_once!("Applying zeroing of stack after guest to host call.");
                                 let start = self.cpu.regs()[cpu::Cpu::SP] - len;
                                 self.mem
-                                    .bytes_at_mut(mem::Ptr::from_bits(start), len)
-                                    .fill(0);
+                                    .fill_guest(mem::Ptr::from_bits(start), len, 0)
+                                    .expect("guest stack zeroing range is invalid");
                             }
 
                             if self.return_to_app_picker {
