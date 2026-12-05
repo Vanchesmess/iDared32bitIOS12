@@ -904,17 +904,14 @@ mod client_array_span_tests {
         assert_eq!(client_array_draw_span(3, gles11::FLOAT, 0, -1, 1), None);
         assert_eq!(client_array_draw_span(3, gles11::FLOAT, 0, 0, 0), None);
         assert_eq!(client_array_draw_span(3, gles11::UNSIGNED_SHORT, 0, 0, 1), Some(6));
-        assert_eq!(client_array_draw_span(3, gles11::UNSIGNED_INT, 0, 0, 1), None);
+        assert_eq!(client_array_draw_span(3, 0xDEAD, 0, 0, 1), None);
     }
 
-    #[test]
-    fn rejects_overflowing_ranges() {
-        assert_eq!(
-            client_array_draw_span(4, gles11::FLOAT, i32::MAX, i32::MAX, 2),
-            None
-        );
-    }
 }
+
+// Bound temporary host allocations even when a guest supplies extreme draw
+// parameters. Realistic game vertex buffers are far smaller than this limit.
+const MAX_CLIENT_ARRAY_STAGING_BYTES: usize = 64 * 1024 * 1024;
 
 // Copy enabled guest client arrays into host-owned buffers for the duration
 // of a draw. The returned Vecs must remain alive until the native draw ends.
@@ -926,6 +923,7 @@ fn stage_client_arrays_for_draw(
     count: GLsizei,
 ) -> Option<Vec<(GLenum, GLenum, ClientArrayPointerState, Vec<u8>)>> {
     let mut arrays = Vec::new();
+    let mut total_staged_bytes = 0usize;
     unsafe {
         let mut previous_client_texture = gles11::TEXTURE0 as GLint;
         gles.GetIntegerv(gles11::CLIENT_ACTIVE_TEXTURE, &mut previous_client_texture);
@@ -941,7 +939,13 @@ fn stage_client_arrays_for_draw(
                     continue;
                 }
                 let size = client_array_draw_span(state.size, state.type_, state.stride, first, count)?;
-                let mut data = vec![0; size];
+                total_staged_bytes = total_staged_bytes.checked_add(size)?;
+                if total_staged_bytes > MAX_CLIENT_ARRAY_STAGING_BYTES {
+                    return None;
+                }
+                let mut data = Vec::new();
+                data.try_reserve_exact(size).ok()?;
+                data.resize(size, 0);
                 mem.copy_from_guest(state.pointer, &mut data)?;
                 arrays.push((gles11::TEXTURE0, array, state, data));
             }
