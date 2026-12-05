@@ -1,0 +1,75 @@
+workflows:
+  idared-ios12-arm64:
+    name: iDared iOS 12 (A7 / ARM64) experimental
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+
+    environment:
+      xcode: 26.6
+
+    scripts:
+      - name: Checkout native submodules
+        script: |
+          set -euo pipefail
+          git submodule sync --recursive
+          git submodule update --init --recursive
+
+      - name: Install Rust toolchain and iOS target
+        script: |
+          set -euo pipefail
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          fi
+          source "$HOME/.cargo/env"
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-apple-ios
+          rustc --version
+          cargo --version
+          rustup target list --installed
+
+      - name: Install CMake if needed
+        script: |
+          set -euo pipefail
+          if ! command -v cmake >/dev/null 2>&1; then
+            brew install cmake
+          fi
+          cmake --version
+
+      - name: Inspect Xcode project
+        script: |
+          set -euo pipefail
+          xcodebuild -list -project "$CM_BUILD_DIR/iphone/iDared32bit.xcodeproj"
+
+      - name: Build ARM64 host with iOS 12 deployment target
+        script: |
+          set -euo pipefail
+          mkdir -p "$CM_BUILD_DIR/build/ios12"
+          set -o pipefail
+          xcodebuild \
+            -project "$CM_BUILD_DIR/iphone/iDared32bit.xcodeproj" \
+            -target "iDared 32bit" \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath "$CM_BUILD_DIR/build/DerivedData-iOS12" \
+            IPHONEOS_DEPLOYMENT_TARGET=12.0 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee "$CM_BUILD_DIR/build/ios12/xcodebuild.log"
+
+      - name: Package unsigned IPA for jailbroken-device testing
+        script: |
+          set -euo pipefail
+          APP_PATH="$CM_BUILD_DIR/build/DerivedData-iOS12/Build/Products/Release-iphoneos/iDared 32bit.app"
+          test -d "$APP_PATH"
+          mkdir -p "$CM_BUILD_DIR/build/ios12/Payload"
+          ditto "$APP_PATH" "$CM_BUILD_DIR/build/ios12/Payload/iDared 32bit.app"
+          cd "$CM_BUILD_DIR/build/ios12"
+          /usr/bin/zip -qry iDared32bit-iOS12-arm64-unsigned.ipa Payload
+          /usr/bin/unzip -l iDared32bit-iOS12-arm64-unsigned.ipa
+
+    artifacts:
+      - build/ios12/*.ipa
+      - build/ios12/*.log
