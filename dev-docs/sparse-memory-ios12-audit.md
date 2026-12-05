@@ -38,6 +38,9 @@ There are two materially different pointer lifetimes:
 
 For retained arrays, the host bridge needs a per-context shadow of client-array state and must refresh staged data before each draw, while preserving buffer-object offsets when the corresponding GLES buffer binding is non-zero. `glGetPointerv` also needs a reverse mapping from staged host pointers to guest addresses.
 
+Initial implementation groundwork is now present in the iOS 12 branch: `EAGLContextHostObject` records the guest pointer, size, type, stride, and `GL_ARRAY_BUFFER_BINDING` captured by each client-array setter. Texture-coordinate pointer state is keyed by `GL_CLIENT_ACTIVE_TEXTURE`; the other three arrays use a context-independent key. `glGetPointerv` prefers the saved guest pointer for client-memory arrays and retains native offset behavior for VBO-backed arrays.
+
+This is metadata tracking only. It does not yet stage guest data, synchronize arrays before draw calls, or make the client-array path safe for sparse backing. Those remain required before replacing contiguous memory.
 The source-level audit makes that state more specific:
 
 - `glClientActiveTexture` is currently forwarded directly to GLES. Texture-coordinate array state is selected by the current client-active texture, so the shadow must be indexed by texture unit (or otherwise preserve the unit at pointer-set time); a single global texture-coordinate slot is incorrect.
