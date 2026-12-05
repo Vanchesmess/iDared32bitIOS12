@@ -142,6 +142,7 @@ impl SparsePageStore {
     /// valid value of T. The guest address may be unaligned, so bytes are
     /// copied before the value is initialized.
     pub(super) fn read<T: SafeRead>(&self, addr: GuestUSize) -> Option<T> {
+        assert!(std::mem::size_of::<T>() > 0);
         let mut value = std::mem::MaybeUninit::<T>::uninit();
         let output = unsafe {
             std::slice::from_raw_parts_mut(
@@ -155,6 +156,7 @@ impl SparsePageStore {
 
     /// Write a scalar or guest pointer without exposing page storage.
     pub(super) fn write<T: SafeWrite>(&mut self, addr: GuestUSize, value: T) -> Option<()> {
+        assert!(std::mem::size_of::<T>() > 0);
         let input = unsafe {
             std::slice::from_raw_parts(
                 (&value as *const T).cast::<u8>(),
@@ -282,7 +284,7 @@ mod tests {
         memory.write(address, value).unwrap();
 
         assert_eq!(memory.read::<u32>(address), Some(value));
-        assert_eq!(memory.read::<u32>(address + 1), Some(0));
+        assert_eq!(memory.read::<u32>(address + 4), Some(0));
         assert_eq!(memory.allocated_page_count(), 2);
     }
 
