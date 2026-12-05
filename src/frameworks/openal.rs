@@ -939,13 +939,44 @@ fn alcGetEnumValue(
     todo!();
 }
 fn alcGetIntegerv(
-    _env: &mut Environment,
-    _device: MutPtr<GuestALCdevice>,
-    _param: ALenum,
-    _size: ALCsizei,
-    _values: MutPtr<ALCint>,
+    env: &mut Environment,
+    device: MutPtr<GuestALCdevice>,
+    param: ALenum,
+    size: ALCsizei,
+    values: MutPtr<ALCint>,
 ) {
-    todo!();
+    // ALC queries can return one or more integers. Never write through a
+    // null guest pointer or accept a non-positive element count.
+    if values.is_null() || size <= 0 {
+        return;
+    }
+
+    // A null guest device is valid for implementation-wide queries. Unknown
+    // non-null guest handles are forwarded as a null host device, allowing
+    // OpenAL Soft to report its standard invalid-device behavior.
+    let host_device = State::get(env)
+        .devices
+        .get(&device)
+        .copied()
+        .unwrap_or(std::ptr::null_mut());
+
+    let count = size as usize;
+    let mut result = vec![0 as ALCint; count];
+    unsafe {
+        al::alcGetIntegerv(host_device, param, size, result.as_mut_ptr());
+    }
+
+    for (index, value) in result.iter().enumerate() {
+        env.mem.write(values + (index as u32) * 4, *value);
+    }
+
+    log_dbg!(
+        "alcGetIntegerv({:?}, {:#x}, {}) => {:?}",
+        device,
+        param,
+        size,
+        result
+    );
 }
 fn alcIsExtensionPresent(
     _env: &mut Environment,
