@@ -602,7 +602,7 @@ impl Mem {
 
         if !self.zero_memory_on_free && alloc.size.get() <= HeapAllocator::HEAP_ALLOCATION_THRESHOLD
         {
-            self.bytes_at_mut(ptr.cast(), size).fill(0);
+            self.fill_guest(ptr.cast(), size, 0).unwrap();
         }
         log_dbg!("Allocated {:?} ({:#x} bytes)", ptr, size);
         ptr
@@ -621,7 +621,7 @@ impl Mem {
 
         // VM allocations are always 0 initialized.
         // TODO: Can this be done with vm_advise/equivalents
-        self.bytes_at_mut(ptr.cast(), allocation.size.get()).fill(0);
+        self.fill_guest(ptr.cast(), allocation.size.get(), 0).unwrap();
 
         Ok(ptr)
     }
@@ -629,7 +629,7 @@ impl Mem {
     /// Allocate `size` bytes initialized to 0.
     pub fn calloc(&mut self, size: GuestUSize) -> MutVoidPtr {
         let ptr = self.alloc(size);
-        self.bytes_at_mut(ptr.cast(), size).fill(0);
+        self.fill_guest(ptr.cast(), size, 0).unwrap();
         ptr
     }
 
@@ -645,7 +645,7 @@ impl Mem {
         let alloc_size = alloc.size.get();
         assert!(alloc_size.is_multiple_of(PAGE_SIZE));
         let ptr = Ptr::from_bits(alloc.base);
-        self.bytes_at_mut(ptr.cast(), alloc_size).fill(0);
+        self.fill_guest(ptr.cast(), alloc_size, 0).unwrap();
         log_dbg!(
             "Vallocated {:?} ({:#x} bytes requested, {:#x} bytes allocated)",
             ptr,
@@ -711,9 +711,9 @@ impl Mem {
         if size > HeapAllocator::HEAP_ALLOCATION_THRESHOLD {
             // VM allocations are always 0 initialized.
             // TODO: Can this be done with vm_advise/equivalents
-            self.bytes_at_mut(ptr.cast(), size).fill(0);
+            self.fill_guest(ptr.cast(), size, 0).unwrap();
         } else if self.zero_memory_on_free {
-            self.bytes_at_mut(ptr.cast(), size).fill(0);
+            self.fill_guest(ptr.cast(), size, 0).unwrap();
         }
 
         log_dbg!("Freed {:?} ({:#x} bytes)", ptr, size);
@@ -745,7 +745,7 @@ impl Mem {
     pub fn alloc_and_write_cstr(&mut self, str_bytes: &[u8]) -> MutPtr<u8> {
         let len = str_bytes.len().try_into().unwrap();
         let ptr = self.alloc(len + 1).cast();
-        self.bytes_at_mut(ptr, len).copy_from_slice(str_bytes);
+        self.copy_to_guest(ptr.cast_void(), str_bytes).unwrap();
         self.write(ptr + len, b'\0');
         ptr
     }
