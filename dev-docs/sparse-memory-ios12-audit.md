@@ -1,6 +1,6 @@
 # iOS 12 sparse guest-memory audit
 
-Status: design audit only. This document records constraints found on branch `hyperhle-ios12-research`; it does not claim that sparse memory is implemented or build-tested.
+Status: design audit plus initial copy-API groundwork. This document records constraints found on branch `hyperhle-ios12-research`; it does not claim that sparse memory is implemented or build-tested.
 
 ## Why the current allocation fails
 
@@ -61,7 +61,9 @@ The `initWithBytesNoCopy:freeWhenDone:` behavior is especially sensitive: owners
 
 ## Required API direction
 
-Before switching the backing store, introduce and test page-aware primitives:
+Initial copy-based abstractions have now been added to `Mem`: `copy_from_guest`, `copy_to_guest`, and `fill_guest`. The GDB memory read/write commands use these APIs instead of borrowing guest-memory slices. Their current implementation still accesses the old contiguous mapping; the abstraction is in place, but page walking and sparse storage are not.
+
+Before switching the backing store, extend and test these primitives with page-aware implementations:
 
 - `copy_from_guest(addr, dst)`: copy guest bytes into a host buffer.
 - `copy_to_guest(addr, src)`: copy host bytes into guest memory, allocating backing pages as required.
@@ -83,8 +85,8 @@ Guest allocator pages are 4 KiB. The iOS host page size is 16 KiB. The sparse ba
 
 ## Next implementation sequence
 
-1. Add unit-tested page-aware copy/read/write/fill/memmove primitives alongside the old backing.
-2. Migrate non-GLES consumers and GDB to the new primitives.
+1. Add unit tests for copy/read/write/fill/memmove boundary behavior and implement page walking behind the new primitives.
+2. Migrate remaining non-GLES consumers away from borrowed slices and raw pointers; GDB has been migrated.
 3. Introduce GLES staging helpers, then handle retained client arrays and `glGetPointerv`.
 4. Replace the contiguous allocation with sparse page storage.
 5. Run Rust tests and an iOS Codemagic build before asking for on-device runtime logs.
