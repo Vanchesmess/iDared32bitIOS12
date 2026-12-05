@@ -70,6 +70,61 @@ pub(super) unsafe fn allocate_memory(size: usize) -> std::io::Result<*mut core::
         ];
         let mut probe_results = Vec::new();
 
+        // On iOS, also test reserving the guest range without access and then
+        // enabling read/write access. This distinguishes a VM reservation
+        // limit from a limit specific to initially writable mappings.
+        #[cfg(target_os = "ios")]
+        for probe_size in [
+            4 * 1024 * 1024 * 1024usize + 1024 * 1024,
+            4 * 1024 * 1024 * 1024usize,
+            2 * 1024 * 1024 * 1024usize,
+        ] {
+            let probe = unsafe {
+                mmap(
+                    std::ptr::null_mut(),
+                    probe_size,
+                    libc::PROT_NONE,
+                    MAP_PRIVATE | MAP_ANONYMOUS,
+                    -1,
+                    0,
+                )
+            };
+
+            if probe == libc::MAP_FAILED {
+                let error = std::io::Error::last_os_error();
+                probe_results.push(format!(
+                    "{} MiB: PROT_NONE reservation failed ({error})",
+                    probe_size / 1024 / 1024
+                ));
+                continue;
+            }
+
+            let protect_result = unsafe {
+                libc::mprotect(probe, probe_size, PROT_READ | PROT_WRITE)
+            };
+            if protect_result == -1 {
+                let error = std::io::Error::last_os_error();
+                probe_results.push(format!(
+                    "{} MiB: PROT_NONE reserved, RW mprotect failed ({error})",
+                    probe_size / 1024 / 1024
+                ));
+            } else {
+                probe_results.push(format!(
+                    "{} MiB: PROT_NONE reserved and RW mprotect succeeded",
+                    probe_size / 1024 / 1024
+                ));
+            }
+
+            let free_result = unsafe { libc::munmap(probe, probe_size) };
+            if free_result == -1 {
+                let error = std::io::Error::last_os_error();
+                probe_results.push(format!(
+                    "{} MiB: munmap failed ({error})",
+                    probe_size / 1024 / 1024
+                ));
+            }
+        }
+
         for probe_size in probe_sizes {
             let probe = unsafe {
                 mmap(
