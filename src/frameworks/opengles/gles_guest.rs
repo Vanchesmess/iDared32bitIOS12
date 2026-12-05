@@ -1026,6 +1026,34 @@ mod element_buffer_range_tests {
     }
 }
 
+#[cfg(test)]
+mod pixel_transfer_size_tests {
+    use super::*;
+
+    #[test]
+    fn accounts_for_unpack_and_pack_row_alignment() {
+        // RGB rows of width 1 occupy 3 bytes, padded to 4-byte rows.
+        assert_eq!(pixel_data_size(1, 2, gles11::RGB, gles11::UNSIGNED_BYTE, 4), Some(7));
+        assert_eq!(pixel_data_size(1, 2, gles11::RGB, gles11::UNSIGNED_BYTE, 1), Some(6));
+    }
+
+    #[test]
+    fn handles_packed_pixels_and_empty_images() {
+        assert_eq!(
+            pixel_data_size(3, 2, gles11::RGBA, gles11::UNSIGNED_SHORT_4_4_4_4, 4),
+            Some(14)
+        );
+        assert_eq!(pixel_data_size(0, 10, gles11::RGBA, gles11::UNSIGNED_BYTE, 4), Some(0));
+    }
+
+    #[test]
+    fn rejects_unsupported_formats_and_alignment() {
+        assert_eq!(pixel_data_size(2, 2, 0xDEAD, gles11::UNSIGNED_BYTE, 4), None);
+        assert_eq!(pixel_data_size(2, 2, gles11::RGBA, gles11::UNSIGNED_BYTE, 3), None);
+        assert_eq!(pixel_data_size(-1, 2, gles11::RGBA, gles11::UNSIGNED_BYTE, 4), None);
+    }
+}
+
 // GLES 1.x glDrawElements accepts only unsigned byte or unsigned short
 // indices. Unsigned-int indices are not part of the GLES 1.1 API.
 fn client_index_size(type_: GLenum) -> Option<usize> {
