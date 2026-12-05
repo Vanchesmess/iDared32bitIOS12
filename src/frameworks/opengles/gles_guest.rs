@@ -965,7 +965,13 @@ fn stage_client_arrays_for_draw(
                     continue;
                 }
                 let size = client_array_draw_span(state.size, state.type_, state.stride, first, count)?;
-                let mut data = vec![0; size];
+                total_staged_bytes = total_staged_bytes.checked_add(size)?;
+                if total_staged_bytes > MAX_CLIENT_ARRAY_STAGING_BYTES {
+                    return None;
+                }
+                let mut data = Vec::new();
+                data.try_reserve_exact(size).ok()?;
+                data.resize(size, 0);
                 mem.copy_from_guest(state.pointer, &mut data)?;
                 arrays.push((texture_unit, gles11::TEXTURE_COORD_ARRAY, state, data));
             }
