@@ -219,9 +219,22 @@ read-only guest mapping semantics have not been added. Allocation/copy
 failures are handled without exposing the host mapping pointer to guest code.
 
 Generation/deletion arrays for buffers, textures, framebuffers, and
-renderbuffers now use temporary host-owned `GLuint` arrays with explicit
-guest copies. These changes reduce direct guest-memory pointer exposure but
-do not complete the GLES pointer audit: numerous scalar and parameter-array
-wrappers still use `ptr_at`/ `ptr_at_mut`, and client-array pointer
-translation still has intentionally retained pointer paths. No Rust tests
-or iOS build have been run.
+renderbuffers use temporary host-owned `GLuint` arrays with explicit guest
+copies. Scalar/vector input arrays for clip planes, point parameters, fog,
+lights, materials, texture parameters, and texture environment state are now
+staged into host-owned typed vectors before native GLES calls. Matrix load and
+multiply arguments are staged as sixteen-element vectors. Query outputs
+(`glGetBooleanv`, `glGetFloatv`, `glGetIntegerv`, texture-environment
+queries, framebuffer/renderbuffer queries, and buffer-parameter queries)
+use host-owned vectors initialized from the guest output range, then copy the
+updated contents back. Initializing output staging from guest memory preserves
+bytes beyond the values actually written by a particular pname query.
+
+The remaining `unchecked_ptr_at` use is confined to the generic pointer /
+offset translator for retained GLES pointer APIs. That path cannot be treated
+as an ordinary call-scoped parameter: buffer-object offsets, retained client
+array lifetimes, and reverse pointer translation need their dedicated
+staging/shadow-state design. The remaining direct `Mem::write` calls in
+special-cased `glGetIntegerv` results are scalar guest writes, not host
+pointer exposure. These changes are source-level only; no Rust tests or iOS
+build have been run.
