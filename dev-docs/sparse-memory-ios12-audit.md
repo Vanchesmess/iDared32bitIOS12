@@ -112,3 +112,34 @@ No runtime or build success is implied by this audit.
 ### Current EBO safety guard
 
 The current bridge now detects and skips `glDrawElements` when an element array buffer is bound and any enabled vertex/color/normal/texture-coordinate array is client-memory-backed. This is a deliberate safe fallback, not full support: the draw is omitted with a one-time warning because the EBO indices cannot yet be read. DrawArrays and client-index DrawElements still need persistent per-context staging before sparse backing is safe.
+
+
+### GLES DrawArrays staging groundwork
+
+The bridge now has checked client-array byte-span calculation and a first
+per-draw staging path for `glDrawArrays`:
+
+- Enabled guest client-memory vertex, normal, color, and per-texture-unit
+  coordinate arrays are copied into host-owned `Vec<u8>` buffers before the
+  native draw.
+- The span calculation accounts for component width, component count, stride,
+  first vertex, and count, with checked arithmetic. The copied range begins at
+  the original guest pointer so the original `first` argument remains valid.
+- Native pointer state is temporarily redirected to the staging buffers with
+  `ARRAY_BUFFER` bound to zero, then restored to the original guest pointers
+  before the staging buffers are dropped. The previous array-buffer binding and
+  client-active texture unit are restored.
+- If an enabled client array has no tracked pointer state, an invalid format,
+  an overflowing range, or an unreadable guest range, the draw is skipped
+  rather than passing an unsafe pointer to native GLES.
+- VBO-backed arrays are left to native GLES and are not copied.
+
+This is only the `glDrawArrays` path. Client-index `glDrawElements` still needs
+index staging, validation, maximum-index calculation, and the same array
+staging. The EBO + client-array fallback remains in place. The staging path
+also still uses the current contiguous `Mem` implementation through
+`copy_from_guest`; it does not mean sparse memory is ready.
+
+Pure span-calculation tests were added, but no Rust test suite or iOS build has
+been run in this environment. Treat this as uncompiled implementation work
+until Codemagic verifies it.
