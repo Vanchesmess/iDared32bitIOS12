@@ -5,7 +5,7 @@ workflows:
     instance_type: mac_mini_m2
 
     environment:
-      xcode: 26.6
+      xcode: latest
 
     scripts:
       - name: Checkout native submodules
@@ -27,14 +27,6 @@ workflows:
           rustc --version
           cargo --version
           rustup target list --installed
-
-      - name: Install CMake if needed
-        script: |
-          set -euo pipefail
-          if ! command -v cmake >/dev/null 2>&1; then
-            brew install cmake
-          fi
-          cmake --version
 
       - name: Inspect Xcode project
         script: |
