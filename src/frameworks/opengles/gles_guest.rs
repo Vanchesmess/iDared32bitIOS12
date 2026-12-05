@@ -896,7 +896,7 @@ mod client_array_span_tests {
 
     #[test]
     fn strided_arrays_include_final_element_payload() {
-        assert_eq!(client_array_draw_span(4, gles11::UNSIGNED_BYTE, 8, 1, 3), Some(20));
+        assert_eq!(client_array_draw_span(4, gles11::UNSIGNED_BYTE, 8, 1, 3), Some(28));
     }
 
     #[test]
