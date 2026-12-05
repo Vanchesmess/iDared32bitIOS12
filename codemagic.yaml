@@ -92,7 +92,9 @@ workflows:
           test -s "$APP_PATH/$EXECUTABLE"
           file "$APP_PATH/$EXECUTABLE"
           lipo -info "$APP_PATH/$EXECUTABLE"
-          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP_PATH/Info.plist" || true
+          MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP_PATH/Info.plist")
+          echo "MinimumOSVersion=$MIN_OS"
+          test "$MIN_OS" = "12.0"
 
           mkdir -p "$CM_BUILD_DIR/build/ipa/Payload"
           ditto "$APP_PATH" "$CM_BUILD_DIR/build/ipa/Payload/iDared 32bit.app"
