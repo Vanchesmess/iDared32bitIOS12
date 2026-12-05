@@ -369,3 +369,10 @@ The following libc consumers now use the owned guest-string accessors instead of
 - `unistd`: path decoding in `access`, `unlink`, and `readlink`.
 
 These are source-level migrations only. Remaining borrowed byte-slice access in stdio/printf, POSIX read/write and pipe paths, GDB, and guest pointers retained by GLES still requires lifetime-aware staging or a dedicated mapping strategy. No Rust compilation or device runtime test has been performed for these changes.
+
+
+## printf/scanf migration
+
+`src/libc/stdio/printf.rs` now uses owned C and UTF-32 string accessors for formatting and scanning diagnostics/inputs. The `%s` precision path stages only the requested guest bytes through `copy_from_guest`. The output paths in `vasprintf`, `vsnprintf`, `vsprintf`, and `sprintf` assemble host-owned byte vectors and commit them with `copy_to_guest`, rather than holding mutable guest slices. The wide formatting/scanning paths use `wcstr_at_owned`.
+
+This removes the file's direct uses of borrowed `cstr_at`, `cstr_at_utf8`, `wcstr_at`, `bytes_at`, and `bytes_at_mut`. It does not complete the broader stdio migration: POSIX file and pipe read/write still need copy-based I/O, and remaining raw-pointer APIs must be audited separately. Source-only change; compilation and runtime behavior remain unverified.
