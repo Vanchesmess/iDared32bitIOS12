@@ -601,9 +601,7 @@ fn realpath(
         Some(env.fs.working_directory()),
     );
     let result = format!("/{}", resolved.join("/"));
-    env.mem
-        .bytes_at_mut(resolve_name, result.len() as GuestUSize)
-        .copy_from_slice(result.as_bytes());
+    env.mem.copy_to_guest(resolve_name.cast_void(), result.as_bytes()).unwrap();
     env.mem
         .write(resolve_name + result.len() as GuestUSize, b'\0');
 
@@ -658,9 +656,7 @@ fn wcstombs(
     let len: GuestUSize = wcstr.len() as GuestUSize;
     let len = len.min(n);
     log_dbg!("wcstombs '{}', len {}, n {}", wcstr, len, n);
-    env.mem
-        .bytes_at_mut(s.cast_mut(), len)
-        .copy_from_slice(wcstr.as_bytes());
+    env.mem.copy_to_guest(s.cast_mut().cast_void(), wcstr.as_bytes()).unwrap();
     if len < n {
         env.mem.write((s + len).cast_mut(), b'\0');
     }
@@ -695,7 +691,7 @@ fn fcvt(
         let ndigit_size = ndigit as GuestUSize;
         assert!(ndigit_size < 64); // TODO
         env.mem.write(decpt, 0);
-        env.mem.bytes_at_mut(fcvt_buf, ndigit_size).fill(b'0');
+        env.mem.fill_guest(fcvt_buf.cast(), ndigit_size, b'0').unwrap();
         env.mem.write(fcvt_buf + ndigit_size, b'\0');
         return fcvt_buf;
     }
@@ -714,9 +710,7 @@ fn fcvt(
         .write(decpt, dot_idx as i32 - leading_zeros_idx as i32);
 
     let len = leading_zeros_trimmed.len().try_into().unwrap();
-    env.mem
-        .bytes_at_mut(fcvt_buf, len)
-        .copy_from_slice(leading_zeros_trimmed.as_bytes());
+    env.mem.copy_to_guest(fcvt_buf.cast_void(), leading_zeros_trimmed.as_bytes()).unwrap();
     env.mem.write(fcvt_buf + len, b'\0');
 
     fcvt_buf
@@ -749,9 +743,7 @@ fn mktemp(env: &mut Environment, template: MutPtr<u8>) -> MutPtr<u8> {
         }
         let path = String::from_utf8_lossy(&name).into_owned();
         if !env.fs.exists(GuestPath::new(&path)) {
-            env.mem
-                .bytes_at_mut(template, name.len() as GuestUSize)
-                .copy_from_slice(&name);
+            env.mem.copy_to_guest(template.cast_void(), &name).unwrap();
             log_dbg!("mktemp() => {:?}", path);
             return template;
         }
@@ -794,7 +786,7 @@ fn basename(env: &mut Environment, path: ConstPtr<u8>) -> MutPtr<u8> {
         .basename_buf
         .get_or_insert_with(|| env.mem.alloc(MAXPATHLEN).cast());
     let len = result.len() as GuestUSize;
-    env.mem.bytes_at_mut(buf, len).copy_from_slice(&result);
+    env.mem.copy_to_guest(buf.cast_void(), &result).unwrap();
     env.mem.write(buf + len, b'\0');
     buf
 }
