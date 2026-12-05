@@ -291,3 +291,28 @@ these types are valid) and removes the guest backing pointer from the normal
 scalar/pointer read path. The lower-level pointer APIs remain for call sites
 that genuinely require contiguous memory. This change is source-reviewed
 only; it has not been compiled or tested.
+
+
+### Typed writes, memmove, and additional Foundation/libc consumers
+
+`Mem::write` now serializes its existing supported scalar/pointer types
+through `copy_to_guest`, rather than borrowing a mutable guest slice and
+writing through a guest-derived pointer. The current `SafeWrite` blanket
+implementation is restricted to `SafeRead` types (integers, floats, bool,
+and guest pointers), so the byte view contains no struct padding. C-style
+`Mem::memmove` now stages the source into a fallibly reserved host vector,
+then uses the guest copy APIs for source and destination; this preserves
+overlap semantics and validates both ranges. Zero-length moves remain no-ops.
+
+Additional call sites have been migrated: NSData file initialization and
+length growth use `copy_to_guest` / `fill_guest`; libc pattern memset stages
+the pattern and copies each pattern block; libc stdlib output paths for
+`realpath`, `wcstombs`, `fcvt`, `mktemp`, and `basename` now use the guest
+copy/fill APIs. These are still adapters over the contiguous backing today,
+but they remove several more consumer-side slice dependencies.
+
+The borrowed `NSData` conversion helper and its callers, generic C APIs that
+require stable guest pointers, retained GLES pointer translation, and other
+remaining `bytes_at` / `ptr_at` users still require dedicated migration.
+Sparse storage remains inactive. No compiler, unit-test, or iOS build result
+is available for these changes.
