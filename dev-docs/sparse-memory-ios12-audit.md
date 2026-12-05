@@ -143,3 +143,33 @@ also still uses the current contiguous `Mem` implementation through
 Pure span-calculation tests were added, but no Rust test suite or iOS build has
 been run in this environment. Treat this as uncompiled implementation work
 until Codemagic verifies it.
+
+
+### GLES client-index DrawElements staging groundwork
+
+The client-memory index path of `glDrawElements` now has an initial staging
+implementation:
+
+- With no element-array buffer bound, `UNSIGNED_BYTE` and
+  `UNSIGNED_SHORT` index data is copied into a bounded host-owned buffer.
+  Unsupported index types are passed to native GLES with a null pointer so
+  GLES can report the normal invalid-enum error without dereferencing guest
+  memory.
+- The maximum index is calculated from the copied index bytes. Enabled
+  client-memory arrays are then staged from element zero through that maximum
+  index, and their native pointers are temporarily redirected for the draw.
+- The staged index buffer and all staged attribute buffers remain alive until
+  the native draw returns. Original attribute pointers, array-buffer binding,
+  client-active texture unit, and fog state are restored afterwards.
+- Negative/zero counts do not cause guest index reads. Oversized, unreadable,
+  or unallocatable index ranges are skipped with a one-time diagnostic.
+- EBO draws remain unchanged when no client-memory arrays are enabled. EBO
+  draws that mix EBO indices with client-memory arrays are still skipped;
+  reading EBO contents back from native GLES is not implemented.
+
+This is preliminary, uncompiled code. It assumes the iOS ARM host's
+little-endian representation for 16-bit guest indices, which matches the
+target A7 environment. The staging allocation cap applies separately to the
+index buffer and attribute staging buffers, so total temporary memory can
+exceed 64 MiB when both are near their limits. Rust tests and an iOS build have
+not been run.
