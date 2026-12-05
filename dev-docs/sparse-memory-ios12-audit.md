@@ -316,3 +316,20 @@ require stable guest pointers, retained GLES pointer translation, and other
 remaining `bytes_at` / `ptr_at` users still require dedicated migration.
 Sparse storage remains inactive. No compiler, unit-test, or iOS build result
 is available for these changes.
+
+
+Guest `memmove` staging is bounded to one guest page (4 KiB) rather than
+the full requested length. It copies backwards when the destination overlaps
+above the source, and forwards otherwise; both the source and destination
+ranges are checked against the 32-bit guest address-space boundary. The
+sparse page-store implementation uses the same bounded, overlap-safe strategy,
+and its regression test now exercises both overlap directions across several
+chunks.
+
+NSData's byte-conversion helper now returns an owned `Vec<u8>` populated via
+`copy_from_guest`, rather than exposing a borrowed guest slice. NSString
+byte-input initializers likewise decode from owned copies; byte-output paths
+for encoded characters and C strings use `copy_to_guest`. Remaining NSString
+constant-string registration and a bounded output helper still borrow guest
+slices, as do the core C-string accessors in `Mem`; these are explicit
+remaining blockers for activating sparse backing.
