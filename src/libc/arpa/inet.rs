@@ -25,7 +25,7 @@ struct in_addr {
 unsafe impl SafeRead for in_addr {}
 
 fn inet_addr(env: &mut Environment, str: ConstPtr<u8>) -> in_addr_t {
-    let inet_addr_str = env.mem.cstr_at_utf8(str).unwrap();
+    let inet_addr_str = env.mem.cstr_at_utf8_owned(str).unwrap();
     let address: Ipv4Addr = inet_addr_str.parse().unwrap();
     let res = u32::from_le_bytes(address.octets());
     log_dbg!("inet_addr({:?}) => {}", inet_addr_str, res);
@@ -33,7 +33,7 @@ fn inet_addr(env: &mut Environment, str: ConstPtr<u8>) -> in_addr_t {
 }
 
 fn inet_aton(env: &mut Environment, cp: ConstPtr<u8>, pin: MutPtr<in_addr>) -> i32 {
-    let str = env.mem.cstr_at_utf8(cp.cast()).unwrap();
+    let str = env.mem.cstr_at_utf8_owned(cp.cast()).unwrap();
     log_dbg!("inet_aton '{}'", str);
     let tmp: Result<Ipv4Addr, AddrParseError> = str.parse();
     let address: Ipv4Addr = match tmp {
@@ -66,14 +66,14 @@ fn inet_ntop(
     let addr_bytes = binding.as_bytes();
     let len: GuestUSize = addr_bytes.len().try_into().unwrap();
     assert!(len < size);
-    env.mem.bytes_at_mut(dst, len).copy_from_slice(addr_bytes);
+    env.mem.copy_to_guest(dst.cast_void(), addr_bytes).unwrap();
     env.mem.write(dst + len, b'\0');
     dst.cast_const()
 }
 
 fn inet_pton(env: &mut Environment, af: i32, src: ConstPtr<u8>, dst: MutVoidPtr) -> i32 {
     assert_eq!(af, AF_INET);
-    let str = env.mem.cstr_at_utf8(src.cast()).unwrap();
+    let str = env.mem.cstr_at_utf8_owned(src.cast()).unwrap();
     log_dbg!("inet_pton '{}'", str);
     let address: Ipv4Addr = str.parse().unwrap();
     let addr = in_addr {
