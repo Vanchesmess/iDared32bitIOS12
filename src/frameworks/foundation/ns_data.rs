@@ -239,7 +239,7 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 - (bool)isEqualToData:(id)other {
     // FIXME: Avoid allocation
-    let a = to_rust_slice(env, this).to_owned();
+    let a = to_rust_slice(env, this);
     let b = to_rust_slice(env, other);
     a == b
 }
@@ -372,9 +372,12 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 };
 
-pub fn to_rust_slice(env: &mut Environment, data: id) -> &[u8] {
+pub fn to_rust_slice(env: &mut Environment, data: id) -> Vec<u8> {
     let borrowed_data = env.objc.borrow::<NSDataHostObject>(data);
     assert!(!borrowed_data.bytes.is_null() && borrowed_data.length != 0);
+    let mut bytes = vec![0; borrowed_data.length as usize];
     env.mem
-        .bytes_at(borrowed_data.bytes.cast(), borrowed_data.length)
+        .copy_from_guest(borrowed_data.bytes.cast_const(), &mut bytes)
+        .unwrap();
+    bytes
 }
