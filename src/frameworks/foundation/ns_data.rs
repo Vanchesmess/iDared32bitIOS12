@@ -154,8 +154,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     };
     let size = bytes.len().try_into().unwrap();
     let alloc = env.mem.alloc(size);
-    let slice = env.mem.bytes_at_mut(alloc.cast(), size);
-    slice.copy_from_slice(&bytes);
+    env.mem.copy_to_guest(alloc.cast(), &bytes).unwrap();
 
     let host_object = env.objc.borrow_mut::<NSDataHostObject>(this);
     host_object.bytes = alloc;
@@ -361,7 +360,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     let &NSDataHostObject {bytes, length, .. } = env.objc.borrow(this);
     let new_bytes = env.mem.realloc(bytes, new_length);
     if new_length > length {
-        env.mem.bytes_at_mut(new_bytes.cast(), new_length)[length as usize..].fill(0);
+        env.mem.fill_guest(new_bytes.cast(), new_length - length, 0).unwrap();
     }
     let host = env.objc.borrow_mut::<NSDataHostObject>(this);
     host.length = new_length;
