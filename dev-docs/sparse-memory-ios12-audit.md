@@ -482,3 +482,17 @@ Source inspection on `hyperhle-ios12-research` confirms the following boundaries
 - The remaining contiguous-storage choke points are inside `Mem` itself: `bytes: *mut Bytes`, `Bytes = [u8; 1 << 32]`, `Mem::new`/Drop host allocation, `bytes()`/ `bytes_mut()`, borrowed slice APIs (`bytes_at`, `bytes_at_mut`, `unchecked_bytes_at`, fallible GDB slice accessors), raw pointer APIs (`ptr_at`, `ptr_at_mut`, `unchecked_ptr_at`, `direct_memory_access_ptr`), and `host_ptr_to_guest_ptr`. The CPU direct pointer path was already disconnected in earlier work, but the public compatibility method remains and must be checked for any callers before removal.
 - Borrowed string accessors `cstr_at` and `wcstr_at` still produce slices/strings tied to the contiguous backing. Their owned counterparts exist, and call sites should be audited and migrated before removing the borrowed versions. `cstr_at_utf8` also returns borrowed data and must be included in that audit.
 - No storage switch is made by this audit. In particular, `reserve` must remain a virtual-address reservation operation distinct from `vm_alloc`'s zero-initializing allocation semantics; the sparse page store must define how reserved-but-unmaterialized pages behave.
+
+
+## Follow-up migration: libc stdio, hostname, networking buffers
+
+The following guest-memory borrowed-slice call sites were migrated to owned host buffers or explicit copy APIs:
+
+- `stdio::fread` copies ungetc pushback bytes with `copy_to_guest`.
+- `stdio::fwrite` stages stdout/stderr input with `copy_from_guest` before host I/O.
+- `unistd::gethostname` writes its result through `copy_to_guest`.
+- `netdb::getaddrinfo` and `gethostbyname` now decode service/name strings with the owned UTF-8 accessor; hostent address/name fields are populated with `copy_to_guest` and `fill_guest`.
+- `arpa/inet` parses input strings with the owned UTF-8 accessor and writes `inet_ntop` output through `copy_to_guest`.
+- `sys/socket` now stages recvfrom/recv buffers in host-owned vectors and copies received bytes back after the socket operation; send/sendto stage guest input before host networking calls. Partial sockaddr writes also use `copy_to_guest`.
+
+A source-level recheck found no remaining borrowed guest slice/string accessor calls in these five migrated files. This is not a full repository-wide proof: remaining libc and framework files still need inspection, and no compiler or iOS runtime test was run. Buffer lengths still follow existing API assumptions; broader hostile-length/resource-limit hardening is separate work.
