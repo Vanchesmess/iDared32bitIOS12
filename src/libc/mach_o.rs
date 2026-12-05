@@ -18,8 +18,8 @@ fn _NSGetExecutablePath(env: &mut Environment, buf: MutPtr<u8>, buf_size: MutPtr
     assert!(len < size);
 
     env.mem
-        .bytes_at_mut(buf, len)
-        .copy_from_slice(bin_path.as_bytes());
+        .copy_to_guest(buf.cast_void(), bin_path.as_bytes())
+        .expect("_NSGetExecutablePath destination is outside guest memory");
     env.mem.write(buf + len, b'\0');
     0
 }
