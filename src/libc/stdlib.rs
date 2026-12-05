@@ -174,7 +174,7 @@ fn strtod(env: &mut Environment, nptr: ConstPtr<u8>, endptr: MutPtr<MutPtr<u8>>)
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    log_dbg!("strtod nptr {}", env.mem.cstr_at_utf8(nptr).unwrap());
+    log_dbg!("strtod nptr {}", env.mem.cstr_at_utf8_owned(nptr).unwrap());
     let (res, len) = atof_inner(env, nptr).unwrap_or((0.0, 0));
     if !endptr.is_null() {
         env.mem.write(endptr, (nptr + len).cast_mut());
@@ -262,7 +262,7 @@ fn div(_env: &mut Environment, numer: i32, denom: i32) -> div_t {
 }
 
 fn getenv(env: &mut Environment, name: ConstPtr<u8>) -> MutPtr<u8> {
-    let name_cstr = env.mem.cstr_at(name);
+    let name_cstr = env.mem.cstr_at_owned(name);
     let Some(&value) = env.env_vars.get(name_cstr) else {
         log!(
             "Warning: getenv() for {:?} ({:?}) unhandled",
@@ -277,7 +277,7 @@ fn getenv(env: &mut Environment, name: ConstPtr<u8>) -> MutPtr<u8> {
         name,
         name_cstr,
         value,
-        env.mem.cstr_at_utf8(value),
+        env.mem.cstr_at_utf8_owned(value),
     );
     // Caller should not modify the result
     value
@@ -286,7 +286,7 @@ fn setenv(env: &mut Environment, name: ConstPtr<u8>, value: ConstPtr<u8>, overwr
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let name_cstr = env.mem.cstr_at(name);
+    let name_cstr = env.mem.cstr_at_owned(name);
     if let Some(&existing) = env.env_vars.get(name_cstr) {
         if overwrite == 0 {
             return 0; // success
@@ -294,12 +294,12 @@ fn setenv(env: &mut Environment, name: ConstPtr<u8>, value: ConstPtr<u8>, overwr
         env.mem.free(existing.cast());
     };
     let value = super::string::strdup(env, value);
-    let name_cstr = env.mem.cstr_at(name); // reborrow
+    let name_cstr = env.mem.cstr_at_owned(name); // reborrow
     env.env_vars.insert(name_cstr.to_vec(), value);
     log_dbg!(
         "Stored new value {:?} ({:?}) for environment variable {:?}",
         value,
-        env.mem.cstr_at_utf8(value),
+        env.mem.cstr_at_utf8_owned(value),
         std::str::from_utf8(name_cstr),
     );
     0 // success
@@ -308,7 +308,7 @@ fn unsetenv(env: &mut Environment, name: ConstPtr<u8>) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let name_cstr = env.mem.cstr_at(name);
+    let name_cstr = env.mem.cstr_at_owned(name);
     if !env.env_vars.contains_key(name_cstr) {
         set_errno(env, EINVAL);
         -1
@@ -341,7 +341,7 @@ fn __assert_rtn(
     expr: ConstPtr<u8>,
 ) {
     let cstr = |env: &Environment, s: ConstPtr<u8>| {
-        String::from_utf8_lossy(env.mem.cstr_at(s)).into_owned()
+        String::from_utf8_lossy(env.mem.cstr_at_owned(s)).into_owned()
     };
     let expr = cstr(env, expr);
     let file = cstr(env, file);
@@ -450,7 +450,7 @@ fn wcstoul(
     let ctype_locale = setlocale(env, LC_CTYPE, Ptr::null());
     assert_eq!(env.mem.read(ctype_locale), b'C');
 
-    let w_string = env.mem.wcstr_at(nptr);
+    let w_string = env.mem.wcstr_at_owned(nptr);
     assert!(w_string.is_ascii()); // TODO
 
     assert!(endptr.is_null()); // TODO
@@ -567,7 +567,7 @@ fn wcstol(
     let ctype_locale = setlocale(env, LC_CTYPE, Ptr::null());
     assert_eq!(env.mem.read(ctype_locale), b'C');
 
-    let w_string = env.mem.wcstr_at(nptr);
+    let w_string = env.mem.wcstr_at_owned(nptr);
     assert!(w_string.is_ascii()); // TODO
 
     assert!(endptr.is_null()); // TODO
@@ -594,7 +594,7 @@ fn realpath(
 ) -> MutPtr<u8> {
     assert!(!resolve_name.is_null());
 
-    let file_name_str = env.mem.cstr_at_utf8(file_name).unwrap();
+    let file_name_str = env.mem.cstr_at_utf8_owned(file_name).unwrap();
     // TOD0: resolve symbolic links
     let resolved = resolve_path(
         GuestPath::new(file_name_str),
@@ -607,8 +607,8 @@ fn realpath(
 
     log_dbg!(
         "realpath file_name '{}', resolve_name '{}'",
-        env.mem.cstr_at_utf8(file_name).unwrap(),
-        env.mem.cstr_at_utf8(resolve_name).unwrap()
+        env.mem.cstr_at_utf8_owned(file_name).unwrap(),
+        env.mem.cstr_at_utf8_owned(resolve_name).unwrap()
     );
 
     resolve_name
@@ -652,7 +652,7 @@ fn wcstombs(
     if n == 0 {
         return 0;
     }
-    let wcstr = env.mem.wcstr_at(pwcs);
+    let wcstr = env.mem.wcstr_at_owned(pwcs);
     let len: GuestUSize = wcstr.len() as GuestUSize;
     let len = len.min(n);
     log_dbg!("wcstombs '{}', len {}, n {}", wcstr, len, n);
@@ -668,7 +668,7 @@ fn system(env: &mut Environment, cmd: ConstPtr<u8>) -> i32 {
         log!("TODO: App checked for sh availability with system(NULL), returning 0");
         return 0; // sh is not available!
     }
-    log!("system({:?})", env.mem.cstr_at_utf8(cmd));
+    log!("system({:?})", env.mem.cstr_at_utf8_owned(cmd));
     todo!()
 }
 
@@ -720,7 +720,7 @@ fn fcvt(
 /// that doesn't exist yet. Like iOS, it doesn't create the file.
 fn mktemp(env: &mut Environment, template: MutPtr<u8>) -> MutPtr<u8> {
     set_errno(env, 0);
-    let mut name = env.mem.cstr_at(template.cast_const()).to_vec();
+    let mut name = env.mem.cstr_at_owned(template.cast_const()).to_vec();
     let x_count = name.iter().rev().take_while(|&&c| c == b'X').count();
     let start = name.len() - x_count;
 
@@ -762,7 +762,7 @@ fn basename(env: &mut Environment, path: ConstPtr<u8>) -> MutPtr<u8> {
     let path = if path.is_null() {
         &b""[..]
     } else {
-        env.mem.cstr_at(path)
+        env.mem.cstr_at_owned(path)
     };
     let trimmed = &path[..path.iter().rposition(|&c| c != b'/').map_or(0, |i| i + 1)];
     let result = if path.is_empty() {
