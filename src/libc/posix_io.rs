@@ -284,14 +284,15 @@ pub fn read(
         return read_pipe(env, fd, buffer, size);
     }
 
-    let buffer_slice = env.mem.bytes_at_mut(buffer.cast(), size);
-    match file.file.read(buffer_slice) {
+    let mut buffer_copy = vec![0; size as usize];
+    match file.file.read(&mut buffer_copy) {
         Ok(bytes_read) => {
+            env.mem.copy_to_guest(buffer.cast(), &buffer_copy[..bytes_read]).unwrap();
             if bytes_read == 0 && size != 0 {
                 // need to set EOF
                 file.reached_eof = true;
             }
-            if bytes_read < buffer_slice.len() {
+            if bytes_read < buffer_copy.len() {
                 log!(
                     "Warning: read({:?}, {:?}, {:#x}) read only {:#x} bytes",
                     fd,
@@ -419,10 +420,11 @@ pub fn write(
         return write_pipe(env, fd, buffer, size);
     }
 
-    let buffer_slice = env.mem.bytes_at(buffer.cast(), size);
-    match file.file.write(buffer_slice) {
+    let mut buffer_copy = vec![0; size as usize];
+    env.mem.copy_from_guest(buffer.cast(), &mut buffer_copy).unwrap();
+    match file.file.write(&buffer_copy) {
         Ok(bytes_written) => {
-            if bytes_written < buffer_slice.len() {
+            if bytes_written < buffer_copy.len() {
                 log!(
                     "Warning: write({:?}, {:?}, {:#x}) wrote only {:#x} bytes",
                     fd,
@@ -1019,19 +1021,26 @@ fn read_pipe(
     size: GuestUSize,
 ) -> GuestISize {
     loop {
-        let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
-        let nonblocking = file.status_flags & O_NONBLOCK != 0;
-        let GuestFile::Pipe(pipe) = &mut file.file else {
-            unreachable!();
+        let mut buffer_copy = vec![0; size as usize];
+        let result = {
+            let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
+            let nonblocking = file.status_flags & O_NONBLOCK != 0;
+            let GuestFile::Pipe(pipe) = &mut file.file else {
+                unreachable!();
+            };
+            (nonblocking, pipe.read(&mut buffer_copy))
         };
-        match pipe.read(env.mem.bytes_at_mut(buffer.cast(), size)) {
-            Ok(count) => return count.try_into().unwrap(),
-            Err(e) if e.kind() == ErrorKind::WouldBlock && nonblocking => {
+        match result {
+            (_, Ok(count)) => {
+                env.mem.copy_to_guest(buffer.cast(), &buffer_copy[..count]).unwrap();
+                return count.try_into().unwrap();
+            }
+            (true, Err(e)) if e.kind() == ErrorKind::WouldBlock => {
                 set_errno(env, EAGAIN);
                 return -1;
             }
-            Err(e) if e.kind() == ErrorKind::WouldBlock => env.sleep(Duration::from_millis(1)),
-            Err(e) => panic!("read() from pipe {fd} failed: {e}"),
+            (false, Err(e)) if e.kind() == ErrorKind::WouldBlock => env.sleep(Duration::from_millis(1)),
+            (_, Err(e)) => panic!("read() from pipe {fd} failed: {e}"),
         }
     }
 }
@@ -1044,6 +1053,8 @@ fn write_pipe(
     buffer: ConstVoidPtr,
     size: GuestUSize,
 ) -> GuestISize {
+    let mut input_copy = vec![0; size as usize];
+    env.mem.copy_from_guest(buffer.cast(), &mut input_copy).unwrap();
     let mut written = 0;
     loop {
         let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
@@ -1051,7 +1062,7 @@ fn write_pipe(
         let GuestFile::Pipe(pipe) = &mut file.file else {
             unreachable!();
         };
-        let bytes = &env.mem.bytes_at(buffer.cast(), size)[written..];
+        let bytes = &input_copy[written..];
         let remaining = bytes.len();
         match pipe.write(bytes) {
             Ok(count) => {
