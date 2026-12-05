@@ -265,3 +265,19 @@ before switching `Mem` to `SparsePageStore`. CPU data reads/writes already
 flow through the wrapper's `touchHLE_cpu_read/write_u*` callbacks; instruction
 fetch also has callback groundwork, so the CPU no longer requires a stable
 4 GiB host pointer for ordinary data access.
+
+
+### Allocator zeroing routed through the copy/fill boundary
+
+The allocation lifecycle in `Mem` now performs its zero-initialization and
+zero-on-free work through `fill_guest` rather than directly borrowing
+`bytes_at_mut` slices. This covers heap allocation when zero-on-free is
+disabled, VM allocation, calloc, valloc, large and ordinary frees, and VM
+free. C-string allocation now writes its payload through `copy_to_guest`.
+
+This is an API-boundary migration only: `fill_guest` and `copy_to_guest`
+still delegate to the current contiguous backing in `Mem`, so it does not
+activate sparse storage or change runtime reservation behavior. It narrows
+the allocator's dependency on borrowed slices and gives the later sparse
+backing switch a single implementation point for these operations. The
+changes have not been compiled or tested in this environment.
