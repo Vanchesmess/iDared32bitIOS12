@@ -370,6 +370,48 @@ impl Mem {
         panic!("Attempted null-page access at {at:#x} ({size:#x} bytes)")
     }
 
+    /// Copy bytes from guest memory into a host-owned buffer.
+    ///
+    /// This API deliberately does not expose a borrowed guest-memory slice,
+    /// so its implementation can later be changed to walk non-contiguous
+    /// guest pages without changing callers.
+    pub fn copy_from_guest(&self, addr: ConstVoidPtr, dest: &mut [u8]) -> Option<()> {
+        if addr.to_bits() < self.null_segment_size {
+            return None;
+        }
+        let start = addr.to_bits() as usize;
+        let end = start.checked_add(dest.len())?;
+        let source = self.bytes().get(start..end)?;
+        dest.copy_from_slice(source);
+        Some(())
+    }
+
+    /// Copy bytes from a host buffer into guest memory.
+    ///
+    /// The operation returns `None` for null-page or out-of-range accesses.
+    /// It does not expose a host pointer to the guest backing store.
+    pub fn copy_to_guest(&mut self, addr: MutVoidPtr, source: &[u8]) -> Option<()> {
+        if addr.to_bits() < self.null_segment_size {
+            return None;
+        }
+        let start = addr.to_bits() as usize;
+        let end = start.checked_add(source.len())?;
+        let dest = self.bytes_mut().get_mut(start..end)?;
+        dest.copy_from_slice(source);
+        Some(())
+    }
+
+    /// Fill a guest-memory range without exposing a borrowed guest slice.
+    pub fn fill_guest(&mut self, addr: MutVoidPtr, count: GuestUSize, value: u8) -> Option<()> {
+        if addr.to_bits() < self.null_segment_size {
+            return None;
+        }
+        let start = addr.to_bits() as usize;
+        let end = start.checked_add(count as usize)?;
+        self.bytes_mut().get_mut(start..end)?.fill(value);
+        Some(())
+    }
+
     /// Special version of [Self::bytes_at] that returns [None] rather than
     /// panicking on failure. Only for use by [crate::gdb::GdbServer].
     pub fn get_bytes_fallible(&self, addr: ConstVoidPtr, count: GuestUSize) -> Option<&[u8]> {
