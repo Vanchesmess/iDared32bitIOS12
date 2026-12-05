@@ -67,9 +67,7 @@ fn CGLayerCreateWithContext(
     );
     CGColorSpaceRelease(env, color_space);
     let (_, _, data) = get_data(&env.objc, layer_context);
-    env.mem
-        .bytes_at_mut(data.cast(), width * height * 4)
-        .fill(0);
+    env.mem.fill_guest(data.cast(), width * height * 4, 0).unwrap();
 
     let class = env.objc.get_known_class("_touchHLE_CGLayer", &mut env.mem);
     let host_object = CGLayerHostObject {
