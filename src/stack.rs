@@ -87,11 +87,9 @@ pub fn prep_stack_for_start(
 
     assert!(stack_height < Mem::MAIN_THREAD_STACK_SIZE);
 
-    let stack_region = mem.bytes_at_mut(stack_ptr, stack_height);
-
-    for i in 0..stack_height {
-        stack_region[i as usize] = reversed_data[(stack_height - i - 1) as usize];
-    }
+    let stack_data: Vec<u8> = reversed_data.iter().rev().copied().collect();
+    mem.copy_to_guest(stack_ptr.cast(), &stack_data)
+        .expect("initial stack is outside guest memory");
 
     //println!(
     //  "{}",
