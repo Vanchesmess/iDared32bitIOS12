@@ -558,16 +558,42 @@ fn glIsBuffer(env: &mut Environment, buffer: GLuint) -> GLboolean {
 }
 fn glGenBuffers(env: &mut Environment, n: GLsizei, buffers: MutPtr<GLuint>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let n_usize: GuestUSize = n.try_into().unwrap();
-        let buffers = mem.ptr_at_mut(buffers, n_usize);
-        unsafe { gles.GenBuffers(n, buffers) }
+        let count = match usize::try_from(n) {
+            Ok(count) => count,
+            Err(_) => {
+                unsafe { gles.GenBuffers(n, std::ptr::null_mut()) };
+                return;
+            }
+        };
+        let mut values = Vec::<GLuint>::new();
+        if values.try_reserve_exact(count).is_err() {
+            log_once!("Warning: glGenBuffers skipped because staging allocation failed.");
+            return;
+        }
+        values.resize(count, 0);
+        unsafe { gles.GenBuffers(n, values.as_mut_ptr()) };
+        if copy_values_to_guest(mem, buffers.cast(), &values).is_none() {
+            log_once!("Warning: glGenBuffers results could not be copied to guest memory.");
+        }
     })
 }
 fn glDeleteBuffers(env: &mut Environment, n: GLsizei, buffers: ConstPtr<GLuint>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let n_usize: GuestUSize = n.try_into().unwrap();
-        let buffers = mem.ptr_at(buffers, n_usize);
-        unsafe { gles.DeleteBuffers(n, buffers) }
+        let count = match usize::try_from(n) {
+            Ok(count) => count,
+            Err(_) => {
+                unsafe { gles.DeleteBuffers(n, std::ptr::null()) };
+                return;
+            }
+        };
+        let values = match stage_guest_values::<GLuint>(mem, buffers.cast(), count) {
+            Some(values) => values,
+            None => {
+                log_once!("Warning: glDeleteBuffers skipped because guest names could not be staged.");
+                return;
+            }
+        };
+        unsafe { gles.DeleteBuffers(n, values.as_ptr()) };
     })
 }
 fn glBindBuffer(env: &mut Environment, target: GLenum, buffer: GLuint) {
@@ -579,6 +605,34 @@ fn copy_guest_bytes(mem: &Mem, source: ConstVoidPtr, size: usize) -> Option<Vec<
     bytes.resize(size, 0);
     mem.copy_from_guest(source.cast(), &mut bytes)?;
     Some(bytes)
+}
+
+fn stage_guest_values<T: Copy + Default>(
+    mem: &Mem,
+    source: ConstVoidPtr,
+    count: usize,
+) -> Option<Vec<T>> {
+    let byte_len = count.checked_mul(std::mem::size_of::<T>())?;
+    let mut values = Vec::<T>::new();
+    values.try_reserve_exact(count).ok()?;
+    values.resize(count, T::default());
+    let bytes = unsafe {
+        std::slice::from_raw_parts_mut(values.as_mut_ptr().cast::<u8>(), byte_len)
+    };
+    mem.copy_from_guest(source, bytes)?;
+    Some(values)
+}
+
+fn copy_values_to_guest<T: Copy>(
+    mem: &mut Mem,
+    destination: MutVoidPtr,
+    values: &[T],
+) -> Option<()> {
+    let byte_len = values.len().checked_mul(std::mem::size_of::<T>())?;
+    let bytes = unsafe {
+        std::slice::from_raw_parts(values.as_ptr().cast::<u8>(), byte_len)
+    };
+    mem.copy_to_guest(destination, bytes)
 }
 
 fn glBufferData(
@@ -1695,16 +1749,42 @@ fn glReadPixels(
 }
 fn glGenTextures(env: &mut Environment, n: GLsizei, textures: MutPtr<GLuint>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let n_usize: GuestUSize = n.try_into().unwrap();
-        let textures = mem.ptr_at_mut(textures, n_usize);
-        unsafe { gles.GenTextures(n, textures) }
+        let count = match usize::try_from(n) {
+            Ok(count) => count,
+            Err(_) => {
+                unsafe { gles.GenTextures(n, std::ptr::null_mut()) };
+                return;
+            }
+        };
+        let mut values = Vec::<GLuint>::new();
+        if values.try_reserve_exact(count).is_err() {
+            log_once!("Warning: glGenTextures skipped because staging allocation failed.");
+            return;
+        }
+        values.resize(count, 0);
+        unsafe { gles.GenTextures(n, values.as_mut_ptr()) };
+        if copy_values_to_guest(mem, textures.cast(), &values).is_none() {
+            log_once!("Warning: glGenTextures results could not be copied to guest memory.");
+        }
     })
 }
 fn glDeleteTextures(env: &mut Environment, n: GLsizei, textures: ConstPtr<GLuint>) {
     with_ctx_and_mem(env, |gles, mem| {
-        let n_usize: GuestUSize = n.try_into().unwrap();
-        let textures = mem.ptr_at(textures, n_usize);
-        unsafe { gles.DeleteTextures(n, textures) }
+        let count = match usize::try_from(n) {
+            Ok(count) => count,
+            Err(_) => {
+                unsafe { gles.DeleteTextures(n, std::ptr::null()) };
+                return;
+            }
+        };
+        let values = match stage_guest_values::<GLuint>(mem, textures.cast(), count) {
+            Some(values) => values,
+            None => {
+                log_once!("Warning: glDeleteTextures skipped because guest names could not be staged.");
+                return;
+            }
+        };
+        unsafe { gles.DeleteTextures(n, values.as_ptr()) };
     })
 }
 fn glActiveTexture(env: &mut Environment, texture: GLenum) {
