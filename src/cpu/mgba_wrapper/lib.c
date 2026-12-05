@@ -43,6 +43,29 @@ static uint32_t fault(struct ARMCore *cpu) {
   return 0;
 }
 
+/* Instruction fetch is routed through the guest-memory callbacks. This is
+ * equivalent to the old direct mapping while Mem is contiguous, and is the
+ * prerequisite for a sparse guest-memory backend. */
+static uint32_t fetch_instruction32(struct ARMCore *cpu, uint32_t address) {
+  struct touchHLE_MgbaWrapper *w = wrapper_of(cpu);
+  if (!w->mem) {
+    return fault(cpu);
+  }
+  bool error = false;
+  uint32_t value = touchHLE_cpu_read_u32(w->mem, address, &error);
+  return error ? fault(cpu) : value;
+}
+
+static uint16_t fetch_instruction16(struct ARMCore *cpu, uint32_t address) {
+  struct touchHLE_MgbaWrapper *w = wrapper_of(cpu);
+  if (!w->mem) {
+    return (uint16_t)fault(cpu);
+  }
+  bool error = false;
+  uint16_t value = touchHLE_cpu_read_u16(w->mem, address, &error);
+  return error ? (uint16_t)fault(cpu) : value;
+}
+
 /* Data accesses outside the null page go straight to the guest mapping when
  * touchHLE allows direct memory access, which it does unless asked not to
  * (--disable-direct-memory-access). The whole 4GiB is mapped read-write in
@@ -462,6 +485,8 @@ void touchHLE_MgbaWrapper_invalidate_cache_range(struct touchHLE_MgbaWrapper *w,
 int32_t touchHLE_MgbaWrapper_run_or_step(struct touchHLE_MgbaWrapper *w,
                                          touchHLE_Mem *mem, uint64_t *ticks) {
   w->mem = mem;
+  w->cpu.memory.fetch32 = fetch_instruction32;
+  w->cpu.memory.fetch16 = fetch_instruction16;
   w->result = RESULT_NORMAL;
   w->halted = false;
   /* The caller may have changed the registers -- above all r15, which
