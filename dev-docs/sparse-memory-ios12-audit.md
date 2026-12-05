@@ -33,7 +33,7 @@ These changes prepare the CPU for non-contiguous storage, but the callbacks stil
 
 There are two materially different pointer lifetimes:
 
-1. Call-scoped pointers: matrices, parameter arrays, texture upload data, pixel readback, buffer data, and generated/deleted object arrays. These can be adapted with explicit copy-in/copy-out staging buffers, provided output data is copied back before returning.
+1. Call-scoped pointers: matrices, parameter arrays, texture upload data, pixel readback, buffer data, and generated/deleted object arrays. These can be adapted with explicit copy-in/copy-out staging buffers, provided output data is copied back before returning. Initial staging is now implemented for `glBufferData`, `glBufferSubData`, `glTexImage2D`, `glTexSubImage2D`, and `glReadPixels`. Buffer and texture uploads copy guest input into fallibly allocated host vectors; pixel readback uses a host vector and copies the result back into guest memory. Pixel row sizing accounts for GLES pack/unpack alignment and supported pixel formats/types. Unsupported or unrepresentable pixel layouts are safely skipped rather than passed as unchecked guest pointers.
 2. Retained client-array pointers: `glVertexPointer`, `glColorPointer`, `glNormalPointer`, and `glTexCoordPointer`. GLES may dereference these later during `glDrawArrays` or `glDrawElements`. A temporary staging buffer local to the pointer-setting call would become invalid or stale.
 
 For retained arrays, the host bridge needs a per-context shadow of client-array state and must refresh staged data before each draw, while preserving buffer-object offsets when the corresponding GLES buffer binding is non-zero. `glGetPointerv` also needs a reverse mapping from staged host pointers to guest addresses.
@@ -186,3 +186,22 @@ target A7 environment. Client-memory index bytes and attribute staging share
 a combined 64 MiB temporary-memory budget per draw. EBO readback additionally
 depends on `MapBufferOES(READ_ONLY_OES)` being supported by the active GLES
 implementation. Rust tests and an iOS build have not been run.
+
+
+### GLES buffer and pixel transfer staging
+
+The call-scoped transfer wrappers now use host-owned staging buffers for
+`glBufferData`, `glBufferSubData`, `glTexImage2D`, `glTexSubImage2D`,
+and `glReadPixels`. Upload paths use `copy_from_guest`; readback uses
+`copy_to_guest`. Temporary allocations are fallible, and invalid guest
+ranges cause the affected upload/draw transfer to be skipped with a
+one-time diagnostic instead of dereferencing a guest pointer.
+
+Pixel byte sizing now validates dimensions, format/type combinations, and
+pack/unpack alignment. It includes row padding between rows but not after the
+final row, matching the required accessible byte span. The implementation
+currently covers the pixel formats and types supported by the previous
+wrapper's estimator; other layouts are rejected safely. Pixel buffer objects,
+additional pixel-store state, compressed texture upload, and other remaining
+GLES pointer arguments still need separate review. This work is source-level
+only: no Rust tests or iOS build have been run.
