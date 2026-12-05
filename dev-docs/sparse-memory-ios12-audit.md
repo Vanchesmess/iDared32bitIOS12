@@ -38,6 +38,16 @@ There are two materially different pointer lifetimes:
 
 For retained arrays, the host bridge needs a per-context shadow of client-array state and must refresh staged data before each draw, while preserving buffer-object offsets when the corresponding GLES buffer binding is non-zero. `glGetPointerv` also needs a reverse mapping from staged host pointers to guest addresses.
 
+The source-level audit makes that state more specific:
+
+- `glClientActiveTexture` is currently forwarded directly to GLES. Texture-coordinate array state is selected by the current client-active texture, so the shadow must be indexed by texture unit (or otherwise preserve the unit at pointer-set time); a single global texture-coordinate slot is incorrect.
+- `glDrawArrays` can derive the referenced vertex range from `first` and `count`. Before drawing, every enabled client-side array must be copied from its guest address into storage whose host pointer remains valid for the native GLES call.
+- For client-side `glDrawElements`, the bridge must stage and inspect the index array first, validate the index type/count, determine the maximum referenced vertex index, and then refresh enabled arrays through that index. If `ELEMENT_ARRAY_BUFFER_BINDING` is non-zero, `indices` is an offset and must not be read as a guest pointer.
+- Each array setter captures `GL_ARRAY_BUFFER_BINDING` at the time of the call. A non-zero binding means the pointer argument is a buffer offset; it must remain native GLES state and must not be copied from guest virtual memory.
+- The current `glGetPointerv` implementation reverse-translates native pointers using the contiguous-memory base. Once staging is introduced, it must instead return the saved guest pointer for a client-memory array and preserve offset semantics for VBO-backed arrays.
+- The four shared arrays are listed in `gles1_on_gl2::ARRAYS` (color, normal, texture coordinate, vertex). The bridge must also account for the current enabled state and per-array size/type/stride, rather than assuming fixed packed formats.
+- `present_renderbuffer` temporarily changes native client-array state to draw its own quad and restores only selected pointer state explicitly. Staging integration must ensure this internal draw neither overwrites the guest shadow nor leaves native pointers referring to temporary data.
+
 `glMapBufferOES` already uses a guest allocation as a staging copy and copies it back on unmap. This is a useful existing pattern.
 
 The 1 MiB host slack currently exists because native GLES may read beyond the top of the guest stack through stale client-array pointers. Removing it without replacing that behavior would risk out-of-bounds host reads. A staging-based client-array implementation should bound and define this behavior explicitly.
