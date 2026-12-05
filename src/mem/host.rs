@@ -102,7 +102,7 @@ pub(super) unsafe fn allocate_memory(size: usize) -> std::io::Result<*mut core::
         return Err(std::io::Error::new(
             allocation_error.kind(),
             format!(
-                "mmap of {size} bytes failed on {}-bit {} (host page size {host_page_size}): {allocation_error};                  follow-up contiguous mapping probes: {}",
+                "mmap of {size} bytes failed on {}-bit {} (host page size {host_page_size}): {allocation_error}; follow-up contiguous mapping probes: {}",
                 usize::BITS,
                 std::env::consts::ARCH,
                 probe_results.join(", ")
