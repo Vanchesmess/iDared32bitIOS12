@@ -246,12 +246,17 @@ fn glGetPointerv(env: &mut Environment, pname: GLenum, params: MutPtr<ConstVoidP
         };
         (fallback, texture_unit as GLenum, array_buffer_binding)
     });
+    let texture_key = if name == gles11::TEXTURE_COORD_ARRAY {
+        texture_unit
+    } else {
+        gles11::TEXTURE0
+    };
     let guest_pointer = if array_buffer_binding == 0 {
         let current_ctx = env.framework_state.opengles
             .current_ctx_for_thread(env.current_thread).unwrap();
         let context = env.objc.borrow::<EAGLContextHostObject>(current_ctx);
         context.client_array_pointers
-            .get(&(texture_unit, name))
+            .get(&(texture_key, name))
             .map(|state| state.pointer)
             .unwrap_or(fallback)
     } else {
@@ -689,8 +694,8 @@ unsafe fn translate_pointer_or_offset_to_guest(
 fn glColorPointer(
     env: &mut Environment,
     size: GLint,
-        type_: GLenum,
-        stride: GLsizei,
+    type_: GLenum,
+    stride: GLsizei,
     guest_pointer: ConstVoidPtr,
 ) {
     let (state, texture_unit) = with_ctx_and_mem(env, |gles, mem| unsafe {
@@ -705,7 +710,7 @@ fn glColorPointer(
         (
             ClientArrayPointerState {
                 pointer: guest_pointer,
-                size: size,
+                size,
                 type_,
                 stride,
                 array_buffer_binding: binding as GLuint,
@@ -721,7 +726,7 @@ fn glColorPointer(
 fn glNormalPointer(
     env: &mut Environment,
     type_: GLenum,
-        stride: GLsizei,
+    stride: GLsizei,
     guest_pointer: ConstVoidPtr,
 ) {
     let (state, texture_unit) = with_ctx_and_mem(env, |gles, mem| unsafe {
