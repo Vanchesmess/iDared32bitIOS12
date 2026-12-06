@@ -14,7 +14,7 @@ use crate::dyld::{export_c_func, FunctionExports};
 use crate::fs::{FsError, GuestFile, GuestOpenOptions, GuestPath};
 use crate::libc::errno::{
     set_errno, EACCES, EAGAIN, EBADF, EEXIST, EFAULT, EINTR, EINVAL, EIO, EISDIR, ENOENT, ENOTDIR,
-    EOVERFLOW, EPIPE, ESPIPE,
+    ENOMEM, EOVERFLOW, EPIPE, ESPIPE,
 };
 use crate::libc::sys::socket::close_socket;
 use crate::libc::unistd::pid_t;
@@ -40,7 +40,9 @@ impl State {
     }
 
     pub(crate) fn is_fd_open(&mut self, fd: FileDescriptor) -> bool {
-        self.files.get(fd_to_file_idx(fd)).is_some()
+        self.files
+            .get(fd_to_file_idx(fd))
+            .is_some_and(Option::is_some)
     }
 }
 
@@ -63,7 +65,17 @@ fn file_idx_to_fd(idx: usize) -> FileDescriptor {
         .unwrap()
 }
 fn fd_to_file_idx(fd: FileDescriptor) -> usize {
-    fd.checked_sub(NORMAL_FILENO_BASE).unwrap() as usize
+    fd.checked_sub(NORMAL_FILENO_BASE)
+        .and_then(|index| usize::try_from(index).ok())
+        .unwrap_or(usize::MAX)
+}
+
+fn try_zeroed_buffer(size: GuestUSize) -> Option<Vec<u8>> {
+    let size = usize::try_from(size).ok()?;
+    let mut buffer = Vec::new();
+    buffer.try_reserve_exact(size).ok()?;
+    buffer.resize(size, 0);
+    Some(buffer)
 }
 
 /// File descriptor type. This alias is for readability, POSIX just uses `int`.
@@ -144,19 +156,21 @@ fn open(env: &mut Environment, path: ConstPtr<u8>, flags: i32, _args: DotDotDot)
 
 /// Special extension for host code: [open] without the [DotDotDot].
 pub fn open_direct(env: &mut Environment, path: ConstPtr<u8>, flags: i32) -> FileDescriptor {
-    // TODO: support more flags, this list is not complete
-    assert!(
-        flags
-            & !(O_ACCMODE
-                | O_NONBLOCK
-                | O_APPEND
-                | O_SHLOCK
-                | O_NOFOLLOW
-                | O_CREAT
-                | O_TRUNC
-                | O_EXCL)
-            == 0
-    );
+    // Reject unsupported flags rather than letting guest input panic the host.
+    if flags
+        & !(O_ACCMODE
+            | O_NONBLOCK
+            | O_APPEND
+            | O_SHLOCK
+            | O_NOFOLLOW
+            | O_CREAT
+            | O_TRUNC
+            | O_EXCL)
+        != 0
+    {
+        set_errno(env, EINVAL);
+        return -1;
+    }
 
     if path.is_null() {
         log_dbg!("open({:?}, {:#x}) => -1", path, flags);
@@ -180,7 +194,10 @@ pub fn open_direct(env: &mut Environment, path: ConstPtr<u8>, flags: i32) -> Fil
             options.read().write();
             needs_flush = true;
         }
-        _ => panic!(),
+        _ => {
+            set_errno(env, EINVAL);
+            return -1;
+        }
     };
     if (flags & O_APPEND) != 0 {
         options.append();
@@ -229,8 +246,7 @@ pub fn open_direct(env: &mut Environment, path: ConstPtr<u8>, flags: i32) -> Fil
                 FsError::IsDirectory => EISDIR,
                 FsError::NonexistentParentDir => ENOENT,
                 FsError::ReadonlyParentDir => EACCES,
-                FsError::IoError(_) => EIO,
-                _ => unimplemented!(),
+                FsError::IoError(_) | FsError::DirectoryNotEmpty => EIO,
             };
             set_errno(env, errno);
             -1
@@ -280,7 +296,10 @@ pub fn read(
         return read_pipe(env, fd, buffer, size);
     }
 
-    let mut buffer_copy = vec![0; size as usize];
+    let Some(mut buffer_copy) = try_zeroed_buffer(size) else {
+        set_errno(env, ENOMEM);
+        return -1;
+    };
     match file.file.read(&mut buffer_copy) {
         Ok(bytes_read) => {
             if env.mem.copy_to_guest(buffer.cast(), &buffer_copy[..bytes_read]).is_none() {
@@ -308,7 +327,13 @@ pub fn read(
                     bytes_read,
                 );
             }
-            bytes_read.try_into().unwrap()
+            match bytes_read.try_into() {
+                Ok(count) => count,
+                Err(_) => {
+                    set_errno(env, EOVERFLOW);
+                    -1
+                }
+            }
         }
         Err(e) => {
             let res = match e.kind() {
@@ -360,14 +385,20 @@ pub fn pread(
 
     let bytes_read = read(env, fd, buffer, size);
 
-    assert!(lseek(env, fd, original_position, SEEK_SET) != -1);
+    if lseek(env, fd, original_position, SEEK_SET) == -1 {
+        log!("pread({}, ...) could not restore the original file position", fd);
+        return -1;
+    }
 
     bytes_read
 }
 
 /// Helper for C `feof()`.
 pub(super) fn eof(env: &mut Environment, fd: FileDescriptor) -> i32 {
-    let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
+    let Some(file) = env.libc_state.posix_io.file_for_fd(fd) else {
+        set_errno(env, EBADF);
+        return 0;
+    };
     if file.reached_eof {
         1
     } else {
@@ -380,7 +411,10 @@ pub(super) fn clearerr(env: &mut Environment, fd: FileDescriptor) {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
+    let Some(file) = env.libc_state.posix_io.file_for_fd(fd) else {
+        set_errno(env, EBADF);
+        return;
+    };
     file.reached_eof = false;
 }
 
@@ -424,7 +458,10 @@ pub fn write(
         return write_pipe(env, fd, buffer, size);
     }
 
-    let mut buffer_copy = vec![0; size as usize];
+    let Some(mut buffer_copy) = try_zeroed_buffer(size) else {
+        set_errno(env, ENOMEM);
+        return -1;
+    };
     if env.mem.copy_from_guest(buffer.cast(), &mut buffer_copy).is_none() {
         set_errno(env, EFAULT);
         return -1;
@@ -448,7 +485,13 @@ pub fn write(
                     bytes_written,
                 );
             }
-            bytes_written.try_into().unwrap()
+            match bytes_written.try_into() {
+                Ok(count) => count,
+                Err(_) => {
+                    set_errno(env, EOVERFLOW);
+                    -1
+                }
+            }
         }
         Err(e) => {
             // TODO: set errno
@@ -489,7 +532,10 @@ pub fn pwrite(
 
     let bytes_written = write(env, fd, buffer, size);
 
-    assert!(lseek(env, fd, original_position, SEEK_SET) != -1);
+    if lseek(env, fd, original_position, SEEK_SET) == -1 {
+        log!("pwrite({}, ...) could not restore the original file position", fd);
+        return -1;
+    }
 
     bytes_written
 }
@@ -522,10 +568,12 @@ pub fn lseek(env: &mut Environment, fd: FileDescriptor, offset: off_t, whence: i
         SEEK_CUR => match file.file.stream_position() {
             Ok(pos) => pos,
             Err(seek_error) => {
-                match seek_error.kind() {
-                    std::io::ErrorKind::IsADirectory => set_errno(env, EISDIR),
-                    _ => unimplemented!("Unexpected seek error {:?}", seek_error),
-                }
+                set_errno(env, match seek_error.kind() {
+                    std::io::ErrorKind::IsADirectory => EISDIR,
+                    std::io::ErrorKind::InvalidInput => EINVAL,
+                    std::io::ErrorKind::Interrupted => EINTR,
+                    _ => EIO,
+                });
                 return -1;
             }
         },
@@ -589,13 +637,20 @@ pub fn lseek(env: &mut Environment, fd: FileDescriptor, offset: off_t, whence: i
             // the end-of-file indicator for the stream..."
             file.reached_eof = false;
 
-            new_offset.try_into().unwrap()
+            match new_offset.try_into() {
+                Ok(offset) => offset,
+                Err(_) => {
+                    set_errno(env, EOVERFLOW);
+                    return -1;
+                }
+            }
         }
         Err(seek_error) => {
             match seek_error.kind() {
                 std::io::ErrorKind::InvalidInput => set_errno(env, EINVAL),
                 std::io::ErrorKind::IsADirectory => set_errno(env, EISDIR),
-                _ => unimplemented!("Unexpected seek error {:?}", seek_error),
+                std::io::ErrorKind::Interrupted => set_errno(env, EINTR),
+                _ => set_errno(env, EIO),
             }
             log!(
                 "Warning: lseek({:?}, {:#x}, {}) failed with error: {:?}, returning -1",
@@ -680,8 +735,13 @@ fn rename(env: &mut Environment, old: ConstPtr<u8>, new: ConstPtr<u8>) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let old = env.mem.cstr_at_utf8_owned(old).unwrap();
-    let new = env.mem.cstr_at_utf8_owned(new).unwrap();
+    let (Ok(old), Ok(new)) = (
+        env.mem.try_cstr_at_utf8_owned(old),
+        env.mem.try_cstr_at_utf8_owned(new),
+    ) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
     let res = match env.fs.rename(GuestPath::new(&old), GuestPath::new(&new)) {
         Ok(_) => 0,
         Err(_) => -1,
@@ -713,7 +773,13 @@ pub fn getcwd(env: &mut Environment, buf_ptr: MutPtr<u8>, buf_size: GuestUSize) 
     }
 
     // Includes space for null terminator
-    let res_size: GuestUSize = u32::try_from(working_directory.len()).unwrap() + 1;
+    let Some(res_size) = u32::try_from(working_directory.len())
+        .ok()
+        .and_then(|length| length.checked_add(1))
+    else {
+        set_errno(env, EOVERFLOW);
+        return Ptr::null();
+    };
 
     if buf_size < res_size {
         // TODO: set errno to EINVAL or ERANGE as appropriate
@@ -725,7 +791,11 @@ pub fn getcwd(env: &mut Environment, buf_ptr: MutPtr<u8>, buf_size: GuestUSize) 
         return Ptr::null();
     }
 
-    let mut output = Vec::with_capacity(res_size as usize);
+    let mut output = Vec::new();
+    if output.try_reserve_exact(res_size as usize).is_err() {
+        set_errno(env, ENOMEM);
+        return Ptr::null();
+    }
     output.extend_from_slice(working_directory);
     output.push(b'\0');
     if env.mem.copy_to_guest(buf_ptr.cast(), &output).is_none() {
@@ -748,7 +818,11 @@ fn chdir(env: &mut Environment, path_ptr: ConstPtr<u8>) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let path = GuestPath::new(env.mem.cstr_at_utf8_owned(path_ptr).unwrap());
+    let Some(path) = env.mem.try_cstr_at_utf8_owned(path_ptr) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
+    let path = GuestPath::new(&path);
     match env.fs.change_working_directory(path) {
         Ok(new) => {
             log_dbg!(
@@ -760,7 +834,7 @@ fn chdir(env: &mut Environment, path_ptr: ConstPtr<u8>) -> i32 {
         }
         Err(()) => {
             log!("Warning: chdir({:?}) failed, could not change working directory to {:?}, returning -1", path_ptr, path);
-            // TODO: set errno
+            set_errno(env, ENOENT);
             -1
         }
     }
@@ -945,10 +1019,38 @@ fn ftruncate(env: &mut Environment, fd: FileDescriptor, len: off_t) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
-    match file.file.set_len(len as u64) {
-        Ok(()) => 0,
-        Err(_) => -1, // TODO: set errno
+    if len < 0 {
+        set_errno(env, EINVAL);
+        return -1;
+    }
+    let Some(file) = env.libc_state.posix_io.file_for_fd(fd) else {
+        set_errno(env, EBADF);
+        return -1;
+    };
+    match &file.file {
+        GuestFile::File(host_file) => match host_file.set_len(len as u64) {
+            Ok(()) => 0,
+            Err(error) => {
+                set_errno(env, match error.kind() {
+                    std::io::ErrorKind::PermissionDenied => EACCES,
+                    std::io::ErrorKind::Interrupted => EINTR,
+                    _ => EIO,
+                });
+                -1
+            }
+        },
+        GuestFile::IpaBundleFile(_) | GuestFile::ResourceFile(_) => {
+            set_errno(env, EACCES);
+            -1
+        }
+        GuestFile::Directory => {
+            set_errno(env, EISDIR);
+            -1
+        }
+        GuestFile::Socket | GuestFile::Pipe(_) => {
+            set_errno(env, EINVAL);
+            -1
+        }
     }
 }
 
@@ -956,10 +1058,11 @@ fn truncate(env: &mut Environment, path_ptr: ConstPtr<u8>, len: off_t) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let path_string = match env.mem.cstr_at_utf8_owned(path_ptr) {
-        Ok(s) => s.to_owned(),
-        Err(_) => {
-            return -1; // TODO: set errno
+    let path_string = match env.mem.try_cstr_at_utf8_owned(path_ptr) {
+        Some(path) => path,
+        None => {
+            set_errno(env, EFAULT);
+            return -1;
         }
     };
 
@@ -1158,16 +1261,10 @@ pub fn is_nonblocking(env: &mut Environment, fd: FileDescriptor) -> bool {
 }
 
 pub fn is_socket(env: &mut Environment, fd: FileDescriptor) -> bool {
-    let guest_file = &env
-        .libc_state
+    env.libc_state
         .posix_io
-        .files
-        .get(fd_to_file_idx(fd))
-        .unwrap()
-        .as_ref()
-        .unwrap()
-        .file;
-    matches!(guest_file, GuestFile::Socket)
+        .file_for_fd(fd)
+        .is_some_and(|file| matches!(file.file, GuestFile::Socket))
 }
 
 /// Helper function to validate lock, not part of API. Assumes fd is a valid
