@@ -90,11 +90,12 @@ pub const CLASSES: ClassExports = objc_classes! {
     assert_ne!(data, nil);
     let bytes: ConstVoidPtr = msg![env; data bytes];
     let length: NSUInteger = msg![env; data length];
-    log_dbg!("Parsing {:?}", env.mem.cstr_at_utf8(bytes.cast()));
-    let bytes: &[u8] = env.mem.bytes_at_mut(bytes.cast().cast_mut(), length);
+    let mut bytes = vec![0; length as usize];
+    env.mem.copy_from_guest(bytes.cast(), &mut bytes).unwrap();
+    log_dbg!("Parsing {:?}", String::from_utf8_lossy(&bytes));
 
     // TODO: support partial parsing of XML
-    let mut reader = Reader::from_reader(bytes);
+    let mut reader = Reader::from_reader(bytes.as_slice());
     // TODO: parse and send delegate messages in one pass
     let mut events = Vec::new();
     loop {
