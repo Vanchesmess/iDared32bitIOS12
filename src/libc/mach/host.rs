@@ -68,6 +68,7 @@ fn host_page_size(
     out_page_size: MutPtr<vm_size_t>,
 ) -> kern_return_t {
     if host != MACH_HOST_SELF
+        || out_page_size.is_null()
         || !env.mem.is_valid_guest_range(out_page_size.cast_const().cast_void(), guest_size_of::<vm_size_t>())
     {
         return KERN_INVALID_ARGUMENT;
