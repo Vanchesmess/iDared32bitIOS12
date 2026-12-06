@@ -12,7 +12,7 @@
 //! See also: [crate::mem::SafeRead] and [crate::mem::SafeWrite].
 
 use crate::cpu::Cpu;
-use crate::mem::{ConstPtr, ConstVoidPtr, GuestUSize, Mem, MutPtr, MutVoidPtr, Ptr, SafeRead};
+use crate::mem::{ConstPtr, ConstVoidPtr, GuestUSize, Mem, MutPtr, MutVoidPtr, Ptr, SafeRead, SafeWrite};
 use crate::Environment;
 
 /// The register number of the frame pointer in Apple's ABI.
@@ -23,8 +23,10 @@ pub const FRAME_POINTER: usize = 7;
 ///
 /// It is wrapped in a struct to prevent mixing with other pointers.
 #[derive(Copy, Clone, Debug)]
+#[repr(transparent)]
 pub struct GuestFunction(ConstVoidPtr);
 unsafe impl SafeRead for GuestFunction {}
+unsafe impl SafeWrite for GuestFunction {}
 
 impl GuestRet for GuestFunction {
     fn from_regs(regs: &[u32]) -> Self {
