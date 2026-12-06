@@ -779,14 +779,31 @@ fn vswprintf(
     );
 
     let to_write = n.min(res.len() as GuestUSize);
+    let write_count = if to_write >= n { to_write } else { to_write + 1 };
+    let Some(write_size) = write_count.checked_mul(guest_size_of::<wchar_t>()) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
+    if write_size != 0
+        && !env.mem.is_valid_guest_range(ws.cast_const().cast_void(), write_size)
+    {
+        set_errno(env, EFAULT);
+        return -1;
+    }
     for i in 0..to_write {
-        env.mem.write(ws + i, res[i as usize] as wchar_t);
+        if env.mem.try_write(ws + i, res[i as usize] as wchar_t).is_none() {
+            set_errno(env, EFAULT);
+            return -1;
+        }
     }
     if to_write >= n {
         // TODO: set errno
         return -1;
     }
-    env.mem.write(ws + to_write, wchar_t::default());
+    if env.mem.try_write(ws + to_write, wchar_t::default()).is_none() {
+        set_errno(env, EFAULT);
+        return -1;
+    }
     to_write as i32
 }
 
