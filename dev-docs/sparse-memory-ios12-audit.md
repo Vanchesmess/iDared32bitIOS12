@@ -759,3 +759,16 @@ A focused lifetime review of the Objective-C runtime and GLES pointer state foun
 - `EAGLContextHostObject::mapped_buffers` intentionally retains a pair of a guest allocation address and a native GL mapped-buffer pointer until `glUnmapBufferOES`. The raw pointer belongs to the host GL buffer mapping, not to guest memory; guest edits are copied to the host mapping before it is unmapped and the guest allocation is freed.
 
 This is a targeted review of the named structures and paths, not a whole-program proof. It does not authorize enabling sparse backing. In particular, all remaining `Mem` borrowed-slice and pointer-producing call sites still need a complete inventory and must be eliminated or replaced with scoped staging before `Mem::new()` can select sparse storage.
+
+### CFNetwork, Core Animation, UIKit, and NSData accessor audit
+
+A focused source pass inspected the following branch-head files for calls to the legacy borrowed-slice, borrowed-string, and raw-pointer Mem accessors (bytes_at*, get_bytes_fallible*, ptr_at*, unchecked_ptr_at, borrowed C-string accessors, and the removed contiguous-pointer escape hatches):
+
+- CFNetwork base and HTTP-message implementations.
+- Core Animation layer and EAGL-layer implementations.
+- UIKit image, graphics, and view implementations.
+- Foundation NSData.
+
+No calls to those legacy accessor APIs were found in the inspected files. In NSData, guest byte movement uses copy_from_guest, copy_to_guest, and fill_guest at the inspected call sites. This is compatible with sparse storage for those transfers because the host-side data is staged or copied through the backing abstraction rather than exposed as a borrowed contiguous guest slice.
+
+This is a targeted name-based source audit, not a complete pointer-lifetime proof. It does not cover every UIKit/Foundation implementation, indirect helper paths, or retained pointers encoded through other APIs. No compile or runtime validation was performed. Production Mem::new() remains contiguous, and sparse backing must not be enabled on the basis of this pass alone.
