@@ -89,7 +89,7 @@ pub const PTHREAD_CREATE_DETACHED: DetachState = 2;
 const PTHREAD_STACK_MIN: GuestUSize = 2 * PAGE_SIZE;
 
 pub fn pthread_attr_init(env: &mut Environment, attr: MutPtr<pthread_attr_t>) -> i32 {
-    env.mem.write(attr, DEFAULT_ATTR);
+    if env.mem.try_write(attr, DEFAULT_ATTR).is_none() { return EINVAL; }
     0 // success
 }
 fn pthread_attr_getdetachstate(
@@ -98,9 +98,10 @@ fn pthread_attr_getdetachstate(
     detachstate_ptr: MutPtr<DetachState>,
 ) -> i32 {
     check_magic!(env, attr, MAGIC_ATTR);
-    let detachstate = env.mem.read(attr).detachstate;
+    let Some(attr_value) = env.mem.try_read(attr) else { return EINVAL; };
+    let detachstate = attr_value.detachstate;
     assert!(detachstate == PTHREAD_CREATE_JOINABLE || detachstate == PTHREAD_CREATE_DETACHED);
-    env.mem.write(detachstate_ptr, detachstate);
+    if env.mem.try_write(detachstate_ptr, detachstate).is_none() { return EINVAL; }
     0 // success
 }
 pub fn pthread_attr_setdetachstate(
@@ -110,9 +111,9 @@ pub fn pthread_attr_setdetachstate(
 ) -> i32 {
     check_magic!(env, attr, MAGIC_ATTR);
     assert!(detachstate == PTHREAD_CREATE_JOINABLE || detachstate == PTHREAD_CREATE_DETACHED); // should be EINVAL
-    let mut attr_copy = env.mem.read(attr);
+    let Some(mut attr_copy) = env.mem.try_read(attr) else { return EINVAL; };
     attr_copy.detachstate = detachstate;
-    env.mem.write(attr, attr_copy);
+    if env.mem.try_write(attr, attr_copy).is_none() { return EINVAL; }
     0 // success
 }
 fn pthread_attr_getstacksize(
@@ -124,8 +125,9 @@ fn pthread_attr_getstacksize(
         return EINVAL;
     }
     check_magic!(env, attr, MAGIC_ATTR);
-    let size = env.mem.read(attr).stacksize;
-    env.mem.write(stacksize, size);
+    let Some(attr_value) = env.mem.try_read(attr) else { return EINVAL; };
+    let size = attr_value.stacksize;
+    if env.mem.try_write(stacksize, size).is_none() { return EINVAL; }
     0 // success
 }
 pub fn pthread_attr_setstacksize(
@@ -137,9 +139,9 @@ pub fn pthread_attr_setstacksize(
         return EINVAL;
     }
     check_magic!(env, attr, MAGIC_ATTR);
-    let mut attr_copy = env.mem.read(attr);
+    let Some(mut attr_copy) = env.mem.try_read(attr) else { return EINVAL; };
     attr_copy.stacksize = stacksize;
-    env.mem.write(attr, attr_copy);
+    if env.mem.try_write(attr, attr_copy).is_none() { return EINVAL; }
     0 // success
 }
 fn pthread_attr_setinheritsched(
@@ -161,8 +163,9 @@ fn pthread_attr_getschedpolicy(
     policy_ptr: MutPtr<i32>,
 ) -> i32 {
     check_magic!(env, attr, MAGIC_ATTR);
-    let policy = env.mem.read(attr).policy;
-    env.mem.write(policy_ptr, policy);
+    let Some(attr_value) = env.mem.try_read(attr) else { return EINVAL; };
+    let policy = attr_value.policy;
+    if env.mem.try_write(policy_ptr, policy).is_none() { return EINVAL; }
     0 // success
 }
 fn pthread_attr_setschedpolicy(
@@ -171,9 +174,9 @@ fn pthread_attr_setschedpolicy(
     policy: i32,
 ) -> i32 {
     check_magic!(env, attr, MAGIC_ATTR);
-    let mut attr_copy = env.mem.read(attr);
+    let Some(mut attr_copy) = env.mem.try_read(attr) else { return EINVAL; };
     attr_copy.policy = policy;
-    env.mem.write(attr, attr_copy);
+    if env.mem.try_write(attr, attr_copy).is_none() { return EINVAL; }
     0 // success
 }
 fn pthread_attr_getschedparam(
@@ -182,8 +185,9 @@ fn pthread_attr_getschedparam(
     param_ptr: MutPtr<sched_param>,
 ) -> i32 {
     check_magic!(env, attr, MAGIC_ATTR);
-    let param = env.mem.read(attr).schedparam;
-    env.mem.write(param_ptr, param);
+    let Some(attr_value) = env.mem.try_read(attr) else { return EINVAL; };
+    let param = attr_value.schedparam;
+    if env.mem.try_write(param_ptr, param).is_none() { return EINVAL; }
     0 // success
 }
 fn pthread_attr_setschedparam(
@@ -192,10 +196,10 @@ fn pthread_attr_setschedparam(
     param: ConstPtr<sched_param>,
 ) -> i32 {
     check_magic!(env, attr, MAGIC_ATTR);
-    let sched_param = env.mem.read(param);
-    let mut attr_copy = env.mem.read(attr);
+    let Some(sched_param) = env.mem.try_read(param) else { return EINVAL; };
+    let Some(mut attr_copy) = env.mem.try_read(attr) else { return EINVAL; };
     attr_copy.schedparam = sched_param;
-    env.mem.write(attr, attr_copy);
+    if env.mem.try_write(attr, attr_copy).is_none() { return EINVAL; }
     0 // success
 }
 fn pthread_attr_destroy(env: &mut Environment, attr: MutPtr<pthread_attr_t>) -> i32 {
@@ -221,9 +225,13 @@ pub fn pthread_create(
     start_routine: GuestFunction, // (*void)(void *)
     user_data: MutVoidPtr,
 ) -> i32 {
+    if thread.is_null() || !env.mem.is_valid_guest_range(thread.cast_const().cast_void(), mem::guest_size_of::<pthread_t>()) {
+        return EINVAL;
+    }
     let attr = if !attr.is_null() {
         check_magic!(env, attr, MAGIC_ATTR);
-        env.mem.read(attr)
+        let Some(attr_value) = env.mem.try_read(attr) else { return EINVAL; };
+        attr_value
     } else {
         DEFAULT_ATTR
     };
@@ -233,7 +241,10 @@ pub fn pthread_create(
     let opaque = env.mem.alloc_and_write(OpaqueThread {
         magic: MAGIC_THREAD,
     });
-    env.mem.write(thread, opaque);
+    if env.mem.try_write(thread, opaque).is_none() {
+        env.mem.free(opaque.cast());
+        return EINVAL;
+    }
 
     assert!(!State::get(env).threads.contains_key(&opaque));
     State::get(env).threads.insert(
@@ -427,10 +438,10 @@ fn pthread_getschedparam(
     let schedparam = host_object.attr.schedparam;
 
     if !policy_ptr.is_null() {
-        env.mem.write(policy_ptr, policy);
+        if env.mem.try_write(policy_ptr, policy).is_none() { return EINVAL; }
     }
     if !param_ptr.is_null() {
-        env.mem.write(param_ptr, schedparam);
+        if env.mem.try_write(param_ptr, schedparam).is_none() { return EINVAL; }
     }
     0
 }
@@ -441,7 +452,7 @@ fn pthread_setschedparam(
     policy: i32,
     param_ptr: ConstPtr<sched_param>,
 ) -> i32 {
-    let param = env.mem.read(param_ptr);
+    let Some(param) = env.mem.try_read(param_ptr) else { return EINVAL; };
     let Some(host_object) = State::get(env).threads.get_mut(&thread) else {
         return ESRCH;
     };
