@@ -9,7 +9,7 @@ use super::mutex::pthread_mutex_t;
 use crate::dyld::FunctionExports;
 use crate::libc::errno::{EBUSY, EINVAL, ETIMEDOUT};
 use crate::libc::pthread::mutex::pthread_mutex_unlock;
-use crate::mem::{ConstPtr, MutPtr, Ptr, SafeRead};
+use crate::mem::{ConstPtr, MutPtr, Ptr, SafeRead, SafeWrite};
 use crate::{export_c_func, Environment};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::Duration;
@@ -35,6 +35,7 @@ pub struct pthread_cond_t {
     _unused: [u32; 6],
 }
 unsafe impl SafeRead for pthread_cond_t {}
+unsafe impl SafeWrite for pthread_cond_t {}
 
 #[derive(Default)]
 pub struct State {
@@ -272,3 +273,14 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(pthread_cond_broadcast(_)),
     export_c_func!(pthread_cond_destroy(_)),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_condition_variable_is_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<pthread_cond_t>();
+    }
+}
