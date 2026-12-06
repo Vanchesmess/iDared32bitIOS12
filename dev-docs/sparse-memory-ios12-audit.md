@@ -808,3 +808,9 @@ UIAlertView, UIActionSheet, UIControl and its button/segmented-control/slider/sw
 AudioToolbox AudioComponents, AudioFile, AudioQueue, AudioServices, AudioSession, AudioUnit, ExtendedAudioFile, AVAudioPlayer, AVAudioSession, and CoreAudioTypes were scanned for the same legacy accessor calls. No direct matches were found.
 
 These results are source-level direct-call scans of the listed files, not proof that every opaque pointer or callback lifetime is safe for sparse memory. They do not cover indirect helper paths or all framework files. No compilation or runtime validation was performed. Production Mem::new() remains contiguous; these scans alone do not justify enabling sparse backing.
+
+### GameKit, StoreKit, MediaPlayer, and remaining UIKit view audit
+
+GameKit GKLeaderboard, GKLocalPlayer, and GKScore; StoreKit SKPaymentQueue and SKProduct; MediaPlayer entity, collection, library, picker, playlist, query, movie-player, and music-player wrappers; and UIKit navigation bar, page control, picker view, scroll view, table-view cell, toolbar, and window implementations were scanned for direct calls to the legacy borrowed-slice, borrowed-string, and raw-pointer Mem accessors. No direct matches were found in these inspected files.
+
+This remains a name-based direct-call audit. It does not establish safety of retained opaque guest addresses or indirect calls into helpers, and no compilation or runtime validation was performed. Production Mem::new() remains contiguous.
