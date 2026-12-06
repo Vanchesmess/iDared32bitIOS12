@@ -71,7 +71,7 @@ pub(super) fn fnmatch(
     let b = env.mem.cstr_at_owned(pattern);
 
     let mut mem = HashMap::new();
-    if fnmatch_inner(a, a.len(), b, b.len(), &mut mem) {
+    if fnmatch_inner(&a, a.len(), &b, b.len(), &mut mem) {
         0 // there is a match
     } else {
         FNM_NOMATCH
