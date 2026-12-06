@@ -51,7 +51,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     let len: u32 = buf.len().try_into().unwrap();
     log_dbg!("dataFromPropertyList buf len {}", len);
     let ptr = env.mem.alloc(len);
-    env.mem.bytes_at_mut(ptr.cast(), len).copy_from_slice(&buf[..]);
+    env.mem.copy_to_guest(ptr, &buf).unwrap();
     msg_class![env; NSData dataWithBytesNoCopy:ptr length:len]
 }
 
@@ -181,9 +181,7 @@ fn deserialize_plist(
         Value::Data(d) => {
             let length: NSUInteger = d.len().try_into().unwrap();
             let alloc: MutVoidPtr = env.mem.alloc(length);
-            env.mem
-                .bytes_at_mut(alloc.cast(), length)
-                .copy_from_slice(d);
+            env.mem.copy_to_guest(alloc, d).unwrap();
             let ns_data = match mut_options {
                 NSPropertyListImmutable | NSPropertyListMutableContainers => {
                     msg_class![env; NSData alloc]
@@ -305,8 +303,9 @@ fn serialize_plist(env: &mut Environment, plist: id) -> Value {
         }
     } else if class == env.objc.get_known_class("NSData", &mut env.mem) {
         let data = env.objc.borrow::<NSDataHostObject>(plist);
-        let buffer_slice = env.mem.bytes_at(data.bytes.cast(), data.length);
-        Value::Data(buffer_slice.to_vec())
+        let mut buffer = vec![0; data.length as usize];
+        env.mem.copy_from_guest(data.bytes.cast_const(), &mut buffer).unwrap();
+        Value::Data(buffer)
     } else if class == env.objc.get_known_class("NSDate", &mut env.mem) {
         let date = env.objc.borrow::<NSDateHostObject>(plist);
         let time = apple_epoch().add(Duration::from_secs_f64(date.time_interval));
