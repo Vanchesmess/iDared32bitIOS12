@@ -6,7 +6,7 @@
 //! `string.h`
 
 use crate::dyld::{export_c_func, FunctionExports};
-use crate::libc::errno::{set_errno, EFAULT};
+use crate::libc::errno::{set_errno, EFAULT, EOVERFLOW};
 use crate::mem::{ConstPtr, ConstVoidPtr, GuestUSize, MutPtr, MutVoidPtr, Ptr};
 use crate::Environment;
 use std::cmp::Ordering;
@@ -237,35 +237,45 @@ fn __strncpy_chk(
     GenericChar::<u8>::strncpy(env, dest, src, size, dest_size)
 }
 fn strsep(env: &mut Environment, stringp: MutPtr<MutPtr<u8>>, delim: ConstPtr<u8>) -> MutPtr<u8> {
-    let orig = env.mem.read(stringp);
-    if orig.is_null() {
+    let Some(orig) = env.mem.try_read(stringp) else {
+        set_errno(env, EFAULT);
         return Ptr::null();
-    }
-    let tmp = orig;
-    let mut i = 0;
+    };
+    if orig.is_null() { return Ptr::null(); }
+    let Some(delimiters) = env.mem.try_cstr_at_owned(delim) else {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    };
+    let mut offset: GuestUSize = 0;
     loop {
-        let c = env.mem.read(tmp + i);
-        if c == b'\0' {
-            env.mem.write(stringp, Ptr::null());
-            break;
-        }
-        let mut j = 0;
-        loop {
-            let cc = env.mem.read(delim + j);
-            if c == cc {
-                env.mem.write(tmp + i, b'\0');
-                env.mem.write(stringp, tmp + i + 1);
-                return orig;
+        let Some(ch) = env.mem.try_read(orig + offset) else {
+            set_errno(env, EFAULT);
+            return Ptr::null();
+        };
+        if ch == 0 {
+            if env.mem.try_write(stringp, Ptr::null()).is_none() {
+                set_errno(env, EFAULT);
+                return Ptr::null();
             }
-            if cc == b'\0' {
-                break;
-            }
-            j += 1;
+            return orig;
         }
-        i += 1;
+        if delimiters.contains(&ch) {
+            if env.mem.try_write(orig + offset, 0u8).is_none()
+                || env.mem.try_write(stringp, orig + offset + 1).is_none()
+            {
+                set_errno(env, EFAULT);
+                return Ptr::null();
+            }
+            return orig;
+        }
+        let Some(next) = offset.checked_add(1) else {
+            set_errno(env, EOVERFLOW);
+            return Ptr::null();
+        };
+        offset = next;
     }
-    orig
 }
+
 pub(crate) fn strdup(env: &mut Environment, src: ConstPtr<u8>) -> MutPtr<u8> {
     GenericChar::<u8>::strdup(env, src)
 }
@@ -276,51 +286,33 @@ fn strncmp(env: &mut Environment, a: ConstPtr<u8>, b: ConstPtr<u8>, n: GuestUSiz
     GenericChar::<u8>::strncmp(env, a, b, n)
 }
 fn strcasecmp(env: &mut Environment, a: ConstPtr<u8>, b: ConstPtr<u8>) -> i32 {
-    // TODO: generalize to wide chars
-    let mut offset = 0;
-    loop {
-        let char_a = env.mem.read(a + offset).to_ascii_lowercase();
-        let char_b = env.mem.read(b + offset).to_ascii_lowercase();
-        offset += 1;
-
-        match char_a.cmp(&char_b) {
-            Ordering::Less => return -1,
-            Ordering::Greater => return 1,
-            Ordering::Equal => {
-                if char_a == u8::default() {
-                    return 0;
-                } else {
-                    continue;
-                }
-            }
-        }
-    }
-}
-fn strncasecmp(env: &mut Environment, a: ConstPtr<u8>, b: ConstPtr<u8>, n: GuestUSize) -> i32 {
-    // TODO: generalize to wide chars
-    if n == 0 {
+    let (Some(a), Some(b)) = (env.mem.try_cstr_at_owned(a), env.mem.try_cstr_at_owned(b)) else {
+        set_errno(env, EFAULT);
         return 0;
-    }
-
-    let mut offset = 0;
-    loop {
-        let char_a = env.mem.read(a + offset).to_ascii_lowercase();
-        let char_b = env.mem.read(b + offset).to_ascii_lowercase();
-        offset += 1;
-
-        match char_a.cmp(&char_b) {
-            Ordering::Less => return -1,
-            Ordering::Greater => return 1,
-            Ordering::Equal => {
-                if offset == n || char_a == u8::default() {
-                    return 0;
-                } else {
-                    continue;
-                }
-            }
-        }
+    };
+    match a.iter().map(u8::to_ascii_lowercase).cmp(b.iter().map(u8::to_ascii_lowercase)) {
+        Ordering::Less => -1,
+        Ordering::Equal => 0,
+        Ordering::Greater => 1,
     }
 }
+
+fn strncasecmp(env: &mut Environment, a: ConstPtr<u8>, b: ConstPtr<u8>, n: GuestUSize) -> i32 {
+    for offset in 0..n {
+        let (Some(char_a), Some(char_b)) = (env.mem.try_read(a + offset), env.mem.try_read(b + offset)) else {
+            set_errno(env, EFAULT);
+            return 0;
+        };
+        match char_a.to_ascii_lowercase().cmp(&char_b.to_ascii_lowercase()) {
+            Ordering::Less => return -1,
+            Ordering::Greater => return 1,
+            Ordering::Equal if char_a == 0 => return 0,
+            Ordering::Equal => {}
+        }
+    }
+    0
+}
+
 fn strncat(env: &mut Environment, s1: MutPtr<u8>, s2: ConstPtr<u8>, n: GuestUSize) -> MutPtr<u8> {
     GenericChar::<u8>::strncat(env, s1, s2, n)
 }
