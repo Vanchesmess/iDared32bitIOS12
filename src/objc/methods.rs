@@ -15,7 +15,7 @@ use super::{
     TYPE_UNDEF, TYPE_USHORT, TYPE_VOID,
 };
 use crate::abi::{CallFromGuest, DotDotDot, GuestArg, GuestFunction, GuestRet};
-use crate::mem::{guest_size_of, ConstPtr, GuestUSize, Mem, Ptr, SafeRead};
+use crate::mem::{guest_size_of, ConstPtr, GuestUSize, Mem, MutPtr, Ptr, SafeRead};
 use crate::objc::messages::{lookup_imp_for_class, maybe_initialize_class};
 use crate::Environment;
 use std::any::TypeId;
@@ -448,4 +448,106 @@ fn type_char(type_id: TypeId) -> char {
     } else {
         TYPE_UNDEF
     }
+}
+
+
+/// Returns the type encoding stored in a guest Method record.
+///
+/// A Method is an opaque guest pointer. Invalid pointers return NULL rather
+/// than turning a reflection query into a host panic.
+pub(super) fn method_getTypeEncoding(
+    env: &Environment,
+    method: ConstPtr<method_t>,
+) -> ConstPtr<u8> {
+    env.mem
+        .try_read(method)
+        .map(|method| method.types)
+        .unwrap_or(Ptr::null())
+}
+
+/// Returns the guest IMP currently exposed by a Method record.
+pub(super) fn method_getImplementation(
+    env: &Environment,
+    method: ConstPtr<method_t>,
+) -> GuestIMP {
+    env.mem
+        .try_read(method)
+        .map(|method| method.imp)
+        .unwrap_or(GuestFunction::from_addr_with_thumb_bit(0))
+}
+
+/// Replaces the implementation represented by a Method returned from
+/// class_getInstanceMethod(). The public Method record and the internal
+/// dispatch table must change together, otherwise objc_msgSend would continue
+/// calling the old implementation.
+pub(super) fn method_setImplementation(
+    env: &mut Environment,
+    method: MutPtr<method_t>,
+    imp: GuestIMP,
+) -> GuestIMP {
+    let Some(current) = env.mem.try_read(method) else {
+        log!("method_setImplementation: invalid Method pointer; returning NULL");
+        return GuestFunction::from_addr_with_thumb_bit(0);
+    };
+
+    let Some((class, selector)) = env
+        .objc
+        .method_handles
+        .iter()
+        .find_map(|(&(class, selector), &handle)| {
+            (handle == method).then_some((class, selector))
+        })
+    else {
+        log!(
+            "method_setImplementation: Method {:?} is not a runtime-managed method",
+            method
+        );
+        return GuestFunction::from_addr_with_thumb_bit(0);
+    };
+
+    let Some(host_object) = env.objc.get_host_object(class) else {
+        log!(
+            "method_setImplementation: defining class {:?} is no longer registered",
+            class
+        );
+        return GuestFunction::from_addr_with_thumb_bit(0);
+    };
+    if !host_object.as_any().is::<ClassHostObject>() {
+        log!(
+            "method_setImplementation: defining object {:?} is not a class",
+            class
+        );
+        return GuestFunction::from_addr_with_thumb_bit(0);
+    }
+
+    let replacement = method_t {
+        name: current.name,
+        types: current.types,
+        imp,
+    };
+    if env.mem.try_write(method, replacement).is_none() {
+        log!("method_setImplementation: unable to update guest Method record");
+        return GuestFunction::from_addr_with_thumb_bit(0);
+    }
+
+    let Some(method_entry) = env
+        .objc
+        .borrow_mut::<ClassHostObject>(class)
+        .methods
+        .get_mut(&selector)
+    else {
+        // Keep the guest-facing record consistent with the dispatch table if
+        // the runtime bookkeeping was unexpectedly lost.
+        let _ = env.mem.try_write(method, current);
+        log!(
+            "method_setImplementation: selector {:?} is missing from class {:?}",
+            selector,
+            class
+        );
+        return GuestFunction::from_addr_with_thumb_bit(0);
+    };
+
+    let previous = current.imp;
+    method_entry.imp = IMP::Guest(imp);
+    previous
 }

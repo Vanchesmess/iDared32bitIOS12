@@ -58,7 +58,10 @@ use classes::{
 };
 pub(crate) use messages::objc_msgSend;
 use messages::{objc_msgSendSuper2, objc_msgSend_stret, MsgSendSignature, MsgSendSuperSignature};
-use methods::{method_list_t, method_t};
+use methods::{
+    method_getImplementation, method_getTypeEncoding, method_list_t, method_setImplementation,
+    method_t,
+};
 use objects::{objc_object, object_getClass, HostObjectEntry};
 use properties::{ivar_list_t, objc_copyStruct, objc_getProperty, objc_setProperty};
 use selectors::{sel_getName, sel_registerName};
@@ -220,6 +223,9 @@ const FUNCTIONS: FunctionExports = &[
     export_c_func!(class_getInstanceMethod(_, _)),
     export_c_func!(class_getMethodImplementation(_, _)),
     export_c_func!(class_replaceMethod(_, _, _, _)),
+    export_c_func!(method_getTypeEncoding(_)),
+    export_c_func!(method_getImplementation(_)),
+    export_c_func!(method_setImplementation(_, _)),
     export_c_func!(objc_msgSend(_, _)),
     export_c_func!(objc_msgSend_stret(_, _, _)),
     export_c_func!(objc_msgSendSuper2(_, _)),

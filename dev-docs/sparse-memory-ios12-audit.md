@@ -1314,3 +1314,13 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - The NUL-terminated encoding is allocated and copied with checked size/allocation/write handling, then cached in the class's guest method-signature map and reused on subsequent lookups.
 - The host IMP continues to use the `objc_msgSend` trampoline; guest IMP signature handling remains unchanged.
 - Static source review only; no Rust compilation, unit tests, Codemagic build, or iPad runtime test was performed.
+
+
+## Objective-C Method implementation reflection
+
+- Added exports for `method_getTypeEncoding()` and `method_getImplementation()`. Both read the guest `Method` record through `Mem::try_read()`; an invalid Method pointer returns a null pointer/IMP instead of panicking.
+- Added `method_setImplementation()` for Method handles created by `class_getInstanceMethod()`. It updates both the guest-facing `method_t.imp` field and the runtime's class method table, so subsequent `objc_msgSend` dispatch sees the replacement.
+- The setter rejects invalid or unmanaged Method pointers and validates that the defining runtime class still exists. It restores the original guest Method record if the selector bookkeeping is unexpectedly missing.
+- The setter operates on guest IMPs. A host-backed method's previous public IMP is the trampoline stored in its Method record; after replacement, dispatch is intentionally switched to the supplied guest IMP.
+- Still outstanding: `method_getName()`, argument/return-type introspection, and `class_copyMethodList()`. In particular, host `types_string()` generation is currently marked incomplete in `HostIMP`: it omits ABI offsets and does not encode compound/pointer types correctly, so a non-NULL encoding must not be mistaken for a fully ABI-correct Objective-C type string.
+- Static source review only. Rust compilation, unit tests, Codemagic, and on-device runtime behavior have not been verified.
