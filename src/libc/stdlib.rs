@@ -11,7 +11,7 @@ use crate::dyld::{
 };
 use crate::fs::{resolve_path, GuestPath};
 use crate::libc::clocale::{setlocale, LC_CTYPE};
-use crate::libc::errno::{set_errno, EEXIST, EINVAL, ENAMETOOLONG, ENOTDIR, EOVERFLOW};
+use crate::libc::errno::{set_errno, EEXIST, EINVAL, ENAMETOOLONG, ENOMEM, ENOTDIR, EOVERFLOW};
 use crate::libc::string::strlen;
 use crate::libc::wchar::wchar_t;
 use crate::mem::{ConstPtr, ConstVoidPtr, GuestUSize, MutPtr, MutVoidPtr, Ptr, SafeRead};
@@ -35,10 +35,13 @@ pub struct State {
 // (touchHLE's allocator will round up allocations to at least 16 bytes.)
 
 fn malloc(env: &mut Environment, size: GuestUSize) -> MutVoidPtr {
-    // TODO: handle errno properly
     set_errno(env, 0);
 
-    env.mem.alloc(size)
+    let ptr = env.mem.alloc(size);
+    if ptr.is_null() {
+        set_errno(env, ENOMEM);
+    }
+    ptr
 }
 
 fn malloc_size(env: &mut Environment, ptr: ConstVoidPtr) -> GuestUSize {
@@ -52,14 +55,21 @@ fn calloc(env: &mut Environment, count: GuestUSize, size: GuestUSize) -> MutVoid
         set_errno(env, EOVERFLOW);
         return MutVoidPtr::null();
     };
-    env.mem.calloc(total)
+    let ptr = env.mem.calloc(total);
+    if ptr.is_null() {
+        set_errno(env, ENOMEM);
+    }
+    ptr
 }
 
 fn valloc(env: &mut Environment, size: GuestUSize) -> MutVoidPtr {
-    // TODO: handle errno properly
     set_errno(env, 0);
 
-    env.mem.valloc(size)
+    let ptr = env.mem.valloc(size);
+    if ptr.is_null() {
+        set_errno(env, ENOMEM);
+    }
+    ptr
 }
 
 fn realloc(env: &mut Environment, ptr: MutVoidPtr, size: GuestUSize) -> MutVoidPtr {
@@ -69,7 +79,11 @@ fn realloc(env: &mut Environment, ptr: MutVoidPtr, size: GuestUSize) -> MutVoidP
     if ptr.is_null() {
         return malloc(env, size);
     }
-    env.mem.realloc(ptr, size)
+    let new_ptr = env.mem.realloc(ptr, size);
+    if new_ptr.is_null() && size != 0 {
+        set_errno(env, ENOMEM);
+    }
+    new_ptr
 }
 
 fn free(env: &mut Environment, ptr: MutVoidPtr) {
