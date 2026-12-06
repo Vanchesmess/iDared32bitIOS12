@@ -237,7 +237,10 @@ pub fn printf_inner<const NS_LOG: bool, F: Fn(&Mem, GuestUSize) -> u8>(
                         if let Some(precision) = precision {
                             let str_len = strlen(env, c_string);
                             let mut bytes = vec![0; str_len.min(precision as _) as usize];
-                            env.mem.copy_from_guest(c_string.cast(), &mut bytes).unwrap();
+                            if env.mem.copy_from_guest(c_string.cast(), &mut bytes).is_none() {
+                                set_errno(env, EFAULT);
+                                return res;
+                            }
                             res.extend_from_slice(&bytes);
                         } else if pad_width > 0 {
                             let pad_width = pad_width as usize;
@@ -814,7 +817,7 @@ fn sscanf_common(
 ) -> i32 {
     sscanf_common_generic(
         env,
-        |env, s, idx| match env.mem.read(s + idx) {
+        |env, s, idx| match env.mem.try_read(s + idx).unwrap_or(0) {
             b'\0' => Err(()),
             c => Ok(c),
         },
@@ -986,15 +989,15 @@ where
                         match length_modifier {
                             Some("hh") => {
                                 let c_char_ptr: ConstPtr<i8> = args.next(env);
-                                env.mem.write(c_char_ptr.cast_mut(), val as i8);
+                                if env.mem.try_write(c_char_ptr.cast_mut(), val as i8).is_none() { set_errno(env, EFAULT); return -1; }
                             }
                             Some("h") => {
                                 let c_short_ptr: ConstPtr<i16> = args.next(env);
-                                env.mem.write(c_short_ptr.cast_mut(), val as i16);
+                                if env.mem.try_write(c_short_ptr.cast_mut(), val as i16).is_none() { set_errno(env, EFAULT); return -1; }
                             }
                             None => {
                                 let c_int_ptr: ConstPtr<i32> = args.next(env);
-                                env.mem.write(c_int_ptr.cast_mut(), val as i32);
+                                if env.mem.try_write(c_int_ptr.cast_mut(), val as i32).is_none() { set_errno(env, EFAULT); return -1; }
                             }
                             _ => unimplemented!("length_modifier {:?}", length_modifier),
                         }
@@ -1016,11 +1019,11 @@ where
                 match length_modifier {
                     None => {
                         let c_int_ptr: ConstPtr<f32> = args.next(env);
-                        env.mem.write(c_int_ptr.cast_mut(), val as f32);
+                        if env.mem.try_write(c_int_ptr.cast_mut(), val as f32).is_none() { set_errno(env, EFAULT); return -1; }
                     }
                     Some("l") => {
                         let c_int_ptr: ConstPtr<f64> = args.next(env);
-                        env.mem.write(c_int_ptr.cast_mut(), val);
+                        if env.mem.try_write(c_int_ptr.cast_mut(), val).is_none() { set_errno(env, EFAULT); return -1; }
                     }
                     Some(modifier) => {
                         unimplemented!("Length formater '{}' for f", modifier)
@@ -1057,19 +1060,19 @@ where
                         match length_modifier {
                             Some("hh") => {
                                 let c_char_ptr: ConstPtr<u8> = args.next(env);
-                                env.mem.write(c_char_ptr.cast_mut(), val as u8);
+                                if env.mem.try_write(c_char_ptr.cast_mut(), val as u8).is_none() { set_errno(env, EFAULT); return -1; }
                             }
                             Some("h") => {
                                 let c_short_ptr: ConstPtr<u16> = args.next(env);
-                                env.mem.write(c_short_ptr.cast_mut(), val as u16);
+                                if env.mem.try_write(c_short_ptr.cast_mut(), val as u16).is_none() { set_errno(env, EFAULT); return -1; }
                             }
                             None => {
                                 let c_u32_ptr: ConstPtr<u32> = args.next(env);
-                                env.mem.write(c_u32_ptr.cast_mut(), val as u32);
+                                if env.mem.try_write(c_u32_ptr.cast_mut(), val as u32).is_none() { set_errno(env, EFAULT); return -1; }
                             }
                             Some("ll") => {
                                 let c_u64_ptr: ConstPtr<u64> = args.next(env);
-                                env.mem.write(c_u64_ptr.cast_mut(), val);
+                                if env.mem.try_write(c_u64_ptr.cast_mut(), val).is_none() { set_errno(env, EFAULT); return -1; }
                             }
                             _ => unimplemented!("length_modifier {:?}", length_modifier),
                         }
@@ -1097,7 +1100,7 @@ where
                 while c != b']' {
                     if env.mem.read(format + format_char_idx) == b'-' {
                         assert_ne!(env.mem.try_read(format + format_char_idx + 1).unwrap_or(0), b']');
-                        let cc = env.mem.read(format + format_char_idx + 1);
+                        let cc = env.mem.try_read(format + format_char_idx + 1).unwrap_or(0);
                         for x in c..=cc {
                             set.insert(x);
                         }
@@ -1105,7 +1108,7 @@ where
                     } else {
                         set.insert(c);
                     }
-                    c = env.mem.read(format + format_char_idx);
+                    c = env.mem.try_read(format + format_char_idx).unwrap_or(0);
                     format_char_idx += 1;
                 }
                 let mut dst_ptr: MutPtr<u8> = args.next(env);
@@ -1120,7 +1123,7 @@ where
                 let mut match_count = 0;
                 while set.contains(&cc) ^ inverted && cc != b'\0' {
                     matched = true;
-                    env.mem.write(dst_ptr, cc);
+                    if env.mem.try_write(dst_ptr, cc).is_none() { set_errno(env, EFAULT); return -1; }
                     dst_ptr += 1;
                     match_count += 1;
                     if max_width > 0 && match_count == max_width {
@@ -1164,7 +1167,7 @@ where
                             break;
                         }
                         matched = true;
-                        env.mem.write(dst_ptr, cc);
+                        if env.mem.try_write(dst_ptr, cc).is_none() { set_errno(env, EFAULT); return -1; }
                         src_char_idx += 1;
                         dst_ptr += 1;
                         written += 1;
