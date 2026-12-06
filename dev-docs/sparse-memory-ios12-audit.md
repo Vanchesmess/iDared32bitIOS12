@@ -991,3 +991,7 @@ The typed guest-memory access layer in `src/mem.rs` currently has a deliberately
 Tests now cover all 256 possible guest `bool` bytes, all-ones integer and floating-point bit patterns, the maximum 32-bit guest pointer value, and the fixed 4-byte guest pointer representation. These tests are added but have not been compiled or executed.
 
 The remaining safety boundary is the unsafe trait contract itself: any future `SafeRead` implementation must guarantee that decoding arbitrary guest bytes produces a valid Rust value; any future `SafeWrite` implementation must additionally guarantee that every copied byte is initialized. This audit is still targeted rather than a proven whole-repository callsite inventory: some `SafeRead`-only records are intentionally input-only, and every typed `Mem::read`/`Mem::write` callsite still needs a final cross-check against the guest ABI. Tests are added but have not been compiled or executed.
+
+### Additional 32-bit guest ABI size guards
+
+The targeted layout checks now assert the expected packed sizes for the POSIX `stat` (104 bytes) and `statvfs` (68 bytes) records, pthread attribute/scheduling/opaque-thread records (40/4/4 bytes), time records (`tm` 44 bytes; `timeval`, `timespec`, and `timezone` 8 bytes each), and socket records (`sockaddr` 16 bytes; `fd_set` 128 bytes). These assertions are regression guards for the intended 32-bit guest ABI, not a substitute for validating each field against the exact iOS SDK headers. They are source changes only and have not been compiled or executed in this environment.
