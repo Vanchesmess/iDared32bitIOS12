@@ -663,10 +663,11 @@ impl Environment {
                             .clone()
                             .iter_mut()
                             .map(|tuple| {
+                                let value = env.mem.cstr_at_utf8_owned(*tuple.1).unwrap();
                                 [
                                     std::str::from_utf8(tuple.0).unwrap(),
                                     "=",
-                                    env.mem.cstr_at_utf8(*tuple.1).unwrap(),
+                                    value.as_str(),
                                 ]
                                 .concat()
                             })
