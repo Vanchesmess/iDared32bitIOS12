@@ -505,36 +505,75 @@ pub fn strtoul(env: &mut Environment, str: ConstPtr<u8>, endptr: MutPtr<MutPtr<u
         }
     }
 }
+fn try_wide_c_string_ascii(env: &mut Environment, ptr: ConstPtr<wchar_t>) -> Option<Vec<u8>> {
+    let mut bytes = Vec::new();
+    let mut offset: GuestUSize = 0;
+    loop {
+        let ch = env.mem.try_read(ptr + offset)?;
+        if ch == 0 { return Some(bytes); }
+        let byte = u8::try_from(ch).ok()?;
+        if !byte.is_ascii() { return None; }
+        bytes.try_reserve(1).ok()?;
+        bytes.push(byte);
+        offset = offset.checked_add(1)?;
+    }
+}
+
 fn wcstoul(
     env: &mut Environment,
     nptr: ConstPtr<wchar_t>,
     endptr: MutPtr<MutPtr<wchar_t>>,
     base: i32,
 ) -> u32 {
-    // TODO: support other locales
-    let ctype_locale = setlocale(env, LC_CTYPE, Ptr::null());
-    assert_eq!(env.mem.read(ctype_locale), b'C');
-
-    let w_string = env.mem.wcstr_at_owned(nptr);
-    assert!(w_string.is_ascii()); // TODO
-
-    assert!(endptr.is_null()); // TODO
-
-    let c_string = env.mem.alloc_and_write_cstr(w_string.as_bytes());
-    // TODO: use str_to_int_inner_generic() instead
-    let res = strtoul(env, c_string.cast_const(), Ptr::null(), base);
-    env.mem.free(c_string.cast());
-    log_dbg!(
-        "wcstoul({:?} ({:?}), {:?}, {}) => {}",
-        nptr,
-        w_string,
-        endptr,
-        base,
-        res
+    set_errno(env, 0);
+    let locale = setlocale(env, LC_CTYPE, Ptr::null());
+    if env.mem.try_read(locale) != Some(b'C') {
+        set_errno(env, EINVAL); return 0;
+    }
+    let Some(bytes) = try_wide_c_string_ascii(env, nptr) else {
+        set_errno(env, EFAULT); return 0;
+    };
+    if !endptr.is_null() && !env.mem.is_valid_guest_range(endptr.cast_const().cast_void(), crate::mem::guest_size_of::<MutPtr<wchar_t>>()) {
+        set_errno(env, EFAULT); return 0;
+    }
+    if base != 0 && !(2..=36).contains(&base) {
+        set_errno(env, EINVAL);
+        if !endptr.is_null() { let _ = env.mem.try_write(endptr, nptr.cast_mut()); }
+        return 0;
+    }
+    let Some(size) = GuestUSize::try_from(bytes.len()).ok().and_then(|n| n.checked_add(1)) else {
+        set_errno(env, EOVERFLOW); return 0;
+    };
+    let temp = env.mem.alloc(size).cast::<u8>();
+    if temp.is_null() { set_errno(env, ENOMEM); return 0; }
+    if env.mem.copy_to_guest(temp.cast(), &bytes).is_none() || env.mem.try_write(temp + (size - 1), 0u8).is_none() {
+        env.mem.free(temp.cast()); set_errno(env, EFAULT); return 0;
+    }
+    let parsed = str_to_int_inner_generic(
+        env,
+        |env, s, idx| env.mem.try_read(s + idx).ok_or(()),
+        |_, _, _| (),
+        temp,
+        0,
+        base as u32,
+        u32::MAX,
+        |value, radix| u32::from_str_radix(value, radix).unwrap_or(u32::MAX),
+        |value| value.wrapping_neg(),
     );
-    res
+    env.mem.free(temp.cast());
+    match parsed {
+        Ok((value, length)) => {
+            if !endptr.is_null() && env.mem.try_write(endptr, nptr + length).is_none() {
+                set_errno(env, EFAULT); return 0;
+            }
+            value
+        }
+        Err(_) => {
+            if !endptr.is_null() { let _ = env.mem.try_write(endptr, nptr.cast_mut()); }
+            0
+        }
+    }
 }
-
 fn strtoull(env: &mut Environment, str: ConstPtr<u8>, endptr: MutPtr<MutPtr<u8>>, base: i32) -> u64 {
     set_errno(env, 0);
     if env.mem.try_cstr_at_owned(str).is_none()
@@ -643,30 +682,45 @@ fn wcstol(
     endptr: MutPtr<MutPtr<wchar_t>>,
     base: i32,
 ) -> i32 {
-    // TODO: support other locales
-    let ctype_locale = setlocale(env, LC_CTYPE, Ptr::null());
-    assert_eq!(env.mem.read(ctype_locale), b'C');
-
-    let w_string = env.mem.wcstr_at_owned(nptr);
-    assert!(w_string.is_ascii()); // TODO
-
-    assert!(endptr.is_null()); // TODO
-
-    let c_string = env.mem.alloc_and_write_cstr(w_string.as_bytes());
-    // TODO: use str_to_int_inner_generic() instead
-    let (res, _) = strtol_inner(env, c_string.cast_const(), base as u32).unwrap();
-    env.mem.free(c_string.cast());
-    log_dbg!(
-        "wcstol({:?} ({:?}), {:?}, {}) -> {}",
-        nptr,
-        w_string,
-        endptr,
-        base,
-        res
-    );
-    res
+    set_errno(env, 0);
+    let locale = setlocale(env, LC_CTYPE, Ptr::null());
+    if env.mem.try_read(locale) != Some(b'C') {
+        set_errno(env, EINVAL); return 0;
+    }
+    let Some(bytes) = try_wide_c_string_ascii(env, nptr) else {
+        set_errno(env, EFAULT); return 0;
+    };
+    if !endptr.is_null() && !env.mem.is_valid_guest_range(endptr.cast_const().cast_void(), crate::mem::guest_size_of::<MutPtr<wchar_t>>()) {
+        set_errno(env, EFAULT); return 0;
+    }
+    if base != 0 && !(2..=36).contains(&base) {
+        set_errno(env, EINVAL);
+        if !endptr.is_null() { let _ = env.mem.try_write(endptr, nptr.cast_mut()); }
+        return 0;
+    }
+    let Some(size) = GuestUSize::try_from(bytes.len()).ok().and_then(|n| n.checked_add(1)) else {
+        set_errno(env, EOVERFLOW); return 0;
+    };
+    let temp = env.mem.alloc(size).cast::<u8>();
+    if temp.is_null() { set_errno(env, ENOMEM); return 0; }
+    if env.mem.copy_to_guest(temp.cast(), &bytes).is_none() || env.mem.try_write(temp + (size - 1), 0u8).is_none() {
+        env.mem.free(temp.cast()); set_errno(env, EFAULT); return 0;
+    }
+    let parsed = strtol_inner(env, temp.cast_const(), base as u32);
+    env.mem.free(temp.cast());
+    match parsed {
+        Ok((value, length)) => {
+            if !endptr.is_null() && env.mem.try_write(endptr, nptr + length).is_none() {
+                set_errno(env, EFAULT); return 0;
+            }
+            value
+        }
+        Err(_) => {
+            if !endptr.is_null() { let _ = env.mem.try_write(endptr, nptr.cast_mut()); }
+            0
+        }
+    }
 }
-
 fn realpath(
     env: &mut Environment,
     file_name: ConstPtr<u8>,
@@ -1140,9 +1194,10 @@ where
 /// A simple wrapper around [str_to_int_inner_generic]
 /// for the case of C string and i32.
 pub fn strtol_inner(env: &mut Environment, str: ConstPtr<u8>, base: u32) -> Result<(i32, u32), ()> {
+    if base != 0 && !(2..=36).contains(&base) { return Err(()); }
     str_to_int_inner_generic(
         env,
-        |env, s, idx| Ok(env.mem.read(s + idx)),
+        |env, s, idx| env.mem.try_read(s + idx).ok_or(()),
         |_, _, _| (), // could be ignored
         str.cast_mut(),
         0, // starting offset
