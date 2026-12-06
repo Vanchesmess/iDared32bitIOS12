@@ -11,7 +11,7 @@ use super::posix_io::{
 };
 use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
 use crate::fs::GuestPath;
-use crate::libc::errno::{get_errno, set_errno, EBUSY, EEXIST};
+use crate::libc::errno::{get_errno, set_errno, EBUSY, EEXIST, EFAULT, EINVAL, EOVERFLOW};
 use crate::libc::string::strlen;
 use crate::mem::{ConstPtr, ConstVoidPtr, GuestUSize, Mem, MutPtr, MutVoidPtr, Ptr, SafeRead, SafeWrite};
 use crate::Environment;
@@ -52,12 +52,17 @@ impl State {
     fn get_mut(env: &mut Environment) -> &mut Self {
         &mut env.libc_state.stdio
     }
-    fn get_file_host_obj_mut(
+    fn try_get_file_host_obj_mut(
         &mut self,
         mem: &mut Mem,
         file_ptr: MutPtr<FILE>,
-    ) -> &mut FILEHostObject {
-        let FILE { fd } = mem.read(file_ptr);
+    ) -> Option<&mut FILEHostObject> {
+        if file_ptr.is_null()
+            || !mem.is_valid_guest_range(file_ptr.cast_void(), crate::mem::guest_size_of::<FILE>())
+        {
+            return None;
+        }
+        let FILE { fd } = mem.try_read(file_ptr)?;
         if matches!(fd, STDIN_FILENO | STDOUT_FILENO | STDERR_FILENO)
             && !self.file_streams.contains_key(&file_ptr)
         {
@@ -71,7 +76,15 @@ impl State {
                 },
             );
         }
-        self.file_streams.get_mut(&file_ptr).unwrap()
+        self.file_streams.get_mut(&file_ptr)
+    }
+    fn get_file_host_obj_mut(
+        &mut self,
+        mem: &mut Mem,
+        file_ptr: MutPtr<FILE>,
+    ) -> &mut FILEHostObject {
+        self.try_get_file_host_obj_mut(mem, file_ptr)
+            .expect("FILE pointer must be validated by libc entry point")
     }
     pub(crate) fn try_acquire_file_object_lock(
         &mut self,
@@ -95,24 +108,28 @@ impl State {
     }
 }
 
-fn _touchHLE_check_file_object_lock(env: &mut Environment, file_ptr: MutPtr<FILE>) {
-    let FILEHostObject {
+fn _touchHLE_check_file_object_lock(env: &mut Environment, file_ptr: MutPtr<FILE>) -> bool {
+    let Some(FILEHostObject {
         lock_count,
         owning_thread,
         ..
-    } = env
-        .libc_state
-        .stdio
-        .get_file_host_obj_mut(&mut env.mem, file_ptr);
+    }) = env.libc_state.stdio.try_get_file_host_obj_mut(&mut env.mem, file_ptr) else {
+        set_errno(env, EFAULT);
+        return false;
+    };
     // Technically, stdio should use same locking mechanism as `flockfile`.
     // Practically, we don't need that as we are single host threaded.
     //
     // Still, an app can call a stdio function with currently
     // `flockfile`-locked FILE object from another thread.
     // TODO: handle indirect locking
-    assert!(
-        (owning_thread.is_none() && *lock_count == 0) || *owning_thread == Some(env.current_thread)
-    );
+    if !((owning_thread.is_none() && *lock_count == 0)
+        || *owning_thread == Some(env.current_thread))
+    {
+        set_errno(env, EBUSY);
+        return false;
+    }
+    true
 }
 
 #[allow(non_camel_case_types)]
@@ -183,7 +200,7 @@ fn fread(
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    _touchHLE_check_file_object_lock(env, file_ptr);
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return 0; }
 
     if item_size == 0 {
         return 0;
@@ -192,7 +209,14 @@ fn fread(
     // Yes, the item_size/n_items split doesn't mean anything. The C standard
     // really does expect you to just multiply and divide like this, with no
     // attempt being made to ensure a whole number are read or written!
-    let mut total_size = item_size.checked_mul(n_items).unwrap();
+    let Some(mut total_size) = item_size.checked_mul(n_items) else {
+        set_errno(env, EOVERFLOW);
+        return 0;
+    };
+    if total_size > 0 && !env.mem.is_valid_guest_range(buffer.cast(), total_size) {
+        set_errno(env, EFAULT);
+        return 0;
+    }
     let FILEHostObject {
         ref mut pushbacks, ..
     } = env
@@ -205,9 +229,10 @@ fn fread(
 
         _ = &pushbacks[offset..].reverse();
         let to_copy: GuestUSize = to_copy.try_into().unwrap();
-        env.mem
-            .copy_to_guest(buffer.cast(), &pushbacks[offset..])
-            .expect("fread pushback destination is outside guest memory");
+        if env.mem.copy_to_guest(buffer.cast(), &pushbacks[offset..]).is_err() {
+            set_errno(env, EFAULT);
+            return already_read / item_size;
+        }
         pushbacks.truncate(offset);
 
         if total_size == to_copy {
@@ -303,9 +328,17 @@ fn fgets(
     size: GuestUSize,
     stream: MutPtr<FILE>,
 ) -> MutPtr<u8> {
+    if size == 0 {
+        set_errno(env, EINVAL);
+        return Ptr::null();
+    }
+    if str.is_null() || !env.mem.is_valid_guest_range(str.cast_void(), size) {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    }
     let mut read = 0;
     let mut tmp = str;
-    while read < size && fread(env, tmp.cast(), 1, 1, stream) != 0 {
+    while read < size - 1 && fread(env, tmp.cast(), 1, 1, stream) != 0 {
         tmp += 1;
         read += 1;
         if env.mem.read(tmp - 1) == b'\n' {
@@ -365,17 +398,26 @@ fn fwrite(
         return 0;
     }
 
-    _touchHLE_check_file_object_lock(env, file_ptr);
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return 0; }
     let FILE { fd } = env.mem.read(file_ptr);
 
-    let total_size = item_size.checked_mul(n_items).unwrap();
+    let Some(total_size) = item_size.checked_mul(n_items) else {
+        set_errno(env, EOVERFLOW);
+        return 0;
+    };
+    if !env.mem.is_valid_guest_range(buffer, total_size) {
+        set_errno(env, EFAULT);
+        return 0;
+    }
 
     // TODO: Refactor, use traits instead of this hack
     match fd {
         STDOUT_FILENO => {
             let mut buffer_bytes = vec![0; total_size as usize];
-            env.mem.copy_from_guest(buffer, &mut buffer_bytes)
-                .expect("fwrite source is outside guest memory");
+            if env.mem.copy_from_guest(buffer, &mut buffer_bytes).is_err() {
+                set_errno(env, EFAULT);
+                return 0;
+            }
             match std::io::stdout().write(&buffer_bytes) {
                 Ok(bytes_written) => (bytes_written / (item_size as usize)) as GuestUSize,
                 Err(_err) => 0,
@@ -593,15 +635,16 @@ fn remove(env: &mut Environment, path: ConstPtr<u8>) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    if Ptr::is_null(path) {
-        // TODO: set errno
-        log!("remove({:?}) => -1, attempted to remove null", path);
+    if path.is_null() {
+        set_errno(env, EFAULT);
         return -1;
     }
+    let Ok(path_string) = env.mem.cstr_at_utf8_owned(path) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
 
-    match env
-        .fs
-        .remove(GuestPath::new(&env.mem.cstr_at_utf8_owned(path).unwrap()))
+    match env.fs.remove(GuestPath::new(&path_string))
     {
         Ok(()) => {
             log_dbg!("remove({:?}) => 0", path);
