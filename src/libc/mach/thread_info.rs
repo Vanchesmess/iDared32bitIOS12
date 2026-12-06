@@ -114,7 +114,9 @@ fn thread_info(
                         match thread.blocked_by {
                             ThreadBlock::NotBlocked => TH_STATE_RUNNING,
                             ThreadBlock::Suspended(count, _) => {
-                                assert!(count > 0);
+                                if count == 0 {
+                                    return KERN_INVALID_ARGUMENT;
+                                }
                                 TH_STATE_WAITING
                             }
                             _ => TH_STATE_WAITING,
