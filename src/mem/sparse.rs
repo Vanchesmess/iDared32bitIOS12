@@ -151,7 +151,8 @@ impl SparsePageStore {
             )
         };
         self.copy_from_guest(addr, output)?;
-        Some(unsafe { value.assume_init() })
+        // SafeRead decodes copied bytes, including normalization for bool.
+        Some(unsafe { T::read_from_guest_bytes(output.as_ptr()) })
     }
 
     /// Write a scalar or guest pointer without exposing page storage.
@@ -291,6 +292,15 @@ mod tests {
         memory.memmove(0x1000, 0x1011, (length - 17) as u32).unwrap();
         memory.copy_from_guest(0x1000, &mut output).unwrap();
         assert_eq!(output, expected);
+    }
+
+    #[test]
+    fn typed_bool_reads_normalize_noncanonical_guest_values() {
+        let mut memory = SparsePageStore::new();
+        memory.copy_to_guest(0x3000, &[0xff]).unwrap();
+        assert_eq!(memory.read::<bool>(0x3000), Some(true));
+        memory.copy_to_guest(0x3000, &[0]).unwrap();
+        assert_eq!(memory.read::<bool>(0x3000), Some(false));
     }
 
     #[test]
