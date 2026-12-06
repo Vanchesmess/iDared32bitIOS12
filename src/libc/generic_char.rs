@@ -407,7 +407,10 @@ impl<T: Copy + Default + Eq + Ord + SafeRead + Debug> GenericChar<T> {
         let Some(source) = Self::read_c_string(env, src) else { set_errno(env, EFAULT); return 0; };
         let Ok(source_len) = GuestUSize::try_from(source.len()) else { set_errno(env, EOVERFLOW); return 0; };
         if size == 0 { return source_len; }
-        if !env.mem.is_valid_guest_range(dst.cast_const().cast_void(), size.checked_mul(guest_size_of::<T>()).unwrap_or(GuestUSize::MAX)) {
+        let Some(bytes) = size.checked_mul(guest_size_of::<T>()) else {
+            set_errno(env, EOVERFLOW); return 0;
+        };
+        if !env.mem.is_valid_guest_range(dst.cast_const().cast_void(), bytes) {
             set_errno(env, EFAULT); return 0;
         }
         let count = source.len().min(usize::try_from(size - 1).unwrap_or(usize::MAX));
