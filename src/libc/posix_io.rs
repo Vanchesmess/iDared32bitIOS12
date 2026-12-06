@@ -19,7 +19,8 @@ use crate::libc::errno::{
 use crate::libc::sys::socket::close_socket;
 use crate::libc::unistd::pid_t;
 use crate::mem::{
-    ConstPtr, ConstVoidPtr, GuestISize, GuestUSize, MutPtr, MutVoidPtr, Ptr, SafeRead,
+    guest_size_of, ConstPtr, ConstVoidPtr, GuestISize, GuestUSize, MutPtr, MutVoidPtr, Ptr,
+    SafeRead,
 };
 use crate::Environment;
 use pipe::PipeEnd;
@@ -265,8 +266,10 @@ pub fn read(
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    if buffer.is_null() {
-        // TODO: set errno to EFAULT
+    if size != 0
+        && !env.mem.is_valid_guest_range(buffer.cast(), size)
+    {
+        set_errno(env, EFAULT);
         return -1;
     }
 
@@ -287,7 +290,10 @@ pub fn read(
     let mut buffer_copy = vec![0; size as usize];
     match file.file.read(&mut buffer_copy) {
         Ok(bytes_read) => {
-            env.mem.copy_to_guest(buffer.cast(), &buffer_copy[..bytes_read]).unwrap();
+            if env.mem.copy_to_guest(buffer.cast(), &buffer_copy[..bytes_read]).is_none() {
+                set_errno(env, EFAULT);
+                return -1;
+            }
             if bytes_read == 0 && size != 0 {
                 // need to set EOF
                 file.reached_eof = true;
@@ -409,19 +415,27 @@ pub fn write(
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    // TODO: error handling for unknown fd?
-    let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
+    let Some(file) = env.libc_state.posix_io.file_for_fd(fd) else {
+        set_errno(env, EBADF);
+        return -1;
+    };
 
-    if buffer.is_null() {
-        assert_eq!(size, 0);
+    if size == 0 {
         return 0;
+    }
+    if !env.mem.is_valid_guest_range(buffer.cast(), size) {
+        set_errno(env, EFAULT);
+        return -1;
     }
     if matches!(file.file, GuestFile::Pipe(_)) {
         return write_pipe(env, fd, buffer, size);
     }
 
     let mut buffer_copy = vec![0; size as usize];
-    env.mem.copy_from_guest(buffer.cast(), &mut buffer_copy).unwrap();
+    if env.mem.copy_from_guest(buffer.cast(), &mut buffer_copy).is_none() {
+        set_errno(env, EFAULT);
+        return -1;
+    }
     match file.file.write(&buffer_copy) {
         Ok(bytes_written) => {
             if bytes_written < buffer_copy.len() {
@@ -721,7 +735,10 @@ pub fn getcwd(env: &mut Environment, buf_ptr: MutPtr<u8>, buf_size: GuestUSize) 
     let mut output = Vec::with_capacity(res_size as usize);
     output.extend_from_slice(working_directory);
     output.push(b'\0');
-    env.mem.copy_to_guest(buf_ptr.cast(), &output).unwrap();
+    if env.mem.copy_to_guest(buf_ptr.cast(), &output).is_none() {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    }
 
     log_dbg!(
         "getcwd({:?}, {:#x}) => {:?}, wrote {:?} ({:#x} bytes)",
@@ -998,6 +1015,13 @@ fn find_or_create_fd(env: &mut Environment, host_object: PosixFileHostObject) ->
 
 fn pipe(env: &mut Environment, fds: MutPtr<FileDescriptor>) -> i32 {
     set_errno(env, 0);
+    if !env.mem.is_valid_guest_range(
+        fds.cast_const().cast_void(),
+        2 * guest_size_of::<FileDescriptor>(),
+    ) {
+        set_errno(env, EFAULT);
+        return -1;
+    }
     let (read_end, write_end) = PipeEnd::new_pair();
     let host_object = |file, status_flags| PosixFileHostObject {
         file,
@@ -1008,8 +1032,12 @@ fn pipe(env: &mut Environment, fds: MutPtr<FileDescriptor>) -> i32 {
     };
     let read_fd = find_or_create_fd(env, host_object(GuestFile::Pipe(read_end), O_RDONLY));
     let write_fd = find_or_create_fd(env, host_object(GuestFile::Pipe(write_end), O_WRONLY));
-    env.mem.write(fds, read_fd);
-    env.mem.write(fds + 1, write_fd);
+    if env.mem.try_write(fds, read_fd).is_none()
+        || env.mem.try_write(fds + 1, write_fd).is_none()
+    {
+        set_errno(env, EFAULT);
+        return -1;
+    }
     log_dbg!("pipe({:?}) => 0, fds {} and {}", fds, read_fd, write_fd);
     0
 }
@@ -1033,7 +1061,10 @@ fn read_pipe(
         };
         match result {
             (_, Ok(count)) => {
-                env.mem.copy_to_guest(buffer.cast(), &buffer_copy[..count]).unwrap();
+                if env.mem.copy_to_guest(buffer.cast(), &buffer_copy[..count]).is_none() {
+                    set_errno(env, EFAULT);
+                    return -1;
+                }
                 return count.try_into().unwrap();
             }
             (true, Err(e)) if e.kind() == ErrorKind::WouldBlock => {
@@ -1055,7 +1086,10 @@ fn write_pipe(
     size: GuestUSize,
 ) -> GuestISize {
     let mut input_copy = vec![0; size as usize];
-    env.mem.copy_from_guest(buffer.cast(), &mut input_copy).unwrap();
+    if env.mem.copy_from_guest(buffer.cast(), &mut input_copy).is_none() {
+        set_errno(env, EFAULT);
+        return -1;
+    }
     let mut written = 0;
     loop {
         let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
