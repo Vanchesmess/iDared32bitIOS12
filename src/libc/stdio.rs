@@ -142,13 +142,14 @@ fn fopen(env: &mut Environment, filename: ConstPtr<u8>, mode: ConstPtr<u8>) -> M
     // even though that's not a real flag. The one thing that is required is for
     // a known basic mode (r/w/a) to come first.
 
-    let mode = env.mem.cstr_at_owned(mode);
+    let Some(mode) = env.mem.try_cstr_at_owned(mode) else {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    };
     let mode = mode.as_slice();
     let [basic_mode @ (b'r' | b'w' | b'a'), flags @ ..] = mode else {
-        panic!(
-            "Unexpected or missing fopen() mode first character: {:?}",
-            mode.first()
-        );
+        set_errno(env, EINVAL);
+        return Ptr::null();
     };
     let mut plus = false;
     for &flag in flags {
@@ -359,10 +360,17 @@ fn fputs(env: &mut Environment, str: ConstPtr<u8>, stream: MutPtr<FILE>) -> i32 
     set_errno(env, 0);
 
     // TODO: this function doesn't set errno or return EOF yet
-    let str_len = strlen(env, str);
+    let Some(bytes) = env.mem.try_cstr_at_owned(str) else {
+        set_errno(env, EFAULT);
+        return EOF;
+    };
+    let Ok(str_len) = GuestUSize::try_from(bytes.len()) else {
+        set_errno(env, EOVERFLOW);
+        return EOF;
+    };
     fwrite(env, str.cast(), str_len, 1, stream)
         .try_into()
-        .unwrap()
+        .unwrap_or(EOF)
 }
 
 fn fputc(env: &mut Environment, c: i32, stream: MutPtr<FILE>) -> i32 {
@@ -639,7 +647,7 @@ fn remove(env: &mut Environment, path: ConstPtr<u8>) -> i32 {
         set_errno(env, EFAULT);
         return -1;
     }
-    let Ok(path_string) = env.mem.cstr_at_utf8_owned(path) else {
+    let Some(path_string) = env.mem.try_cstr_at_utf8_owned(path) else {
         set_errno(env, EFAULT);
         return -1;
     };
