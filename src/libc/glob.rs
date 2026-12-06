@@ -45,7 +45,7 @@ fn glob(
     err_func: GuestFunction,
     pglob: MutPtr<glob_t>,
 ) -> i32 {
-    let pattern_str = env.mem.cstr_at_utf8(pattern);
+    let pattern_str = env.mem.cstr_at_utf8_owned(pattern);
     log_dbg!(
         "glob({:?}, {}, {:?}, {:?})",
         pattern_str,
@@ -63,7 +63,7 @@ fn glob(
     // TODO: support other flags
     assert!(flags & !(GLOB_DOOFFS | GLOB_NOSORT | GLOB_NOESCAPE) == 0);
 
-    let pattern_str = pattern_str.unwrap().to_owned();
+    let pattern_str = pattern_str.unwrap();
     assert!(!pattern_str.contains('\\')); // TODO
 
     // TODO: account for non-global patterns
@@ -98,14 +98,12 @@ fn glob(
             let size = dir_len + 1 + name_len + 1;
 
             let buf = env.mem.calloc(size).cast::<u8>();
-            env.mem
-                .bytes_at_mut(buf, dir_len)
-                .copy_from_slice(directory.as_bytes());
-            env.mem.bytes_at_mut(buf + dir_len, 1).copy_from_slice(b"/");
-            let name_bytes = env.mem.bytes_at(name_c_str, name_len).to_vec();
-            env.mem
-                .bytes_at_mut(buf + dir_len + 1, name_len)
-                .copy_from_slice(&name_bytes);
+            let name_bytes = env.mem.cstr_at_owned(name_c_str);
+            let mut path_bytes = Vec::with_capacity(size as usize - 1);
+            path_bytes.extend_from_slice(directory.as_bytes());
+            path_bytes.push(b'/');
+            path_bytes.extend_from_slice(&name_bytes);
+            env.mem.copy_to_guest(buf.cast(), &path_bytes).unwrap();
 
             tmp_vec.push(buf);
         }
