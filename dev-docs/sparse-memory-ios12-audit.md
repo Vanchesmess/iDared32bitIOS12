@@ -964,3 +964,15 @@ The Mach VM entry points no longer use assertions or `unwrap()` for ordinary gue
 - The implementation uses `KERN_INVALID_ARGUMENT` (4), `KERN_INVALID_ADDRESS` (1), and `KERN_NO_SPACE` (3) for the corresponding error classes.
 
 This is a source-level change only; it has not been compiled or exercised on-device. It does not address the separate 4 GiB contiguous-memory reservation failure: production `Mem::new()` still uses contiguous backing.
+
+## Heap and malloc-family exhaustion follow-up
+
+Guest heap exhaustion is now propagated as an allocation failure rather than a Rust panic:
+
+- `HeapAllocator::new` tolerates failure to reserve its initial backing chunk, leaving an empty heap that can still attempt later growth.
+- Heap growth returns a success flag. If the VM allocator cannot provide another chunk, small allocations return `None` instead of calling `expect()`.
+- `Mem::alloc_in_heap` and `Mem::valloc` translate allocation failure to a null guest pointer; `Mem::calloc` avoids touching memory after a failed allocation.
+- `Mem::realloc_in_heap` checks the replacement pointer before copying or freeing. On allocation failure it returns null and leaves the original allocation intact.
+- The libc `malloc`, `calloc`, `valloc`, and nonzero-size `realloc` wrappers set `errno` to `ENOMEM` when allocation fails. `calloc` multiplication overflow continues to report `EOVERFLOW`.
+
+Two allocator tests cover heap-growth exhaustion and failure to obtain the initial heap chunk. These tests are added but have not been compiled or run in this environment. Host-side allocation failures inside Rust collection growth (for example, `Vec`/tree/hash-map metadata allocation) are not comprehensively made recoverable; this pass addresses guest VM-space exhaustion.
