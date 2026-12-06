@@ -820,3 +820,23 @@ This remains a name-based direct-call audit. It does not establish safety of ret
 The top-level runtime/loader support files stack, dyld, bundle, fs, fs/bundle, image, font, window, debug, and GDB were scanned for direct calls to the legacy borrowed-slice, borrowed-string, and raw-pointer Mem accessors. No direct matches were found in these inspected files.
 
 This scan is limited to direct uses of the named Mem methods in the listed files; it does not establish the absence of pointer retention through other abstractions. No build or runtime tests were run. Production Mem::new() remains contiguous.
+
+
+### Guest boolean decoding safety correction
+
+A review of the generic scalar read path found that `bool` had been marked
+`SafeRead` on the assumption that guest values are always canonical 0 or 1.
+That assumption is not a Rust validity guarantee: constructing a Rust
+`bool` from any other byte is undefined behavior. Guest memory must be treated
+as untrusted, even when the guest ABI normally emits canonical booleans.
+
+`SafeRead` now provides a byte-decoding hook. Its default implementation
+retains the existing bit-preserving behavior for integer, floating-point, and
+guest-pointer types whose bit patterns are all valid; the `bool`
+implementation normalizes any non-zero guest byte to `true`. Both contiguous
+and sparse scalar-read paths use the hook. Regression tests cover non-canonical
+`0xff` and canonical zero values in sparse memory.
+
+This is a source-level safety correction. No Rust compilation or device
+runtime test has been performed here. The production constructor still selects
+contiguous backing, and the iOS 12 4 GiB reservation failure remains unresolved.
