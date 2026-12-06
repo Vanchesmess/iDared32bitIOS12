@@ -911,3 +911,19 @@ The initial sparse write implementation could allocate pages as it traversed a r
 The FFI follow-up also checked the guest-pointer retention model in `pthread_key_t` TLS maps, `mmap` allocation bookkeeping, Objective-C block helpers, and AudioUnit render-callback setup. The reviewed state retains guest addresses/function tokens rather than host pointers into guest memory. AudioUnit render buffers are allocated in guest memory for the duration of the guest callback; this review did not validate callback reentrancy or all error paths.
 
 These are source-level changes and inspection only. No allocator-failure injection test, Rust compilation, unit-test run, or device build has been performed. Sparse backing remains test-only and is not enabled in production.
+
+## Guest allocator arithmetic and libc error-path follow-up
+
+A focused review of `src/mem/allocator.rs`, `src/mem.rs`, `src/libc/stdlib.rs`, `src/libc/sys/mman.rs`, and `src/libc/errno.rs` found unchecked size-rounding paths:
+
+- Heap allocation alignment used ordinary `u32` addition and could overflow for very large requests. Alignment now uses checked arithmetic and returns `None` on overflow.
+- VM allocation rounded sizes with `next_multiple_of`, which could panic for zero or overflowing sizes. It now rejects zero and uses checked page-rounding, returning `VMAllocError::NoSpace` when rounding cannot be represented.
+- `valloc` now rejects zero and uses the checked heap alignment helper.
+- `calloc` previously unwrapped `count * size`; it now returns a null guest pointer and sets `EOVERFLOW` on multiplication overflow.
+- Added the Darwin `ENOMEM` errno constant and strerror text.
+- `mmap` now rejects zero-length and non-zero-offset requests with `EINVAL`, returns null with `ENOMEM` when VM allocation fails, and reports `EINVAL` for a failed `MAP_FIXED` request rather than unwrapping the allocator error.
+- Added allocator unit tests for zero-size VM allocations and heap/VM rounding overflow.
+
+Remaining allocator concerns: `munmap` still asserts that the supplied address and length exactly match a tracked mapping rather than returning a POSIX error for invalid or partial ranges; file-backed `mmap` still has assertion-based error handling for seek/read failures. Heap growth still contains panic-based exhaustion handling. These are separate compatibility/error-path tasks.
+
+No Rust compiler or test runner was available in this environment. The new tests are committed but have not been executed. This remains a source-level change only; production memory backing remains contiguous.
