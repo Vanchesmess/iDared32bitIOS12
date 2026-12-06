@@ -893,41 +893,73 @@ fn fcvt(
     decpt: MutPtr<i32>,
     sign: MutPtr<i32>,
 ) -> MutPtr<u8> {
+    set_errno(env, 0);
     log_dbg!("fcvt({}, {}, {:?}, {:?})", value, ndigit, decpt, sign);
-    assert!(ndigit > 0);
-    let fcvt_buf = *env.libc_state.stdlib.fcvt_buf.get_or_insert_with(|| {
-        // TODO: 64 is arbitrary chosen
-        env.mem.alloc(64).cast()
-    });
-    env.mem
-        .write(sign, if value.is_sign_negative() { 1 } else { 0 });
-    if value == 0.0 {
-        let ndigit_size = ndigit as GuestUSize;
-        assert!(ndigit_size < 64); // TODO
-        env.mem.write(decpt, 0);
-        env.mem.fill_guest(fcvt_buf.cast(), ndigit_size, b'0').unwrap();
-        env.mem.write(fcvt_buf + ndigit_size, b'\0');
-        return fcvt_buf;
+
+    if decpt.is_null()
+        || sign.is_null()
+        || !env.mem.is_valid_guest_range(decpt.cast_const().cast_void(), crate::mem::guest_size_of::<i32>())
+        || !env.mem.is_valid_guest_range(sign.cast_const().cast_void(), crate::mem::guest_size_of::<i32>())
+    {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    }
+    // The implementation uses a fixed 64-byte per-environment result buffer.
+    if ndigit < 0 || ndigit >= 63 || !value.is_finite() {
+        set_errno(env, EINVAL);
+        return Ptr::null();
     }
 
     let mut formatted = format!("{:.1$}", value.abs(), ndigit as usize);
-    assert!(formatted.contains('.'));
-    assert!(formatted.len() < 64); // TODO
-
-    let dot_idx = formatted.find('.').unwrap();
+    let Some(dot_idx) = formatted.find('.') else {
+        set_errno(env, EOVERFLOW);
+        return Ptr::null();
+    };
     formatted.remove(dot_idx);
-
     let leading_zeros_trimmed = formatted.trim_start_matches('0');
     let leading_zeros_idx = formatted.len() - leading_zeros_trimmed.len();
+    let digits = if leading_zeros_trimmed.is_empty() {
+        "0"
+    } else {
+        leading_zeros_trimmed
+    };
+    let Ok(len) = GuestUSize::try_from(digits.len()) else {
+        set_errno(env, EOVERFLOW);
+        return Ptr::null();
+    };
+    let Some(required) = len.checked_add(1) else {
+        set_errno(env, EOVERFLOW);
+        return Ptr::null();
+    };
+    if required > 64 {
+        set_errno(env, EOVERFLOW);
+        return Ptr::null();
+    }
 
-    env.mem
-        .write(decpt, dot_idx as i32 - leading_zeros_idx as i32);
+    let mut buffer = env.libc_state.stdlib.fcvt_buf.unwrap_or_else(Ptr::null);
+    if buffer.is_null() {
+        buffer = env.mem.alloc(64).cast();
+        if buffer.is_null() {
+            set_errno(env, ENOMEM);
+            return Ptr::null();
+        }
+        env.libc_state.stdlib.fcvt_buf = Some(buffer);
+    }
 
-    let len = leading_zeros_trimmed.len().try_into().unwrap();
-    env.mem.copy_to_guest(fcvt_buf.cast_void(), leading_zeros_trimmed.as_bytes()).unwrap();
-    env.mem.write(fcvt_buf + len, b'\0');
-
-    fcvt_buf
+    let decimal_position = if value == 0.0 {
+        0
+    } else {
+        dot_idx as i32 - leading_zeros_idx as i32
+    };
+    if env.mem.try_write(sign, if value.is_sign_negative() { 1 } else { 0 }).is_none()
+        || env.mem.try_write(decpt, decimal_position).is_none()
+        || env.mem.copy_to_guest(buffer.cast_void(), digits.as_bytes()).is_none()
+        || env.mem.try_write(buffer + len, b'\\0').is_none()
+    {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    }
+    buffer
 }
 
 /// Replaces the `X`s at the end of `template` to make the name of a file
