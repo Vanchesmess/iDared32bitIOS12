@@ -1361,3 +1361,11 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - This avoids passing the internal `IMP::Host` enum through the guest ABI, where only a raw guest function pointer is representable.
 - Guest implementations continue to return their original guest IMP unchanged.
 - Static source review only; compilation and runtime validation remain pending.
+
+
+## Objective-C class-method lookup
+
+- Added and exported `class_getClassMethod()`.
+- It resolves the class object's metaclass and reuses the hardened `class_getInstanceMethod()` superclass traversal, so inherited class methods are found through the metaclass chain.
+- Nil classes naturally return NULL through `object_getClass()` and the existing instance-method lookup.
+- Static source review only; compilation and device behavior remain unverified.

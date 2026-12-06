@@ -11,6 +11,7 @@
 //! - [[objc explain]: Classes and metaclasses](http://www.sealiesoftware.com/blog/archive/2009/04/14/objc_explain_Classes_and_metaclasses.html), especially [the PDF diagram](http://www.sealiesoftware.com/blog/class%20diagram.pdf)
 
 use super::methods::Method;
+use super::objects::object_getClass;
 use super::properties::IVar;
 use super::{
     id, ivar_list_t, method_list_t, method_t, nil, objc_object, AnyHostObject, HostIMP, HostObject,
@@ -1396,6 +1397,16 @@ pub(super) fn class_replaceMethod(
         guest_imp => guest_imp,
     };
     result
+}
+
+/// Looks up a class method by searching the class object's metaclass chain.
+pub(super) fn class_getClassMethod(
+    env: &mut Environment,
+    cls: Class,
+    name: SEL,
+) -> MutPtr<method_t> {
+    let metaclass = object_getClass(env, cls);
+    class_getInstanceMethod(env, metaclass, name)
 }
 
 pub(super) fn class_getInstanceMethod(
