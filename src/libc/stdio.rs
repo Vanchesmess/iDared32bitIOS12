@@ -270,13 +270,19 @@ fn fgetc(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
         .get_file_host_obj_mut(&mut env.mem, file_ptr);
     if let Some(pushback) = pushbacks.pop() {
         let new_offset = posix_io::lseek(env, fd, 1, SEEK_CUR);
-        assert!(new_offset > 0); // TODO: handle error
+        if new_offset == -1 {
+            return EOF;
+        }
         return pushback.into();
     }
 
     let buffer = env.mem.alloc(1);
+    if buffer.is_null() {
+        set_errno(env, crate::libc::errno::ENOMEM);
+        return EOF;
+    }
 
-    match posix_io::read(env, fd, buffer, 1) {
+    let result = match posix_io::read(env, fd, buffer, 1) {
         -1 => EOF,
         bytes_read => {
             let bytes_read: GuestUSize = bytes_read.try_into().unwrap();
@@ -284,10 +290,12 @@ fn fgetc(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
                 EOF
             } else {
                 let buf: MutPtr<u8> = buffer.cast();
-                env.mem.read(buf) as i32
+                env.mem.try_read(buf).map(i32::from).unwrap_or(EOF)
             }
         }
-    }
+    };
+    env.mem.free(buffer);
+    result
 }
 
 fn getc(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
@@ -303,21 +311,28 @@ fn __srget(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
 }
 
 fn ungetc(env: &mut Environment, c: i32, file_ptr: MutPtr<FILE>) -> i32 {
-    assert!(c != EOF); // TODO
+    if !(0..=255).contains(&c) {
+        set_errno(env, EINVAL);
+        return EOF;
+    }
     if !_touchHLE_check_file_object_lock(env, file_ptr) { return EOF; }
     let FILE { fd } = env.mem.read(file_ptr);
     let curr_offset = posix_io::lseek(env, fd, 0, SEEK_CUR);
-    assert!(curr_offset > 0);
+    if curr_offset <= 0 {
+        return EOF;
+    }
     // Note: successful seeking clears EOF indicator
     let new_offset = posix_io::lseek(env, fd, -1, SEEK_CUR);
-    assert!(new_offset >= 0); // TODO: handle error
+    if new_offset < 0 {
+        return EOF;
+    }
     let FILEHostObject {
         ref mut pushbacks, ..
     } = env
         .libc_state
         .stdio
         .get_file_host_obj_mut(&mut env.mem, file_ptr);
-    pushbacks.push(c.try_into().unwrap());
+    pushbacks.push(c as u8);
     log_dbg!("ungetc pushbacks: {:?}", pushbacks);
     c
 }
@@ -734,42 +749,49 @@ fn fileno(env: &mut Environment, file_ptr: MutPtr<FILE>) -> posix_io::FileDescri
 }
 
 fn flockfile(env: &mut Environment, file_ptr: MutPtr<FILE>) {
-    if !_touchHLE_check_file_object_lock(env, file_ptr) { return; }
-    let FILEHostObject {
-        ref mut lock_count,
-        ref mut owning_thread,
+    let Some(FILEHostObject {
+        lock_count,
+        owning_thread,
         ..
-    } = env
-        .libc_state
-        .stdio
-        .get_file_host_obj_mut(&mut env.mem, file_ptr);
+    }) = env.libc_state.stdio.try_get_file_host_obj_mut(&mut env.mem, file_ptr) else {
+        set_errno(env, EFAULT);
+        return;
+    };
     match owning_thread {
         Some(thread_id) if *thread_id != env.current_thread => {
             env.yield_thread(ThreadBlock::FileObjectLock(file_ptr));
         }
         _ => {
-            *lock_count = lock_count.checked_add(1).unwrap();
-            *owning_thread = Some(env.current_thread);
+            if let Some(next) = lock_count.checked_add(1) {
+                *lock_count = next;
+                *owning_thread = Some(env.current_thread);
+            } else {
+                set_errno(env, EOVERFLOW);
+            }
         }
     }
 }
 
 fn ftrylockfile(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
-    if !_touchHLE_check_file_object_lock(env, file_ptr) { return EFAULT; }
-    let FILEHostObject {
-        ref mut lock_count,
-        ref mut owning_thread,
+    let Some(FILEHostObject {
+        lock_count,
+        owning_thread,
         ..
-    } = env
-        .libc_state
-        .stdio
-        .get_file_host_obj_mut(&mut env.mem, file_ptr);
+    }) = env.libc_state.stdio.try_get_file_host_obj_mut(&mut env.mem, file_ptr) else {
+        set_errno(env, EFAULT);
+        return EFAULT;
+    };
     match owning_thread {
         Some(thread_id) if *thread_id != env.current_thread => EBUSY,
         _ => {
-            *lock_count = lock_count.checked_add(1).unwrap();
-            *owning_thread = Some(env.current_thread);
-            0
+            if let Some(next) = lock_count.checked_add(1) {
+                *lock_count = next;
+                *owning_thread = Some(env.current_thread);
+                0
+            } else {
+                set_errno(env, EOVERFLOW);
+                EFAULT
+            }
         }
     }
 }
