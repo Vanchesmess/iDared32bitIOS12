@@ -20,7 +20,9 @@
 /// Usage: `check_magic!(env, some_ptr, 0xABAD1DEA);`
 macro_rules! check_magic {
     ($env:ident, $object:ident, $expected:ident) => {
-        let actual = $env.mem.read($object.cast::<u32>());
+        let Some(actual) = $env.mem.try_read($object.cast::<u32>()) else {
+            return $crate::libc::errno::EINVAL;
+        };
         if actual != $expected {
             log!("Warning: failed magic number check for pthread object at {:?}: expected {:#x}, got {:#x}", $object, $expected, actual);
             return $crate::libc::errno::EINVAL;
