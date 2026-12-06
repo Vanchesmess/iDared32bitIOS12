@@ -726,3 +726,13 @@ A further branch-head pass inspected the following files for direct uses of the 
 - UIKit event and touch implementations.
 
 No matching live direct accessor calls were found in these files. This pass is still a name-based, targeted source audit: it does not prove that no guest pointer is retained through another API shape, nor does it replace a complete repository-wide inventory and lifetime analysis. Production `Mem::new()` therefore remains on contiguous backing.
+
+### Core Animation and UIKit controls/controller follow-up audit
+
+The next source pass inspected these branch-head files for direct legacy `Mem` accessor calls:
+
+- Core Animation animation, display-link, EAGL-layer, media-timing, scroll-layer, transaction, and transform support; Core Graphics layer support.
+- UIKit button, segmented-control, slider, switch, and text-field implementations.
+- UIKit table-view and text-view implementations, windows, base view controllers, navigation controllers, and tab-bar controllers.
+
+No direct calls to the legacy accessor names were found in these files. A secondary textual scan of the larger animation, table/text view, and controller files also found no `GuestUSize`/`GuestPtr`, raw-pointer conversion, `from_raw_parts`, or `transmute` references. This narrows the likely guest-memory exposure in these wrappers, but it is not a proof of pointer safety: Objective-C object state and indirect helper calls still require a full call-graph and retained-lifetime review. Production backing remains contiguous.
