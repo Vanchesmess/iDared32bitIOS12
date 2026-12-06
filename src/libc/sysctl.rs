@@ -225,7 +225,7 @@ fn sysctlbyname(
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let name_str = env.mem.cstr_at_utf8(name).unwrap();
+    let name_str = env.mem.cstr_at_utf8_owned(name).unwrap();
     log_dbg!(
         "sysctlbyname({:?}, {:?}, {:?}, {:?}, {:x})",
         name_str,
@@ -237,8 +237,8 @@ fn sysctlbyname(
     sysctl_generic(
         env,
         |env| {
-            let name_str = env.mem.cstr_at_utf8(name).unwrap();
-            let Some((name_str, val)) = STRING_MAP.get_key_value(name_str) else {
+            let name_str = env.mem.cstr_at_utf8_owned(name).unwrap();
+            let Some((name_str, val)) = STRING_MAP.get_key_value(name_str.as_str()) else {
                 unimplemented!("Unknown sysctlbyname parameter {name_str}!")
             };
             (name_str, val.clone())
