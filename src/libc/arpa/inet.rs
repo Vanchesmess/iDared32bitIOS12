@@ -5,6 +5,7 @@
  */
 //! `arpa/inet.h` (Internet address manipulation routines)
 
+use crate::libc::errno::{set_errno, EINVAL};
 use crate::libc::netdb::socklen_t;
 use crate::libc::sys::socket::AF_INET;
 use crate::mem::{ConstPtr, ConstVoidPtr, GuestUSize, MutPtr, MutVoidPtr, SafeRead};
@@ -25,28 +26,32 @@ struct in_addr {
 unsafe impl SafeRead for in_addr {}
 
 fn inet_addr(env: &mut Environment, str: ConstPtr<u8>) -> in_addr_t {
-    let inet_addr_str = env.mem.cstr_at_utf8_owned(str).unwrap();
-    let address: Ipv4Addr = inet_addr_str.parse().unwrap();
+    let Some(inet_addr_str) = env.mem.cstr_at_utf8_owned(str) else {
+        return u32::MAX;
+    };
+    let Ok(address) = inet_addr_str.parse::<Ipv4Addr>() else {
+        return u32::MAX;
+    };
     let res = u32::from_le_bytes(address.octets());
     log_dbg!("inet_addr({:?}) => {}", inet_addr_str, res);
     res
 }
 
 fn inet_aton(env: &mut Environment, cp: ConstPtr<u8>, pin: MutPtr<in_addr>) -> i32 {
-    let str = env.mem.cstr_at_utf8_owned(cp.cast()).unwrap();
+    let Some(str) = env.mem.cstr_at_utf8_owned(cp.cast()) else {
+        return 0;
+    };
     log_dbg!("inet_aton '{}'", str);
-    let tmp: Result<Ipv4Addr, AddrParseError> = str.parse();
-    let address: Ipv4Addr = match tmp {
-        Ok(adr) => adr,
-        Err(_err) => {
-            log_dbg!("inet_aton: '{}' is not a valid IP address", str);
-            return 0;
-        }
+    let Ok(address) = str.parse::<Ipv4Addr>() else {
+        log_dbg!("inet_aton: '{}' is not a valid IP address", str);
+        return 0;
     };
     let addr = in_addr {
         s_addr: u32::from_le_bytes(address.octets()),
     };
-    env.mem.write(pin, addr);
+    if env.mem.try_write(pin, addr).is_none() {
+        return 0;
+    }
     1
 }
 
@@ -57,30 +62,61 @@ fn inet_ntop(
     dst: MutPtr<u8>,
     size: socklen_t,
 ) -> ConstPtr<u8> {
-    assert_eq!(af, AF_INET);
+    if af != AF_INET {
+        set_errno(env, EINVAL);
+        return Ptr::null();
+    }
     let addr_ptr: ConstPtr<in_addr> = src.cast();
-    let addr = env.mem.read(addr_ptr);
+    let Some(addr) = env.mem.try_read(addr_ptr) else {
+        set_errno(env, EINVAL);
+        return Ptr::null();
+    };
     let ipv4_addr = Ipv4Addr::from_bits(u32::from_be(addr.s_addr));
     log_dbg!("inet_ntop: addr = {:?}", ipv4_addr);
     let binding = ipv4_addr.to_string();
     let addr_bytes = binding.as_bytes();
-    let len: GuestUSize = addr_bytes.len().try_into().unwrap();
-    assert!(len < size);
-    env.mem.copy_to_guest(dst.cast_void(), addr_bytes).unwrap();
-    env.mem.write(dst + len, b'\0');
+    let Ok(len) = GuestUSize::try_from(addr_bytes.len()) else {
+        set_errno(env, EINVAL);
+        return Ptr::null();
+    };
+    let Some(write_size) = len.checked_add(1) else {
+        set_errno(env, EINVAL);
+        return Ptr::null();
+    };
+    if write_size > size || !env.mem.is_valid_guest_range(dst.cast(), write_size) {
+        set_errno(env, EINVAL);
+        return Ptr::null();
+    }
+    if env.mem.copy_to_guest(dst.cast_void(), addr_bytes).is_none()
+        || env.mem.try_write(dst + len, b'\0').is_none()
+    {
+        set_errno(env, EINVAL);
+        return Ptr::null();
+    }
     dst.cast_const()
 }
 
 fn inet_pton(env: &mut Environment, af: i32, src: ConstPtr<u8>, dst: MutVoidPtr) -> i32 {
-    assert_eq!(af, AF_INET);
-    let str = env.mem.cstr_at_utf8_owned(src.cast()).unwrap();
+    if af != AF_INET {
+        set_errno(env, EINVAL);
+        return -1;
+    }
+    let Some(str) = env.mem.cstr_at_utf8_owned(src.cast()) else {
+        set_errno(env, EINVAL);
+        return 0;
+    };
     log_dbg!("inet_pton '{}'", str);
-    let address: Ipv4Addr = str.parse().unwrap();
+    let Ok(address) = str.parse::<Ipv4Addr>() else {
+        return 0;
+    };
     let addr = in_addr {
         s_addr: u32::from_le_bytes(address.octets()),
     };
     let addr_ptr: MutPtr<in_addr> = dst.cast();
-    env.mem.write(addr_ptr, addr);
+    if env.mem.try_write(addr_ptr, addr).is_none() {
+        set_errno(env, EINVAL);
+        return -1;
+    }
     1 // address was valid, success
 }
 
