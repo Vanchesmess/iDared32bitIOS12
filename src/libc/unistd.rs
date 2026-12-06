@@ -153,7 +153,7 @@ fn gethostname(env: &mut Environment, name: MutPtr<u8>, namelen: GuestUSize) -> 
         set_errno(env, EINVAL);
         return -1;
     }
-    if name.is_null() || !env.mem.is_valid_guest_range(name.addr(), required) {
+    if name.is_null() || !env.mem.is_valid_guest_range(name.cast_const().cast_void(), required) {
         set_errno(env, EFAULT);
         return -1;
     }
