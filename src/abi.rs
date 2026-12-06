@@ -254,10 +254,11 @@ macro_rules! impl_CallFromHost {
                     write_next_arg(&mut reg_offset, regs, &mut env.mem, ptr);
                     ptr
                 });
-                let old_sp = extend_stack_for_args(
-                    0 $(+ <$P as GuestArg>::REG_COUNT)*,
-                    regs,
+                let required_reg_count = argument_register_count(
+                    reg_offset,
+                    &[$((<$P as GuestArg>::REG_COUNT, <$P as GuestArg>::ALIGNMENT)),*],
                 );
+                let old_sp = extend_stack_for_args(required_reg_count, regs);
                 $(write_next_arg::<$P>(&mut reg_offset, regs, &mut env.mem, args.$p);)*
                 self.call_from_guest(env);
                 let regs = env.cpu.regs_mut(); // reborrow
@@ -303,10 +304,11 @@ macro_rules! impl_CallFromHost {
 
                 assert!(R::SIZE_IN_MEM.is_none()); // pointer return TODO
                 let regs = env.cpu.regs_mut();
-                let _ = extend_stack_for_args(
-                    0 $(+ <$P as GuestArg>::REG_COUNT)*,
-                    regs,
+                let required_reg_count = argument_register_count(
+                    0,
+                    &[$((<$P as GuestArg>::REG_COUNT, <$P as GuestArg>::ALIGNMENT)),*],
                 );
+                let _ = extend_stack_for_args(required_reg_count, regs);
                 let mut reg_offset = 0;
                 $(write_next_arg::<$P>(&mut reg_offset, regs, &mut env.mem, args.$p);)*
 
@@ -349,8 +351,13 @@ impl_CallFromHost!(0 => P0, 1 => P1, 2 => P2, 3 => P3, 4 => P4, 5 => P5, 6 => P6
 
 /// Calling convention translation for a function argument type.
 pub trait GuestArg: std::fmt::Debug + Sized {
-    /// How many registers does this argument type consume?
+    /// How many 32-bit words does this argument type consume?
     const REG_COUNT: usize;
+
+    /// Required alignment, in 32-bit words, of the first argument word.
+    /// This must be a non-zero power of two. AAPCS32 requires double-word
+    /// arguments such as u64 and f64 to start at an even word offset.
+    const ALIGNMENT: usize = 1;
 
     /// Read the argument from registers. Only `&regs[0..Self::REG_COUNT]` may
     /// be accessed.
@@ -369,6 +376,10 @@ fn read_next_arg<T: GuestArg>(
     stack_ptr: ConstPtr<u32>,
     mem: &Mem,
 ) -> T {
+    // Align the next argument in the combined core-register/stack word
+    // sequence, including padding before stack arguments.
+    *reg_offset = align_argument_offset(*reg_offset, T::ALIGNMENT);
+
     // After the fourth register is used, the arguments go on the stack.
     // In some cases the argument is split over both registers and the stack.
 
@@ -389,18 +400,37 @@ fn read_next_arg<T: GuestArg>(
     T::from_regs(fake_regs)
 }
 
-/// Decrements the stack pointer to prepare for calling [write_next_arg]. Pass
-/// the sum of the [GuestArg::REG_COUNT]s for all the arguments to be written,
-/// and this will update the stack pointer if necessary, as well as returning
-/// a copy of the original stack pointer so it can be restored later.
-pub fn extend_stack_for_args(reg_count_sum: usize, regs: &mut [u32]) -> u32 {
-    // After the fourth register is used, the arguments go on the stack.
-    // In some cases the argument is split over both registers and the stack.
+/// Round an argument's starting word offset up to its required alignment.
+fn align_argument_offset(offset: usize, alignment: usize) -> usize {
+    if alignment <= 1 {
+        return offset;
+    }
+    let remainder = offset % alignment;
+    if remainder == 0 {
+        offset
+    } else {
+        offset.saturating_add(alignment - remainder)
+    }
+}
 
+/// Calculate the final word offset after laying out arguments in order.
+/// Each pair contains (word count, alignment in words).
+fn argument_register_count(start_offset: usize, args: &[(usize, usize)]) -> usize {
+    args.iter().fold(start_offset, |offset, &(word_count, alignment)| {
+        align_argument_offset(offset, alignment).saturating_add(word_count)
+    })
+}
+
+/// Decrements the stack pointer to prepare for calling [write_next_arg]. Pass
+/// the final word offset after laying out all arguments, including hidden
+/// arguments (such as a structure-result pointer), and this updates the stack
+/// pointer if necessary. The original stack pointer is returned for restoring.
+pub fn extend_stack_for_args(total_word_count: usize, regs: &mut [u32]) -> u32 {
+    // The first four words are passed in r0-r3; remaining words live at SP.
     let old = regs[Cpu::SP];
-    if reg_count_sum > 4 {
-        let old: ConstPtr<u32> = Ptr::from_bits(old);
-        regs[Cpu::SP] = (old - (reg_count_sum - 4).try_into().unwrap()).to_bits()
+    if total_word_count > 4 {
+        let old_ptr: ConstPtr<u32> = Ptr::from_bits(old);
+        regs[Cpu::SP] = (old_ptr - (total_word_count - 4).try_into().unwrap()).to_bits()
     }
     old
 }
@@ -416,6 +446,10 @@ pub fn write_next_arg<T: GuestArg>(
     mem: &mut Mem,
     arg: T,
 ) {
+    // Align the next argument in the combined core-register/stack word
+    // sequence, including padding before stack arguments.
+    *reg_offset = align_argument_offset(*reg_offset, T::ALIGNMENT);
+
     // After the fourth register is used, the arguments go on the stack.
     // In some cases the argument is split over both registers and the stack.
 
@@ -468,6 +502,7 @@ macro_rules! impl_GuestArg_with {
     ($for:ty, $with:ty) => {
         impl GuestArg for $for {
             const REG_COUNT: usize = <$with as GuestArg>::REG_COUNT;
+            const ALIGNMENT: usize = <$with as GuestArg>::ALIGNMENT;
             fn from_regs(regs: &[u32]) -> Self {
                 <$with as GuestArg>::from_regs(regs) as $for
             }
@@ -555,6 +590,7 @@ impl GuestArg for VaList {
 
 impl GuestArg for u64 {
     const REG_COUNT: usize = 2;
+    const ALIGNMENT: usize = 2;
     fn from_regs(regs: &[u32]) -> Self {
         let mut bytes = [0u8; 8];
         bytes[0..4].copy_from_slice(&regs[0].to_le_bytes());
