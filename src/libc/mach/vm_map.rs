@@ -184,7 +184,7 @@ fn vm_deallocate(
 }
 
 fn vm_purgable_control(
-    _env: &mut Environment,
+    env: &mut Environment,
     target_task: vm_map_t,
     address: mach_vm_address_t,
     control: vm_purgable_t,
@@ -192,6 +192,14 @@ fn vm_purgable_control(
 ) -> kern_return_t {
     if target_task != MACH_TASK_SELF {
         return KERN_INVALID_TASK;
+    }
+    if !state.is_null()
+        && !env.mem.is_valid_guest_range(
+            state.cast_const().cast_void(),
+            guest_size_of::<vm_purgable_t>(),
+        )
+    {
+        return KERN_INVALID_ARGUMENT;
     }
     log!("TODO: vm_purgable_control({target_task:#x}, {address:#x}, {control:#x}, {state:?})");
     KERN_SUCCESS
