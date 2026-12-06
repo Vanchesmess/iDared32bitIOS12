@@ -11,7 +11,7 @@ use super::posix_io::{
 };
 use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
 use crate::fs::GuestPath;
-use crate::libc::errno::{set_errno, EBUSY, EEXIST, EFAULT, EINVAL, ENOMEM, EOVERFLOW};
+use crate::libc::errno::{set_errno, EBUSY, EFAULT, EINVAL, ENOMEM, EOVERFLOW};
 use crate::mem::{guest_size_of, ConstPtr, ConstVoidPtr, GuestUSize, Mem, MutPtr, MutVoidPtr, Ptr, SafeRead, SafeWrite};
 use crate::Environment;
 
@@ -681,13 +681,15 @@ fn fflush(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
 }
 
 fn puts(env: &mut Environment, s: ConstPtr<u8>) -> i32 {
-    // TODO: handle errno properly
     set_errno(env, 0);
 
-    let _ = std::io::stdout().write_all(&env.mem.cstr_at_owned(s));
-    let _ = std::io::stdout().write_all(b"\n");
-    // TODO: I/O error handling
-    // TODO: is this the return value iPhone OS uses?
+    let Some(bytes) = env.mem.try_cstr_at_owned(s) else {
+        set_errno(env, EFAULT);
+        return EOF;
+    };
+    let _ = std::io::stdout().write_all(&bytes);
+    let _ = std::io::stdout().write_all(b"\\n");
+    // TODO: I/O error handling and exact iPhone OS return value.
     0
 }
 
