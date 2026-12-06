@@ -143,9 +143,10 @@ impl Cpu {
     /// When this bit is set in CPSR, the CPU is in user mode.
     pub const CPSR_USER_MODE: u32 = 0x00000010;
 
-    /// Construct a CPU instance. All guest memory accesses, including
-    /// instruction fetches, go through the memory callbacks.
-    pub fn new() -> Cpu {
+    /// Construct a CPU instance. The optional memory argument is retained
+    /// for source compatibility but is deliberately ignored: all guest
+    /// instruction and data accesses go through the memory callbacks.
+    pub fn new(_legacy_direct_memory_access: Option<&mut Mem>) -> Cpu {
         let mgba_wrapper = unsafe { touchHLE_MgbaWrapper_new() };
         Cpu { mgba_wrapper }
     }
@@ -332,7 +333,7 @@ mod tests {
             mem.write(addr, *instruction);
         }
 
-        let mut cpu = Cpu::new();
+        let mut cpu = Cpu::new(None);
         cpu.branch(GuestFunction::from_addr_and_thumb_flag(code_addr, false));
 
         let mut ticks = 10u64;
@@ -369,7 +370,7 @@ mod tests {
             mem.write(addr, *instruction);
         }
 
-        let mut cpu = Cpu::new();
+        let mut cpu = Cpu::new(None);
         cpu.branch(GuestFunction::from_addr_and_thumb_flag(code_addr, false));
 
         let mut ticks = 10u64;
@@ -393,7 +394,7 @@ mod tests {
         let addr: MutPtr<u32> = Ptr::from_bits(code_addr);
         mem.write(addr, 0xe1200070u32); // bkpt #0
 
-        let mut cpu = Cpu::new();
+        let mut cpu = Cpu::new(None);
         cpu.branch(GuestFunction::from_addr_and_thumb_flag(code_addr, false));
 
         let mut ticks = 10u64;
@@ -417,7 +418,7 @@ mod tests {
         // in src/dyld.rs).
         mem.write(addr, 0xe7ffdefeu32);
 
-        let mut cpu = Cpu::new();
+        let mut cpu = Cpu::new(None);
         cpu.branch(GuestFunction::from_addr_and_thumb_flag(code_addr, false));
 
         let mut ticks = 10u64;
@@ -491,7 +492,7 @@ mod tests {
             ],
         );
 
-        let mut cpu = Cpu::new();
+        let mut cpu = Cpu::new(None);
         cpu.branch(GuestFunction::from_addr_and_thumb_flag(code_addr, true));
         assert_eq!(run_to_svc(&mut cpu, &mut mem), 0);
 
@@ -546,7 +547,7 @@ mod tests {
             ],
         );
 
-        let mut cpu = Cpu::new();
+        let mut cpu = Cpu::new(None);
         cpu.branch(GuestFunction::from_addr_and_thumb_flag(code_addr, false));
         cpu.regs_mut()[Cpu::SP] = 0x3000;
         assert_eq!(run_to_svc(&mut cpu, &mut mem), 0);
@@ -585,7 +586,7 @@ mod tests {
             ],
         );
 
-        let mut cpu = Cpu::new();
+        let mut cpu = Cpu::new(None);
         cpu.branch(GuestFunction::from_addr_and_thumb_flag(code_addr, false));
         assert_eq!(run_to_svc(&mut cpu, &mut mem), 0);
 
@@ -621,7 +622,7 @@ mod tests {
             ],
         );
 
-        let mut cpu = Cpu::new();
+        let mut cpu = Cpu::new(None);
         cpu.branch(GuestFunction::from_addr_and_thumb_flag(code_addr, false));
         assert_eq!(run_to_svc(&mut cpu, &mut mem), 0);
 
@@ -667,7 +668,7 @@ mod tests {
             ],
         );
 
-        let mut cpu = Cpu::new();
+        let mut cpu = Cpu::new(None);
         cpu.branch(GuestFunction::from_addr_and_thumb_flag(code_addr, false));
         let inputs: [(usize, u32); 11] = [
             (1, f32::MIN_POSITIVE.to_bits()),
@@ -739,7 +740,7 @@ mod tests {
             mem.write(ptr, i as u8);
         }
 
-        let mut cpu = Cpu::new();
+        let mut cpu = Cpu::new(None);
         cpu.branch(GuestFunction::from_addr_and_thumb_flag(code_addr, false));
         cpu.regs_mut()[0] = 0x2000;
         cpu.regs_mut()[1] = 0x3000;
@@ -802,7 +803,7 @@ mod tests {
             ],
         );
 
-        let mut cpu = Cpu::new();
+        let mut cpu = Cpu::new(Some(&mut mem));
         cpu.branch(GuestFunction::from_addr_and_thumb_flag(code_addr, false));
         cpu.regs_mut()[0] = 0x2001;
         cpu.regs_mut()[1] = 0x12345678;
@@ -843,7 +844,7 @@ mod tests {
         );
         write_words(&mut mem, 0x1100, &[0xef000001]); // svc #1
 
-        let mut cpu = Cpu::new();
+        let mut cpu = Cpu::new(None);
         cpu.branch(GuestFunction::from_addr_and_thumb_flag(0x1000, false));
         assert_eq!(run_to_svc(&mut cpu, &mut mem), 1);
 
@@ -881,7 +882,7 @@ mod tests {
             ],
         );
 
-        let mut cpu = Cpu::new();
+        let mut cpu = Cpu::new(None);
         cpu.branch(GuestFunction::from_addr_and_thumb_flag(code_addr, false));
         let inputs: [(usize, u32); 5] = [
             (0, (1.0f32 + 2f32.powi(-13)).to_bits()),
@@ -923,7 +924,7 @@ mod tests {
         mem.write(data, 0x34);
         mem.write(data + 1, 0x92);
 
-        let mut cpu = Cpu::new();
+        let mut cpu = Cpu::new(None);
         cpu.branch(GuestFunction::from_addr_and_thumb_flag(code_addr, true));
         cpu.regs_mut()[0] = 0x80000000;
         cpu.regs_mut()[2] = 0x2001;
