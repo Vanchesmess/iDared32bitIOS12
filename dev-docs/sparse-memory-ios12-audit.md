@@ -884,3 +884,17 @@ These checks are limited to the inspected modules and call paths. They are
 not a whole-program unsafe-code audit, do not establish every FFI callback
 contract, and have not been compiler- or device-validated. Production
 `Mem::new()` remains contiguous; sparse backing is not enabled.
+
+## FFI, callback, and retained-address follow-up
+
+A focused source review covered `src/libc/pthread/{thread,key}.rs`, `src/libc/{signal,setjmp}.rs`, `src/objc/{blocks,objects,properties}.rs`, `src/frameworks/core_foundation/cf_stream.rs`, `src/frameworks/foundation/ns_stream.rs`, and the AudioQueue/AudioUnit implementations.
+
+- The reviewed pthread-specific-data map stores `MutVoidPtr` guest addresses keyed by guest thread ID; it does not store host pointers into guest memory. pthread start routines and TLS destructors are represented as `GuestFunction` values and invoked through the guest-call machinery.
+- Objective-C block copy/dispose helpers retain guest virtual addresses and copy block/byref payloads through `Mem`. The object registry's `borrow_mut` uses a short-lived raw-pointer reborrow to descend superclass host objects; this is a host-object aliasing pattern, not a guest-memory pointer escape. It remains an unsafe site that should be revisited under Miri or a focused aliasing review where feasible.
+- AudioQueue stores callback functions as `GuestFunction` and user-data values as guest `MutVoidPtr`. AudioUnit similarly stores the guest render-callback structure by value, including its guest refcon, then invokes it with guest-allocated timestamp and buffer-list structures. No host pointer into guest backing is retained by these callback records.
+- `CFReadStreamRead` forwards a guest address synchronously to the Foundation stream implementation. The reviewed CF/NS stream wrappers do not retain a borrowed host slice or host pointer to guest storage.
+- The IMA4 decoder's `from_raw_parts` use views a local, fixed-size `[i16; 64]` stack array as 128 bytes and immediately copies it into an owned output vector. Its pointer does not escape the call.
+- `signal.rs` currently logs and ignores signal registration/masking; it does not retain handler pointers. `setjmp.rs` serializes guest ARM register values into a packed guest structure; no host stack or host-memory pointer is stored in the jump buffer. The existing documented cross-host-stack restrictions still apply.
+- Fixed a concrete pthread validation typo: `pthread_attr_getstacksize` was checking the thread-object magic instead of the attribute-object magic. It now validates `MAGIC_ATTR` before reading the attribute.
+
+This is a targeted source review, not a complete proof over every FFI boundary. It does not establish that all callbacks are semantically correct or that guest buffers remain valid across every reentrant callback. In particular, callback reentrancy and object destruction while callbacks are in flight still need runtime coverage. No compiler, unit-test, or device validation was available during this review.
