@@ -13,7 +13,7 @@ use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant}
 use crate::fs::GuestPath;
 use crate::libc::errno::{get_errno, set_errno, EBUSY, EEXIST};
 use crate::libc::string::strlen;
-use crate::mem::{ConstPtr, ConstVoidPtr, GuestUSize, Mem, MutPtr, MutVoidPtr, Ptr, SafeRead};
+use crate::mem::{ConstPtr, ConstVoidPtr, GuestUSize, Mem, MutPtr, MutVoidPtr, Ptr, SafeRead, SafeWrite};
 use crate::Environment;
 
 use crate::environment::{ThreadBlock, ThreadId};
@@ -37,10 +37,12 @@ struct FILEHostObject {
 #[allow(clippy::upper_case_acronyms)]
 /// C `FILE` struct. This is an opaque type in C, so the definition here is our
 /// own.
+#[repr(C, packed)]
 pub(crate) struct FILE {
     fd: posix_io::FileDescriptor,
 }
 unsafe impl SafeRead for FILE {}
+unsafe impl SafeWrite for FILE {}
 
 #[derive(Default)]
 pub struct State {
@@ -786,3 +788,15 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(ftrylockfile(_)),
     export_c_func!(funlockfile(_)),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn opaque_guest_file_record_has_fixed_safe_layout() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<FILE>();
+        assert_eq!(std::mem::size_of::<FILE>(), 4);
+    }
+}
