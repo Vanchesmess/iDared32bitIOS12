@@ -74,7 +74,7 @@ fn read_guest_array<T: SafeRead, const MUT: bool>(
     let output = unsafe {
         std::slice::from_raw_parts_mut(values.as_mut_ptr().cast::<u8>(), byte_count)
     };
-    mem.copy_from_guest(ptr.cast(), output).unwrap();
+    mem.copy_from_guest(ConstVoidPtr::from_bits(ptr.to_bits()), output).unwrap();
     unsafe { values.set_len(count) };
     values
 }
