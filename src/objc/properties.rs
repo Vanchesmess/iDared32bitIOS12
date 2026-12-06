@@ -70,8 +70,8 @@ impl ClassHostObject {
                 ..
             } = mem.read(ivar_ptr);
 
-            let name_string = mem.cstr_at_utf8(name).unwrap().into();
-            let type_ = mem.cstr_at_utf8(type_).unwrap().into();
+            let name_string = mem.cstr_at_utf8_owned(name).unwrap().into();
+            let type_ = mem.cstr_at_utf8_owned(type_).unwrap().into();
             self.ivars.insert(
                 name_string,
                 IVar {
