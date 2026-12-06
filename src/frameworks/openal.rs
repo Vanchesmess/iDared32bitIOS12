@@ -125,8 +125,8 @@ fn alcOpenDevice(env: &mut Environment, devicename: ConstPtr<u8>) -> MutPtr<Gues
         if strcmp(env, d_name, devicename) != 0 {
             log!(
                 "Unsupported device name {:?}, supported is {:?}. Returning NULL",
-                env.mem.cstr_at_utf8(devicename),
-                env.mem.cstr_at_utf8(d_name)
+                env.mem.cstr_at_utf8_owned(devicename),
+                env.mem.cstr_at_utf8_owned(d_name)
             );
             env.mem.free(d_name.cast_mut().cast());
             return Ptr::null();
@@ -216,6 +216,7 @@ fn alcCreateContext(
     device: MutPtr<GuestALCdevice>,
     attr_list: ConstPtr<i32>,
 ) -> MutPtr<GuestALCcontext> {
+    let mut attr_list_storage = Vec::<ALCint>::new();
     let attr_list_ptr: *const ALCint = if attr_list.is_null() {
         std::ptr::null()
     } else {
@@ -239,9 +240,19 @@ fn alcCreateContext(
             ptr += 2;
         }
 
+        // Include the terminating zero in the host-owned list.
         let list_size = Ptr::to_bits(ptr) - Ptr::to_bits(attr_list);
-        let attr_list_slice = env.mem.bytes_at(attr_list.cast(), list_size);
-        attr_list_slice.as_ptr() as *const _
+        let count = (list_size / std::mem::size_of::<ALCint>() as GuestUSize + 1) as usize;
+        attr_list_storage.resize(count, 0);
+        let copy_size = list_size as usize;
+        let attr_bytes = unsafe {
+            std::slice::from_raw_parts_mut(
+                attr_list_storage.as_mut_ptr().cast::<u8>(),
+                copy_size,
+            )
+        };
+        env.mem.copy_from_guest(attr_list.cast(), attr_bytes).unwrap();
+        attr_list_storage.as_ptr()
     };
 
     let state = State::get(env);
@@ -410,7 +421,7 @@ fn alcGetProcAddress(
     _device: ConstPtr<GuestALCdevice>,
     func_name: ConstPtr<u8>,
 ) -> MutVoidPtr {
-    let mangled_func_name = format!("_{}", env.mem.cstr_at_utf8(func_name).unwrap());
+    let mangled_func_name = format!("_{}", env.mem.cstr_at_utf8_owned(func_name).unwrap());
     assert!(mangled_func_name.starts_with("_al"));
 
     if let Ok(ptr) = env
@@ -457,8 +468,8 @@ fn alDistanceModel(env: &mut Environment, value: ALenum) {
 }
 
 fn alGetEnumValue(env: &mut Environment, enumName: ConstPtr<u8>) -> ALenum {
-    let s = env.mem.cstr_at_utf8(enumName).unwrap();
-    let ss = CString::new(s).unwrap();
+    let s = env.mem.cstr_at_utf8_owned(enumName).unwrap();
+    let ss = CString::new(s.as_bytes()).unwrap();
 
     let res = unsafe { OpenALContext::GetEnumValue(ss.as_ptr()) };
     log_dbg!("alGetEnumValue({:?}) => {:?}", s, res);
@@ -483,7 +494,7 @@ fn alIsSource(env: &mut Environment, source: ALuint) -> ALboolean {
 
 fn alIsExtensionPresent(env: &mut Environment, ext_name: ConstPtr<u8>) -> ALboolean {
     try_get_context!(env, context, 0);
-    let s = env.mem.cstr_at_utf8(ext_name).unwrap();
+    let s = env.mem.cstr_at_utf8_owned(ext_name).unwrap();
     let ss = CString::new(s).unwrap();
     unsafe { context.IsExtensionPresent(ss.as_ptr()) }
 }
@@ -516,7 +527,7 @@ fn alGetString(env: &mut Environment, param: ALenum) -> ConstPtr<u8> {
     log_dbg!(
         "alGetString({}) => '{:?}'",
         param,
-        env.mem.cstr_at_utf8(res)
+        env.mem.cstr_at_utf8_owned(res)
     );
     res
 }
@@ -855,11 +866,13 @@ fn alBufferData(
     samplerate: ALsizei,
 ) {
     let size_usize: GuestUSize = size.try_into().unwrap();
+    let mut data_bytes = Vec::new();
     let data_ptr: *const ALvoid = if data.is_null() {
         std::ptr::null()
     } else {
-        let data_slice = env.mem.bytes_at(data.cast(), size_usize);
-        data_slice.as_ptr() as *const _
+        data_bytes.resize(size_usize as usize, 0);
+        env.mem.copy_from_guest(data, &mut data_bytes).unwrap();
+        data_bytes.as_ptr().cast()
     };
     try_get_context!(env, context);
     unsafe { context.BufferData(buffer, format, data_ptr, size, samplerate) };
