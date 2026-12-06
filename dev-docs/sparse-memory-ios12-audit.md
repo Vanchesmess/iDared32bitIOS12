@@ -748,3 +748,14 @@ The former `direct_data_access` CPU test is now named `callback_data_access`; it
 After the mGBA bypass was removed, a second pass found two remaining public `Mem` escape hatches that only made sense for a single contiguous 4 GiB host mapping: `direct_memory_access_ptr()` and `host_ptr_to_guest_ptr()`. Both methods have now been removed. The former had no remaining caller in the migrated CPU path; the latter was not used by the current GLES guest-pointer shadow-state implementation. This prevents new integrations from depending on obtaining or reverse-mapping a raw host pointer to guest storage.
 
 Borrowed-slice APIs (`bytes_at*`, `get_bytes_fallible*`, `ptr_at*`, and borrowed C-string accessors) remain in `Mem` for now. They cannot be implemented safely over sparse pages as a single borrowed slice, so they must be retired or migrated after a complete call-site audit. The GDB memory transfer path already uses `copy_from_guest` / `copy_to_guest`; GLES client-array staging also uses owned buffers and guest copy APIs. No build or runtime validation has been performed.
+
+### Retained-pointer lifetime review: Objective-C and GLES
+
+A focused lifetime review of the Objective-C runtime and GLES pointer state found these distinctions:
+
+- Objective-C selector (`SEL`), method IMP, method type-encoding, block descriptor/helper, and byref forwarding values are represented as guest-address wrappers (`ConstPtr`, `GuestFunction`, or integer guest addresses). The runtime copies selector/type strings into host-owned `String` values when it needs to retain textual metadata. These are guest addresses, not host pointers into the guest mapping.
+- `EAGLContextHostObject::client_array_pointers` stores `ConstVoidPtr` guest addresses plus array metadata and the captured VBO binding. It does not retain a host pointer into guest memory.
+- GLES draw wrappers copy enabled client arrays into temporary host-owned `Vec<u8>` buffers, install those pointers only for the native draw, then restore the guest pointer state (represented natively as null for client-memory arrays) before the staging vectors are dropped. `glGetPointerv` uses the guest shadow state instead of reverse-mapping a host pointer.
+- `EAGLContextHostObject::mapped_buffers` intentionally retains a pair of a guest allocation address and a native GL mapped-buffer pointer until `glUnmapBufferOES`. The raw pointer belongs to the host GL buffer mapping, not to guest memory; guest edits are copied to the host mapping before it is unmapped and the guest allocation is freed.
+
+This is a targeted review of the named structures and paths, not a whole-program proof. It does not authorize enabling sparse backing. In particular, all remaining `Mem` borrowed-slice and pointer-producing call sites still need a complete inventory and must be eliminated or replaced with scoped staging before `Mem::new()` can select sparse storage.
