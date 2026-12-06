@@ -1283,6 +1283,10 @@ pub(super) fn class_replaceMethod(
         return IMP::guest_null();
     }
 
+    let Some(selector_name) = env.mem.try_cstr_at_utf8_owned(name.as_ptr()) else {
+        log!("class_replaceMethod: invalid selector name");
+        return IMP::guest_null();
+    };
     let Some(types_string) = env.mem.try_cstr_at_utf8_owned(types) else {
         return IMP::guest_null();
     };
@@ -1316,7 +1320,7 @@ pub(super) fn class_replaceMethod(
             Entry::Vacant(entry) => {
                 log_dbg!(
                     "class_replaceMethod: adding implementation for method {}",
-                    name.as_str(&env.mem)
+                    selector_name
                 );
                 entry.insert(Method {
                     types: types_string,
@@ -1381,7 +1385,7 @@ pub(super) fn class_replaceMethod(
             }
             function_name.push_str(&class_name);
             function_name.push(' ');
-            function_name.push_str(&name.as_str(&env.mem));
+            function_name.push_str(&selector_name);
             function_name.push(']');
             IMP::Guest(env.dyld.create_guest_function(
                 &mut env.mem,
