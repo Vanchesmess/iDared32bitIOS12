@@ -6,7 +6,7 @@
 //! The Core Audio Types framework. (Yes, it's not part of Core Audio?)
 
 use crate::audio::{AudioDescription, AudioFormat};
-use crate::mem::SafeRead;
+use crate::mem::{SafeRead, SafeWrite};
 
 // The audio frameworks love FourCC's, and we currently don't need these
 // anywhere else, so this is as good a place to put this as any.
@@ -55,6 +55,8 @@ impl PartialEq<AudioStreamBasicDescription> for AudioStreamBasicDescription {
 }
 
 unsafe impl SafeRead for AudioStreamBasicDescription {}
+// repr(C, packed): all fields are initialized and the representation has no padding.
+unsafe impl SafeWrite for AudioStreamBasicDescription {}
 impl std::fmt::Debug for AudioStreamBasicDescription {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let &AudioStreamBasicDescription {
@@ -148,6 +150,7 @@ pub struct SMPTETime {
     pub frames: i16,
 }
 unsafe impl SafeRead for SMPTETime {}
+unsafe impl SafeWrite for SMPTETime {}
 
 #[derive(Default)]
 #[repr(C, packed)]
@@ -161,6 +164,7 @@ pub struct AudioTimeStamp {
     pub _reserved: u32,
 }
 unsafe impl SafeRead for AudioTimeStamp {}
+unsafe impl SafeWrite for AudioTimeStamp {}
 
 pub type AudioTimeStampFlags = u32;
 pub const kAudioTimeStampSampleTimeValid: AudioTimeStampFlags = 1 << 0;
