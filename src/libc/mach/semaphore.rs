@@ -43,6 +43,10 @@ fn semaphore_create(
 ) -> kern_return_t {
     if task != MACH_TASK_SELF
         || semaphore_out.is_null()
+        || !env.mem.is_valid_guest_range(
+            semaphore_out.cast_const().cast_void(),
+            guest_size_of::<semaphore_t>(),
+        )
         || policy != 0
         || value < 0
     {
@@ -59,7 +63,11 @@ fn semaphore_create(
         return KERN_INVALID_ARGUMENT;
     }
 
-    env.mem.write(semaphore_out, semaphore);
+    if env.mem.try_write(semaphore_out, semaphore).is_none() {
+        let _ = sem_destroy(env, semaphore);
+        env.mem.free(semaphore.cast());
+        return KERN_INVALID_ARGUMENT;
+    }
     log_dbg!(
         "semaphore_create({:?}, {:?}, {:?}, {:?}) -> {:?}",
         task,
