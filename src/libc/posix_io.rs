@@ -195,17 +195,10 @@ pub fn open_direct(env: &mut Environment, path: ConstPtr<u8>, flags: i32) -> Fil
         options.exclusive();
     }
 
-    let path_string = match env.mem.cstr_at_utf8_owned(path) {
-        Ok(path_str) => path_str.to_owned(),
-        Err(err) => {
-            log!(
-                "open() error, unable to treat {:?} as utf8 str: {:?}",
-                path,
-                err
-            );
-            // TODO: set errno
-            return -1;
-        }
+    let Some(path_string) = env.mem.try_cstr_at_utf8_owned(path) else {
+        set_errno(env, EFAULT);
+        log!("open() error, invalid or non-UTF-8 guest path at {:?}", path);
+        return -1;
     };
     // TODO: symlinks don't exist in the FS yet, so we can't "not follow" them.
     if flags & O_NOFOLLOW != 0 {
