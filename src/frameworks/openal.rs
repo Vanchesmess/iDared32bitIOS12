@@ -96,6 +96,21 @@ fn write_guest_array<T: SafeWrite>(
     mem.copy_to_guest(ptr.cast(), input).unwrap();
 }
 
+fn listener_value_count(param: ALenum) -> GuestUSize {
+    match param {
+        al::AL_ORIENTATION => 6,
+        al::AL_POSITION | al::AL_VELOCITY => 3,
+        _ => 1,
+    }
+}
+
+fn source_value_count(param: ALenum) -> GuestUSize {
+    match param {
+        al::AL_POSITION | al::AL_VELOCITY | al::AL_DIRECTION => 3,
+        _ => 1,
+    }
+}
+
 /// Opaque type in guest memory standing in for [ALCdevice] in host memory.
 struct GuestALCdevice {
     _filler: u8,
@@ -574,7 +589,7 @@ fn alListenerf(env: &mut Environment, param: ALenum, value: ALfloat) {
 }
 fn alListenerfv(env: &mut Environment, param: ALenum, values: ConstPtr<ALfloat>) {
     // Listener vectors can contain up to six values (orientation).
-    let values = read_guest_array(&env.mem, values, 6);
+    let values = read_guest_array(&env.mem, values, listener_value_count(param));
     try_get_context!(env, context);
     unsafe { context.Listenerfv(param, values.as_ptr()) };
 }
@@ -677,7 +692,7 @@ fn alSourcef(env: &mut Environment, source: ALuint, param: ALenum, value: ALfloa
     unsafe { context.Sourcef(source, param, value) };
 }
 fn alSourcefv(env: &mut Environment, source: ALuint, param: ALenum, values: ConstPtr<ALfloat>) {
-    let host_values = read_guest_array(&env.mem, values, 3);
+    let host_values = read_guest_array(&env.mem, values, source_value_count(param));
     try_get_context!(env, context);
     unsafe { context.Sourcefv(source, param, host_values.as_ptr()) };
 }
