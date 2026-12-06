@@ -43,7 +43,7 @@ type mach_msg_timeout_t = natural_t;
 
 #[allow(clippy::too_many_arguments)]
 fn mach_msg(
-    _env: &mut Environment,
+    env: &mut Environment,
     msg: MutVoidPtr, // TODO: use MutPtr<mach_msg_header_t>,
     option: mach_msg_option_t,
     send_size: mach_msg_size_t,
@@ -52,7 +52,10 @@ fn mach_msg(
     timeout: mach_msg_timeout_t,
     notify: mach_port_name_t,
 ) -> mach_msg_return_t {
-    if msg.is_null() && (send_size != 0 || rcv_size != 0) {
+    let buffer_size = send_size.max(rcv_size);
+    if buffer_size != 0
+        && !env.mem.is_valid_guest_range(msg.cast_const().cast_void(), buffer_size)
+    {
         return KERN_INVALID_ARGUMENT;
     }
     log_once!("TODO: mach_msg send/rcv");
