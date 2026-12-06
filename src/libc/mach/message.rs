@@ -30,7 +30,7 @@
 
 use crate::dyld::{export_c_func, FunctionExports};
 use crate::libc::mach::core_types::{boolean_t, integer_t, natural_t};
-use crate::libc::mach::thread_info::{kern_return_t, KERN_SUCCESS};
+use crate::libc::mach::thread_info::{kern_return_t, KERN_INVALID_ARGUMENT, KERN_SUCCESS};
 use crate::mem::MutVoidPtr;
 use crate::Environment;
 
@@ -52,6 +52,9 @@ fn mach_msg(
     timeout: mach_msg_timeout_t,
     notify: mach_port_name_t,
 ) -> mach_msg_return_t {
+    if msg.is_null() && (send_size != 0 || rcv_size != 0) {
+        return KERN_INVALID_ARGUMENT;
+    }
     log_once!("TODO: mach_msg send/rcv");
     // Performance note: Even with the stub, in the case of running in the
     // exception thread (Unity's case), this would become a busy loop.
@@ -80,6 +83,9 @@ fn exc_server(
     request_msg: MutVoidPtr, // TODO: use MutPtr<mach_msg_header_t>,
     reply_msg: MutVoidPtr,   // TODO: use MutPtr<mach_msg_header_t>,
 ) -> boolean_t {
+    if request_msg.is_null() || reply_msg.is_null() {
+        return 0; // FALSE
+    }
     log_dbg!("TODO: exc_server({:?}, {:?})", request_msg, reply_msg);
     // Note: Because Unity _doesn't_ check the return value of this function
     // with an assert, we can just return a false here.
