@@ -10,7 +10,7 @@ use crate::dyld::{export_c_func, FunctionExports};
 use crate::fs::{FsError, GuestFile, GuestPath};
 use crate::libc::errno::{set_errno, EACCES, EBADF, EEXIST, ENOENT};
 use crate::libc::time::timespec;
-use crate::mem::{ConstPtr, MutPtr, SafeRead};
+use crate::mem::{ConstPtr, MutPtr, SafeRead, SafeWrite};
 use crate::Environment;
 
 #[allow(non_camel_case_types)]
@@ -58,6 +58,7 @@ pub struct stat {
     st_qspare: [i64; 2],
 }
 unsafe impl SafeRead for stat {}
+unsafe impl SafeWrite for stat {}
 
 fn mkdir(env: &mut Environment, path: ConstPtr<u8>, mode: mode_t) -> i32 {
     // TODO: handle errno properly
@@ -178,3 +179,14 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(stat(_, _)),
     export_c_func!(lstat(_, _)),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_stat_record_is_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<stat>();
+    }
+}
