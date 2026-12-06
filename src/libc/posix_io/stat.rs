@@ -63,7 +63,7 @@ fn mkdir(env: &mut Environment, path: ConstPtr<u8>, mode: mode_t) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let path_str = env.mem.cstr_at_utf8(path).unwrap();
+    let path_str = env.mem.cstr_at_utf8_owned(path).unwrap();
     // TODO: respect the mode
     match env.fs.create_dir(GuestPath::new(&path_str)) {
         Ok(()) => {
@@ -160,7 +160,7 @@ fn stat(env: &mut Environment, path: ConstPtr<u8>, buf: MutPtr<stat>) -> i32 {
     log_dbg!(
         "stat({:?} {:?}, {:?}) -> {}",
         path,
-        env.mem.cstr_at_utf8(path),
+        env.mem.cstr_at_utf8_owned(path),
         buf,
         result
     );
