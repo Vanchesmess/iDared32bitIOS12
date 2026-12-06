@@ -8,7 +8,7 @@
 use crate::abi::GuestFunction;
 use crate::dyld::FunctionExports;
 use crate::fs::{FsNodeType, GuestPath};
-use crate::libc::errno::{get_errno, set_errno, EFAULT, ENOMEM, EOVERFLOW};
+use crate::libc::errno::{get_errno, set_errno, EFAULT, EINVAL, ENOMEM, EOVERFLOW};
 use crate::mem::{guest_size_of, ConstPtr, MutPtr, Ptr, SafeRead, SafeWrite};
 use crate::{export_c_func, impl_GuestRet_for_large_struct, Environment};
 use std::collections::HashMap;
