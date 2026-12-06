@@ -6,7 +6,7 @@
 //! `mach_time.h`
 
 use crate::dyld::{export_c_func, FunctionExports};
-use crate::mem::{MutPtr, SafeRead, SafeWrite};
+use crate::mem::{guest_size_of, MutPtr, SafeRead, SafeWrite};
 use crate::Environment;
 use std::time::Instant;
 
@@ -27,16 +27,21 @@ fn mach_timebase_info(
     env: &mut Environment,
     info: MutPtr<struct_mach_timebase_info>,
 ) -> kern_return_t {
-    if info.is_null() {
+    if !env.mem.is_valid_guest_range(
+        info.cast_const().cast_void(),
+        guest_size_of::<struct_mach_timebase_info>(),
+    ) {
         return KERN_INVALID_ARGUMENT;
     }
-    env.mem.write(
+    if env.mem.try_write(
         info,
         struct_mach_timebase_info {
             numerator: 1,
             denominator: 1,
         },
-    );
+    ).is_none() {
+        return KERN_INVALID_ARGUMENT;
+    }
     KERN_SUCCESS
 }
 
