@@ -1275,38 +1275,66 @@ pub(super) fn class_replaceMethod(
     imp: IMP,
     types: ConstPtr<u8>,
 ) -> IMP {
-    // TODO: avoid unnecessary copy of types
-    let types_copy = strdup(env, types).cast_const();
-    let &mut ClassHostObject {
-        ref mut methods,
-        ref mut guest_method_signatures,
-        ..
-    } = env.objc.borrow_mut(cls);
-    if let Entry::Vacant(e) = methods.entry(name) {
-        // TODO: use `class_addMethod` once implemented
-        log_dbg!(
-            "class_replaceMethod: adding new implementation {:?} for method {}",
-            imp,
-            name.as_str(&env.mem)
-        );
-        let types = env.mem.cstr_at_utf8_owned(types).unwrap().to_owned();
-        e.insert(Method { types, imp });
-        guest_method_signatures.insert(name, types_copy);
+    if cls == nil {
         return IMP::guest_null();
     }
-    env.mem.free(types_copy.cast().cast_mut());
-    // TODO: use `method_setImplementation` once implemented
-    // Note: encoding types are ignored
-    let method = methods.get_mut(&name).unwrap();
-    let existing = std::mem::replace(&mut method.imp, imp);
-    assert!(matches!(existing, IMP::Guest(_))); // TODO
-    log_dbg!(
-        "class_replaceMethod: existing {:?} replaced with {:?} for method {}",
-        existing,
-        method.imp,
-        name.as_str(&env.mem)
-    );
-    existing
+
+    let Some(types_string) = env.mem.try_cstr_at_utf8_owned(types) else {
+        return IMP::guest_null();
+    };
+    let types_copy = strdup(env, types).cast_const();
+    if types_copy.is_null() {
+        return IMP::guest_null();
+    }
+
+    let is_class = env
+        .objc
+        .get_host_object(cls)
+        .is_some_and(|object| object.as_any().is::<ClassHostObject>());
+    if !is_class {
+        env.mem.free(types_copy.cast().cast_mut());
+        log!(
+            "class_replaceMethod: class {:?} is not a registered runtime class",
+            cls
+        );
+        return IMP::guest_null();
+    }
+
+    let mut unused_types_copy = Some(types_copy);
+    let result = {
+        let &mut ClassHostObject {
+            ref mut methods,
+            ref mut guest_method_signatures,
+            ..
+        } = env.objc.borrow_mut(cls);
+
+        match methods.entry(name) {
+            Entry::Vacant(entry) => {
+                log_dbg!(
+                    "class_replaceMethod: adding implementation for method {}",
+                    name.as_str(&env.mem)
+                );
+                entry.insert(Method {
+                    types: types_string,
+                    imp,
+                });
+                guest_method_signatures.insert(name, types_copy);
+                unused_types_copy = None;
+                IMP::guest_null()
+            }
+            Entry::Occupied(mut entry) => {
+                // The runtime uses the existing type encoding when replacing
+                // an implementation; the supplied encoding is only needed
+                // when adding a new method.
+                std::mem::replace(&mut entry.get_mut().imp, imp)
+            }
+        }
+    };
+
+    if let Some(types_copy) = unused_types_copy {
+        env.mem.free(types_copy.cast().cast_mut());
+    }
+    result
 }
 
 pub(super) fn class_getInstanceMethod(
@@ -1319,37 +1347,102 @@ pub(super) fn class_getInstanceMethod(
         if class == nil {
             return Ptr::null();
         }
-        let host_object: &ClassHostObject = env.objc.borrow(class);
-        match host_object.methods.get(&name).map(|method| &method.imp) {
+
+        let Some(host_object) = env.objc.get_host_object(class) else {
+            log!(
+                "class_getInstanceMethod: class {:?} is not registered; returning NULL",
+                class
+            );
+            return Ptr::null();
+        };
+        let Some(class_info) = host_object.as_any().downcast_ref::<ClassHostObject>() else {
+            if let Some(fake) = host_object.as_any().downcast_ref::<FakeClass>() {
+                log!(
+                    "class_getInstanceMethod: faked class \"{}\" ({:?}); returning NULL",
+                    fake.name,
+                    class
+                );
+                return Ptr::null();
+            }
+            if let Some(unimplemented) =
+                host_object.as_any().downcast_ref::<UnimplementedClass>()
+            {
+                panic!(
+                    "class_getInstanceMethod: class \"{}\" ({:?}) is unimplemented",
+                    unimplemented.name, class
+                );
+            }
+            log!(
+                "class_getInstanceMethod: unsupported host-object type for {:?}",
+                class
+            );
+            return Ptr::null();
+        };
+
+        match class_info.methods.get(&name).map(|method| &method.imp) {
             Some(IMP::Guest(imp)) => {
-                let types = host_object.guest_method_signatures.get(&name);
-                break (Some(*imp), types.copied().unwrap_or(Ptr::null()));
+                let types = class_info
+                    .guest_method_signatures
+                    .get(&name)
+                    .copied()
+                    .unwrap_or(Ptr::null());
+                break (*imp, types, class);
             }
             // Host methods can't be called directly by the app, but sending the
             // message has the same ABI and reaches them.
-            Some(IMP::Host(_)) => break (None, Ptr::null()),
-            None => class = host_object.superclass,
+            Some(IMP::Host(_)) => {
+                let types = Ptr::null();
+                break (GuestFunction::null(), types, class);
+            }
+            None => class = class_info.superclass,
         }
     };
-    let imp = match imp {
-        Some(imp) => imp,
-        None => env
+
+    let (guest_imp, types, defining_class) = (imp.0, imp.1, imp.2);
+    let guest_imp = if guest_imp.is_null() {
+        match env
             .dyld
             .create_proc_address(&mut env.mem, &mut env.cpu, "_objc_msgSend")
-            .unwrap(),
+        {
+            Ok(imp) => imp,
+            Err(_) => {
+                log!(
+                    "class_getInstanceMethod: unable to create objc_msgSend trampoline for {:?}",
+                    defining_class
+                );
+                return Ptr::null();
+            }
+        }
+    } else {
+        guest_imp
     };
+
     let method = method_t {
         name: name.as_ptr(),
         types,
-        imp,
+        imp: guest_imp,
     };
+
     // Same method, same pointer, but with the current implementation.
-    if let Some(&ptr) = env.objc.method_handles.get(&(class, name)) {
-        env.mem.write(ptr, method);
-        return ptr;
+    if let Some(&ptr) = env.objc.method_handles.get(&(defining_class, name)) {
+        if env.mem.try_write(ptr, method).is_some() {
+            return ptr;
+        }
+        log!(
+            "class_getInstanceMethod: cached Method pointer for {:?} is invalid",
+            defining_class
+        );
+        return Ptr::null();
     }
-    let ptr = env.mem.alloc_and_write(method);
-    env.objc.method_handles.insert((class, name), ptr);
+
+    let ptr: MutPtr<method_t> = env.mem.alloc(guest_size_of::<method_t>()).cast();
+    if ptr.is_null() || env.mem.try_write(ptr, method).is_none() {
+        if !ptr.is_null() {
+            env.mem.free(ptr.cast());
+        }
+        return Ptr::null();
+    }
+    env.objc.method_handles.insert((defining_class, name), ptr);
     ptr
 }
 

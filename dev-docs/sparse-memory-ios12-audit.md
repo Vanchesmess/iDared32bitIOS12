@@ -1281,3 +1281,13 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - Guest methods return their registered GuestIMP. Host methods now return the same objc_msgSend trampoline used by class_getInstanceMethod(), rather than asserting that every implementation must be a guest function. This lets the trampoline perform ordinary dispatch to the host implementation.
 - A missing method at the end of the superclass chain continues to return a null IMP, preserving the previous behavior.
 - Static source review only. Rust compilation, unit tests, Codemagic, and on-device runtime behavior have not been verified.
+
+
+## Objective-C class method reflection and replacement
+
+- class_getInstanceMethod() now validates class registration and host-object type while walking superclasses instead of using an unchecked typed borrow.
+- Host methods are represented by the _objc_msgSend trampoline; trampoline creation failure returns NULL with a diagnostic rather than unwrapping.
+- Guest Method records are allocated and written fallibly. Cached records use try_write(), and invalid cached pointers return NULL rather than panicking.
+- class_replaceMethod() now validates the class and method type-encoding string before mutation, checks strdup allocation failure, and handles vacant/occupied entries without unwrap or assert.
+- Replacing an existing implementation returns the previous IMP regardless of whether it is guest- or host-backed. The existing type encoding is retained for replacements, while the supplied encoding is stored for newly added methods.
+- Static source review only. Rust compilation, unit tests, Codemagic, and on-device runtime behavior have not been verified.
