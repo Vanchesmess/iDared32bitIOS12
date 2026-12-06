@@ -1421,3 +1421,6 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - Migrated `CGFontCopyTableForTag()` away from `Mem::bytes_at_mut()` to the sparse-compatible `copy_to_guest()` interface.
 - The guest allocation size conversion, allocation result, and copy operation are checked; a failed copy releases the partial guest allocation and returns nil.
 - This removes one remaining direct borrowed-slice dependency from a Core Graphics host integration. A full repository-wide call-site audit is still required before enabling sparse backing in production.
+
+
+- Hardened the GLES pointer/offset reverse translator: oversized native buffer offsets now return a null guest pointer with a diagnostic instead of panicking on `u32::try_from().unwrap()`.

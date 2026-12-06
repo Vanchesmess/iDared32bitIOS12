@@ -909,7 +909,11 @@ unsafe fn translate_pointer_or_offset_to_guest(
     gles.GetIntegerv(which_binding, &mut buffer_binding);
     if buffer_binding != 0 {
         let offset = pointer_or_offset as usize;
-        Ptr::from_bits(u32::try_from(offset).unwrap())
+        let Ok(offset) = u32::try_from(offset) else {
+            log!("glGetPointerv: host buffer offset exceeds the 32-bit guest address space");
+            return Ptr::null();
+        };
+        Ptr::from_bits(offset)
     } else if pointer_or_offset.is_null() {
         Ptr::null()
     } else {
