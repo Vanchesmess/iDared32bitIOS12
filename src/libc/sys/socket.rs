@@ -709,6 +709,28 @@ fn select(
         return -1;
     }
 
+    let set_ptrs = [read_fds, write_fds, error_fds];
+    for set in set_ptrs {
+        if !set.is_null()
+            && !env.mem.is_valid_guest_range(
+                set.cast_const().cast_void(),
+                guest_size_of::<fd_set>(),
+            )
+        {
+            set_errno(env, EFAULT);
+            return -1;
+        }
+    }
+    if !timeout.is_null()
+        && !env.mem.is_valid_guest_range(
+            timeout.cast_const().cast_void(),
+            guest_size_of::<timeval>(),
+        )
+    {
+        set_errno(env, EFAULT);
+        return -1;
+    }
+
     if n_fds == 0 {
         // Apparently, this is a portable way of using select() as usleep()
         // https://stackoverflow.com/questions/3125645/why-use-select-instead-of-sleep
@@ -716,9 +738,19 @@ fn select(
         assert!(read_fds.is_null());
         assert!(write_fds.is_null());
         assert!(error_fds.is_null());
-        let timeval = env.mem.read(timeout);
-        let duration = Duration::from_secs(timeval.tv_sec.try_into().unwrap())
-            + Duration::from_micros(timeval.tv_usec.try_into().unwrap());
+        let Some(timeval) = env.mem.try_read(timeout) else {
+            set_errno(env, EFAULT);
+            return -1;
+        };
+        let Ok(seconds) = u64::try_from(timeval.tv_sec) else {
+            set_errno(env, EINVAL);
+            return -1;
+        };
+        let Ok(microseconds) = u64::try_from(timeval.tv_usec) else {
+            set_errno(env, EINVAL);
+            return -1;
+        };
+        let duration = Duration::from_secs(seconds) + Duration::from_micros(microseconds);
         log_dbg!("select() used as sleep for {:?}", duration);
         env.sleep(duration);
         return 0;
@@ -726,18 +758,39 @@ fn select(
 
     // Checks every millisecond, letting other threads run, until something
     // is ready or the timeout (if any) is over.
-    let deadline = (!timeout.is_null()).then(|| {
-        let timeval = env.mem.read(timeout);
-        let duration = Duration::from_secs(timeval.tv_sec.try_into().unwrap())
-            + Duration::from_micros(timeval.tv_usec.try_into().unwrap());
-        Instant::now() + duration
+    let deadline = if timeout.is_null() {
+        None
+    } else {
+        let Some(timeval) = env.mem.try_read(timeout) else {
+            set_errno(env, EFAULT);
+            return -1;
+        };
+        let (Ok(seconds), Ok(microseconds)) =
+            (u64::try_from(timeval.tv_sec), u64::try_from(timeval.tv_usec))
+        else {
+            set_errno(env, EINVAL);
+            return -1;
+        };
+        Some(Instant::now() + Duration::from_secs(seconds) + Duration::from_micros(microseconds))
+    };
+    let sets = set_ptrs.map(|set| {
+        if set.is_null() {
+            None
+        } else {
+            env.mem.try_read(set)
+        }
     });
-    let set_ptrs = [read_fds, write_fds, error_fds];
-    let sets = set_ptrs.map(|set| (!set.is_null()).then(|| env.mem.read(set)));
+    if set_ptrs.iter().zip(sets.iter()).any(|(ptr, value)| !ptr.is_null() && value.is_none()) {
+        set_errno(env, EFAULT);
+        return -1;
+    }
     loop {
         for (ptr, set) in set_ptrs.into_iter().zip(sets) {
             if let Some(set) = set {
-                env.mem.write(ptr, set);
+                if env.mem.try_write(ptr, set).is_none() {
+                    set_errno(env, EFAULT);
+                    return -1;
+                }
             }
         }
         let count = check_fds(env, n_fds, read_fds, write_fds, error_fds);
@@ -760,7 +813,10 @@ fn check_fds(
     let mut count = 0;
 
     if !read_fds.is_null() {
-        let mut read_set = env.mem.read(read_fds);
+        let Some(mut read_set) = env.mem.try_read(read_fds) else {
+            set_errno(env, EFAULT);
+            return -1;
+        };
         log_dbg!("select: read_set before {:?}", read_set);
         count += process_set(env, &mut read_set, n_fds, |env, fd, bits, bit_index| {
             log_dbg!("select: bit set in read_set at fd: {}", fd);
@@ -895,11 +951,17 @@ fn check_fds(
             }
         });
         log_dbg!("select: read_set after {:?}", read_set);
-        env.mem.write(read_fds, read_set);
+        if env.mem.try_write(read_fds, read_set).is_none() {
+            set_errno(env, EFAULT);
+            return -1;
+        }
     }
 
     if !write_fds.is_null() {
-        let mut write_set = env.mem.read(write_fds);
+        let Some(mut write_set) = env.mem.try_read(write_fds) else {
+            set_errno(env, EFAULT);
+            return -1;
+        };
         log_dbg!("select: write_set before {:?}", write_set);
         count += process_set(env, &mut write_set, n_fds, |env, fd, bits, bit_index| {
             log_dbg!("select: bit set in write_set at fd: {}", fd);
@@ -944,11 +1006,17 @@ fn check_fds(
             }
         });
         log_dbg!("select: write_set after {:?}", write_set);
-        env.mem.write(write_fds, write_set);
+        if env.mem.try_write(write_fds, write_set).is_none() {
+            set_errno(env, EFAULT);
+            return -1;
+        }
     }
 
     if !error_fds.is_null() {
-        let mut error_set = env.mem.read(error_fds);
+        let Some(mut error_set) = env.mem.try_read(error_fds) else {
+            set_errno(env, EFAULT);
+            return -1;
+        };
         log_dbg!("select: error_set before {:?}", error_set);
         count += process_set(env, &mut error_set, n_fds, |env, fd, bits, bit_index| {
             log_dbg!("select: bit set in error_set at fd: {}", fd);
@@ -982,7 +1050,10 @@ fn check_fds(
             }
         });
         log_dbg!("select: error_set after {:?}", error_set);
-        env.mem.write(error_fds, error_set);
+        if env.mem.try_write(error_fds, error_set).is_none() {
+            set_errno(env, EFAULT);
+            return -1;
+        }
     }
 
     count
