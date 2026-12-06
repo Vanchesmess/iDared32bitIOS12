@@ -1133,6 +1133,33 @@ mod sparse_backing_tests {
     }
 
     #[test]
+    fn fallible_typed_access_rejects_invalid_guest_ranges_without_panicking() {
+        let mut mem = Mem::new_sparse_for_tests();
+        mem.set_null_segment_size(PAGE_SIZE);
+
+        let null_page: MutPtr<u32> = Ptr::from_bits(PAGE_SIZE - 2);
+        assert!(!mem.is_valid_guest_range(
+            null_page.cast_const().cast_void(),
+            guest_size_of::<u32>(),
+        ));
+        assert!(mem.try_read(null_page).is_none());
+        assert!(mem.try_write(null_page, 0x1234_u32).is_none());
+
+        let final_byte = MutPtr::<u8>::from_bits(u32::MAX);
+        assert!(mem.is_valid_guest_range(final_byte.cast_const().cast_void(), 1));
+        assert!(!mem.is_valid_guest_range(final_byte.cast_const().cast_void(), 2));
+
+        let wrapping_value = MutPtr::<u16>::from_bits(u32::MAX);
+        assert!(mem.try_write(wrapping_value, 0x1234_u16).is_none());
+        assert!(mem.try_read(wrapping_value).is_none());
+
+        let mut last = [0xff];
+        mem.copy_from_guest(ConstVoidPtr::from_bits(u32::MAX), &mut last)
+            .unwrap();
+        assert_eq!(last, [0]);
+    }
+
+    #[test]
     fn sparse_mem_c_strings_can_cross_page_boundaries() {
         let mut mem = Mem::new_sparse_for_tests();
         let ptr: MutPtr<u8> = Ptr::from_bits(PAGE_SIZE - 2);
