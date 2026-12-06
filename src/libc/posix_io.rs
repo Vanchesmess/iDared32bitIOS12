@@ -763,7 +763,7 @@ fn rename(env: &mut Environment, old: ConstPtr<u8>, new: ConstPtr<u8>) -> i32 {
 pub fn getcwd(env: &mut Environment, buf_ptr: MutPtr<u8>, buf_size: GuestUSize) -> MutPtr<u8> {
     let working_directory = env.fs.working_directory();
     if !env.fs.is_dir(working_directory) {
-        // TODO: set errno to ENOENT
+        set_errno(env, ENOENT);
         log!(
             "Warning: getcwd({:?}, {:#x}) failed, returning NULL",
             buf_ptr,
@@ -792,7 +792,7 @@ pub fn getcwd(env: &mut Environment, buf_ptr: MutPtr<u8>, buf_size: GuestUSize) 
     };
 
     if buf_size < res_size {
-        // TODO: set errno to EINVAL or ERANGE as appropriate
+        set_errno(env, EINVAL);
         log!(
             "Warning: getcwd({:?}, {:#x}) failed, returning NULL",
             buf_ptr,
@@ -867,7 +867,10 @@ fn fcntl(
 
     match cmd {
         F_GETFD => {
-            let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
+            let Some(file) = env.libc_state.posix_io.file_for_fd(fd) else {
+                set_errno(env, EBADF);
+                return -1;
+            };
             return file.flags;
         }
         F_SETFD => {
@@ -890,18 +893,27 @@ fn fcntl(
                     flags
                 );
             }
-            let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
+            let Some(file) = env.libc_state.posix_io.file_for_fd(fd) else {
+                set_errno(env, EBADF);
+                return -1;
+            };
             file.flags = flags;
         }
         F_GETFL => {
-            let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
+            let Some(file) = env.libc_state.posix_io.file_for_fd(fd) else {
+                set_errno(env, EBADF);
+                return -1;
+            };
             return file.status_flags;
         }
         F_SETFL => {
             // Only these can be changed, the access mode can't.
             const CHANGEABLE: i32 = O_APPEND | O_NONBLOCK;
             let new_flags: i32 = args.start().next(env);
-            let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
+            let Some(file) = env.libc_state.posix_io.file_for_fd(fd) else {
+                set_errno(env, EBADF);
+                return -1;
+            };
             file.status_flags = (file.status_flags & !CHANGEABLE) | (new_flags & CHANGEABLE);
             log_dbg!("fcntl({}, F_SETFL, {:#x})", fd, new_flags);
         }
@@ -986,6 +998,12 @@ fn flock(env: &mut Environment, fd: FileDescriptor, operation: FLockFlag) -> i32
     // TODO: handle errno properly
     set_errno(env, 0);
 
+    if !matches!(operation & !(LOCK_SH | LOCK_EX | LOCK_NB | LOCK_UN), 0)
+        || (operation & (LOCK_SH | LOCK_EX | LOCK_UN)).count_ones() != 1
+    {
+        set_errno(env, EINVAL);
+        return -1;
+    }
     log!("TODO: flock({:?}, {:?})", fd, operation);
     0
 }
