@@ -352,7 +352,9 @@ fn load_nib_file(env: &mut Environment, ui_nib: id, path: GuestPathBuf) -> Resul
     let len: NSUInteger = msg![env; ns_data length];
     assert!(len >= 10);
     let bytes: ConstVoidPtr = msg![env; ns_data bytes];
-    let unarchiver = if env.mem.bytes_at(bytes.cast(), 10) == b"NIBArchive" {
+    let mut magic = [0; 10];
+    env.mem.copy_from_guest(bytes, &mut magic).unwrap();
+    let unarchiver = if &magic == b"NIBArchive" {
         let decoder: id = msg_class![env; _touchHLE_NIBArchiveDecoder alloc];
         msg![env; decoder _touchHLE_initForReadingWithData:ns_data]
     } else {
