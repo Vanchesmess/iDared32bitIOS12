@@ -1046,3 +1046,15 @@ This deliberately exposes the current limitation rather than fabricating port-ri
 - Added sparse-memory regression coverage for null-segment rejection, the final guest byte, address-space wraparound, and fallible typed reads/writes.
 
 The check does not emulate Mach VM page protections or prove that a range belongs to a specific VM allocation. Production memory remains contiguous, so every non-null in-range address has backing storage; sparse mode treats unallocated pages as zero-backed memory. Multi-output calls still rely on the validated backing writes succeeding after preflight; this is not a general transactional multi-range write API. No Rust compiler, unit-test runner, or device build was available, so these changes and tests are source-reviewed but uncompiled and unexecuted.
+
+
+### Follow-up: remaining Mach typed-pointer entry points
+
+- `thread_info` now validates the count pointer before reading it, validates the flavor-specific output structure extent, and uses fallible writes for both the structure and returned count.
+- `thread_policy_set` validates the thread identifier, non-null policy buffer, checked `count * sizeof(integer_t)` extent, and guest address-space boundary. The policy remains an intentionally ignored stub; this change prevents invalid guest pointers from reaching unsafe access paths.
+- `semaphore_create` validates its output pointer before allocating and uses a fallible write to publish the created semaphore. If publication fails, it destroys and frees the semaphore rather than leaking it.
+- `vm_allocate` validates its output address pointer and uses a fallible read for fixed-address requests and fallible write for the allocated address. On an unexpected output-write failure it rolls back both Mach allocation bookkeeping and the VM allocation.
+- `vm_purgable_control` validates its optional state pointer when supplied, while remaining a stub.
+- A source-level sweep of all `src/libc/mach/*.rs` files found no remaining direct `env.mem.read/write` use on guest-provided pointers in the reviewed Mach handlers. Remaining direct writes in semaphore creation target freshly allocated internal guest storage, not a caller-supplied pointer.
+
+These checks still do not implement Mach port rights, exception delivery, or page-level access permissions. The stub functions remain semantically incomplete even where pointer validation is now present. No Rust compilation, unit tests, or Codemagic/device build was run.
