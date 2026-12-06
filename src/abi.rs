@@ -249,10 +249,12 @@ macro_rules! impl_CallFromHost {
                 let mut reg_offset = 0;
                 let regs = env.cpu.regs_mut();
                 let retval_ptr = R::SIZE_IN_MEM.map(|size| {
-                    regs[Cpu::SP] -= size;
+                    // Keep SP 8-byte aligned at the public call boundary.
+                    let allocation_size = size.saturating_add(7) & !7;
+                    regs[Cpu::SP] -= allocation_size;
                     let ptr: ConstVoidPtr = Ptr::from_bits(regs[Cpu::SP]);
                     write_next_arg(&mut reg_offset, regs, &mut env.mem, ptr);
-                    ptr
+                    (ptr, allocation_size)
                 });
                 let required_reg_count = argument_register_count(
                     reg_offset,
@@ -263,8 +265,8 @@ macro_rules! impl_CallFromHost {
                 self.call_from_guest(env);
                 let regs = env.cpu.regs_mut(); // reborrow
                 regs[Cpu::SP] = old_sp;
-                if let Some(retval_ptr) = retval_ptr {
-                    regs[Cpu::SP] += R::SIZE_IN_MEM.unwrap();
+                if let Some((retval_ptr, allocation_size)) = retval_ptr {
+                    regs[Cpu::SP] += allocation_size;
                     <R as GuestRet>::from_mem(retval_ptr, &env.mem)
                 } else {
                     <R as GuestRet>::from_regs(regs)
@@ -427,10 +429,14 @@ fn argument_register_count(start_offset: usize, args: &[(usize, usize)]) -> usiz
 /// pointer if necessary. The original stack pointer is returned for restoring.
 pub fn extend_stack_for_args(total_word_count: usize, regs: &mut [u32]) -> u32 {
     // The first four words are passed in r0-r3; remaining words live at SP.
+    // Round the outgoing stack area up to an even number of words so SP stays
+    // 8-byte aligned at the public call boundary.
     let old = regs[Cpu::SP];
-    if total_word_count > 4 {
+    let stack_word_count = total_word_count.saturating_sub(4);
+    let allocation_words = stack_word_count.saturating_add(1) & !1;
+    if allocation_words != 0 {
         let old_ptr: ConstPtr<u32> = Ptr::from_bits(old);
-        regs[Cpu::SP] = (old_ptr - (total_word_count - 4).try_into().unwrap()).to_bits()
+        regs[Cpu::SP] = (old_ptr - allocation_words.try_into().unwrap()).to_bits()
     }
     old
 }
@@ -765,5 +771,28 @@ impl GuestRet for f64 {
     }
     fn to_regs(self, regs: &mut [u32]) {
         <u64 as GuestRet>::to_regs(self.to_bits(), regs)
+    }
+}
+
+#[cfg(test)]
+mod abi_argument_layout_tests {
+    use super::{align_argument_offset, argument_register_count};
+
+    #[test]
+    fn double_word_arguments_start_at_even_word_offsets() {
+        assert_eq!(align_argument_offset(0, 2), 0);
+        assert_eq!(align_argument_offset(1, 2), 2);
+        assert_eq!(align_argument_offset(2, 2), 2);
+        assert_eq!(align_argument_offset(3, 2), 4);
+        assert_eq!(align_argument_offset(5, 2), 6);
+    }
+
+    #[test]
+    fn argument_layout_accounts_for_alignment_padding() {
+        assert_eq!(argument_register_count(0, &[(1, 1), (2, 2)]), 4);
+        assert_eq!(argument_register_count(0, &[(3, 1), (2, 2)]), 6);
+        assert_eq!(argument_register_count(4, &[(1, 1), (2, 2)]), 8);
+        // A hidden structure-result pointer consumes r0 before user args.
+        assert_eq!(argument_register_count(1, &[(2, 2)]), 4);
     }
 }
