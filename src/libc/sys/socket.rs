@@ -735,9 +735,10 @@ fn select(
         // Apparently, this is a portable way of using select() as usleep()
         // https://stackoverflow.com/questions/3125645/why-use-select-instead-of-sleep
         // ¯\_(ツ)_/¯
-        assert!(read_fds.is_null());
-        assert!(write_fds.is_null());
-        assert!(error_fds.is_null());
+        if !read_fds.is_null() || !write_fds.is_null() || !error_fds.is_null() {
+            set_errno(env, EINVAL);
+            return -1;
+        }
         let Some(timeval) = env.mem.try_read(timeout) else {
             set_errno(env, EFAULT);
             return -1;
@@ -1091,6 +1092,33 @@ fn accept(
     // TODO: handle errno properly
     set_errno(env, 0);
 
+    if address.is_null() != address_len.is_null() {
+        set_errno(env, EFAULT);
+        return -1;
+    }
+    if !address.is_null() {
+        if !env.mem.is_valid_guest_range(
+            address_len.cast_const().cast_void(),
+            guest_size_of::<socklen_t>(),
+        ) {
+            set_errno(env, EFAULT);
+            return -1;
+        }
+        let Some(capacity) = env.mem.try_read(address_len) else {
+            set_errno(env, EFAULT);
+            return -1;
+        };
+        if capacity != 0
+            && !env.mem.is_valid_guest_range(
+                address.cast_const().cast_void(),
+                capacity.min(guest_size_of::<sockaddr>()),
+            )
+        {
+            set_errno(env, EFAULT);
+            return -1;
+        }
+    }
+
     let Some(socket_host_object) = State::get(env).sockets.get(&socket) else {
         set_errno(env, EBADF);
         return -1;
@@ -1119,11 +1147,12 @@ fn accept(
             udp_socket: None,
         };
         State::get_mut(env).sockets.insert(new_fd, host_object);
-        assert!(!address.is_null());
-        let peer_guest_addr = sockaddr::from_sockaddr_v4(&addr);
-        if !write_sockaddr(env, address, address_len, peer_guest_addr) {
-            set_errno(env, EFAULT);
-            return -1;
+        if !address.is_null() {
+            let peer_guest_addr = sockaddr::from_sockaddr_v4(&addr);
+            if !write_sockaddr(env, address, address_len, peer_guest_addr) {
+                set_errno(env, EFAULT);
+                return -1;
+            }
         }
         return new_fd;
     }
