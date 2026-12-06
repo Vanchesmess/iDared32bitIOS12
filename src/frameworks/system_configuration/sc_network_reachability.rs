@@ -45,11 +45,12 @@ fn SCNetworkReachabilityCreateWithName(
     name: ConstPtr<u8>,
 ) -> SCNetworkReachabilityRef {
     assert!(allocator == kCFAllocatorDefault || env.mem.read(allocator).is_system_default()); // unimplemented
+    let name_string = env.mem.cstr_at_utf8_owned(name).unwrap();
     if env
         .bundle
         .bundle_identifier()
         .starts_with("com.chillingo.cuttherope")
-        && env.mem.cstr_at_utf8(name).unwrap() == "chillingo-crystal.appspot.com"
+        && name_string == "chillingo-crystal.appspot.com"
     {
         log!("Applying game-specific hack for Cut the Rope: SCNetworkReachabilityCreateWithName(\"chillingo-crystal.appspot.com\") returns NULL");
         return Ptr::null();
@@ -66,7 +67,7 @@ fn SCNetworkReachabilityCreateWithName(
         "TODO: SCNetworkReachabilityCreateWithName({:?}, {:?} {:?}) -> {:?}",
         allocator,
         name,
-        env.mem.cstr_at_utf8(name),
+        name_string,
         res
     );
     res
