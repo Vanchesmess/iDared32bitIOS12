@@ -11,7 +11,7 @@ use crate::dyld::{
 };
 use crate::fs::{resolve_path, GuestPath};
 use crate::libc::clocale::{setlocale, LC_CTYPE};
-use crate::libc::errno::{set_errno, EEXIST, EFAULT, EINVAL, ENAMETOOLONG, ENOMEM, ENOTDIR, EOVERFLOW};
+use crate::libc::errno::{set_errno, EEXIST, EFAULT, EINVAL, ENAMETOOLONG, ENOMEM, ENOTDIR, ENOTSUP, EOVERFLOW};
 use crate::libc::string::strlen;
 use crate::libc::wchar::wchar_t;
 use crate::mem::{ConstPtr, ConstVoidPtr, GuestUSize, MutPtr, MutVoidPtr, Ptr, SafeRead};
@@ -229,7 +229,7 @@ fn srand(env: &mut Environment, seed: u32) {
 fn sranddev(env: &mut Environment) {
     let time = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
-        .unwrap()
+        .unwrap_or_default()
         .as_nanos();
     let seed = (time ^ (time >> 32)) as u32;
     env.libc_state.stdlib.rand = seed;
@@ -878,12 +878,19 @@ fn wcstombs(
 }
 
 fn system(env: &mut Environment, cmd: ConstPtr<u8>) -> i32 {
+    set_errno(env, 0);
     if cmd.is_null() {
-        log!("TODO: App checked for sh availability with system(NULL), returning 0");
-        return 0; // sh is not available!
+        // This runtime does not provide a command processor.
+        return 0;
     }
-    log!("system({:?})", env.mem.cstr_at_utf8_owned(cmd));
-    todo!()
+    let Some(command) = env.mem.try_cstr_at_utf8_owned(cmd) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
+    log!("system({:?})", command);
+    // Never execute guest command strings in the host process.
+    set_errno(env, ENOTSUP);
+    -1
 }
 
 fn fcvt(
@@ -1415,14 +1422,18 @@ where
             curr = getc_fn(env, subject, offset + whitespace_len + len)?.into();
         }
         ungetc_fn(env, subject, curr);
-        assert_eq!(chars.len() as u32, len - prefix_length);
+        if chars.len() as u32 != len - prefix_length {
+            return Err(());
+        }
         Ok(())
     }();
 
     let Ok(s) = std::str::from_utf8(&chars) else { return Err(()); };
     log_dbg!("strtol_inner_generic('{}', {})", s, base);
 
-    assert!((2..=36).contains(&base));
+    if !(2..=36).contains(&base) {
+        return Err(());
+    }
     let magnitude_len = len - prefix_length;
     let res = if magnitude_len > 0 {
         // TODO: set errno on range errors
