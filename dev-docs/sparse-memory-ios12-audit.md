@@ -671,3 +671,24 @@ guardrail, not a compatibility solution: before enabling sparse backing in
 the application, all such call paths must be removed or redesigned. The
 contiguous backend remains the only production-selected backend pending
 that audit and device/compiler validation.
+
+
+### Sparse VM allocator integration test
+
+- Added a Mem-level sparse test covering reserve, exact-address vm_alloc, and vm_free.
+- The test checks that reserving an unmaterialized range does not allocate backing pages, reserved memory reads as zero, a non-zero write materializes a page, and vm_free zeroes the released range and allows the sparse page to be reclaimed.
+- This is a source-level test addition only; it has not been compiled or run.
+
+### Targeted legacy-accessor recheck
+
+The following high-risk runtime paths were fetched from hyperhle-ios12-research and inspected for direct uses of the legacy contiguous-memory accessors (bytes_at*, ptr_at*, get_bytes_fallible*, direct_memory_access_ptr, host_ptr_to_guest_ptr, and borrowed C-string accessors):
+
+- GDB, dyld, Mach-O, stack, Mach VM mapping, ptrace, and memory allocator integration.
+- NSData and CFData, Objective-C objects/messages/classes/blocks.
+- EAGL and GLES guest dispatch, native GLES adapters, and GLES utilities.
+- UIKit image, graphics, view, WebView, pasteboard, and touch paths.
+- AVFoundation audio player/session and AudioToolbox audio-unit, extended-audio-file, and component paths.
+- Core Animation layer/composition and Core Graphics image/bitmap paths.
+- Selected libc allocation, character, signal, DNS-SD, interface, setjmp, and libkern helpers.
+
+No direct calls matching those legacy accessor names were found in the reviewed files. This is a targeted sample, not a repository-wide proof: 329 Rust source files are present in the branch, and a complete call-site inventory is still required before removing the legacy APIs or enabling sparse backing in production.
