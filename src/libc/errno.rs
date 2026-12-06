@@ -93,9 +93,9 @@ fn __error(env: &mut Environment) -> MutPtr<i32> {
 fn perror(env: &mut Environment, s: ConstPtr<u8>) {
     let errno_ptr = __error(env);
     let str_error = strerror(env, env.mem.read(errno_ptr));
-    let errno_msg = format!("{}\n", env.mem.cstr_at_utf8(str_error).unwrap());
+    let errno_msg = format!("{}\n", env.mem.cstr_at_utf8_owned(str_error).unwrap());
     let msg = if !s.is_null() {
-        if let Ok(str) = env.mem.cstr_at_utf8(s) {
+        if let Ok(str) = env.mem.cstr_at_utf8_owned(s) {
             format!("{str}: {errno_msg}")
         } else {
             errno_msg.to_string()
