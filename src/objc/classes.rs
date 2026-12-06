@@ -1154,7 +1154,7 @@ impl ObjC {
 pub(super) fn objc_getClass(env: &mut Environment, name: ConstPtr<u8>) -> id {
     let name_str = env.mem.cstr_at_utf8_owned(name).unwrap();
     env.objc
-        .get_class(name_str, false, &env.mem)
+        .get_class(&name_str, false, &env.mem)
         .unwrap_or_else(|| panic!("objc_getClass() for unimplemented class {name_str}"))
 }
 
@@ -1360,7 +1360,7 @@ fn read_protocol_list(mem: &Mem, list: ConstPtr<GuestUSize>) -> Vec<ConstVoidPtr
 }
 
 /// A `protocol_t` is an isa, its name, then the protocols it inherits from.
-fn protocol_name(mem: &Mem, protocol: ConstVoidPtr) -> &str {
+fn protocol_name(mem: &Mem, protocol: ConstVoidPtr) -> String {
     let name: ConstPtr<u8> = Ptr::from_bits(mem.read(protocol.cast::<GuestUSize>() + 1));
     mem.cstr_at_utf8_owned(name).unwrap()
 }
