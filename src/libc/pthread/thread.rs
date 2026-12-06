@@ -487,5 +487,8 @@ mod safe_write_tests {
         assert_safe_write::<pthread_attr_t>();
         assert_safe_write::<sched_param>();
         assert_safe_write::<OpaqueThread>();
+        assert_eq!(std::mem::size_of::<pthread_attr_t>(), 40);
+        assert_eq!(std::mem::size_of::<sched_param>(), 4);
+        assert_eq!(std::mem::size_of::<OpaqueThread>(), 4);
     }
 }
