@@ -100,7 +100,8 @@ macro_rules! impl_HostIMP {
                 // TODO: VERY INCOMPLETE! Include each type's offsets
                 String::from_iter(&[
                     type_char(TypeId::of::<R>()),
-                    type_char(TypeId::of::<SEL>()),
+                    TYPE_ID,
+                    TYPE_SEL,
                     $(type_char(TypeId::of::<$P>()),)*
                 ])
             }
@@ -118,7 +119,8 @@ macro_rules! impl_HostIMP {
                 // TODO: VERY INCOMPLETE! Include each type's offsets
                 String::from_iter(&[
                     type_char(TypeId::of::<R>()),
-                    type_char(TypeId::of::<SEL>()),
+                    TYPE_ID,
+                    TYPE_SEL,
                     $(type_char(TypeId::of::<$P>()),)*
                     '?', // TODO: Varargs
                 ])
@@ -664,6 +666,16 @@ mod type_encoding_tests {
         assert_eq!(arguments.len(), 2);
         assert_eq!(&encoding[arguments[0].clone()], b"@");
         assert_eq!(&encoding[arguments[1].clone()], b":");
+    }
+
+    #[test]
+    fn host_method_encodings_include_implicit_receiver_and_selector() {
+        let encoding = b"v@:i";
+        let (_, arguments) = method_type_ranges(encoding).unwrap();
+        assert_eq!(arguments.len(), 3);
+        assert_eq!(&encoding[arguments[0].clone()], b"@");
+        assert_eq!(&encoding[arguments[1].clone()], b":");
+        assert_eq!(&encoding[arguments[2].clone()], b"i");
     }
 
     #[test]

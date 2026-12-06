@@ -1403,3 +1403,11 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - `sel_registerName()` now uses fallible guest C-string decoding and a fallible selector-name allocation path; invalid names or allocation failures return NULL.
 - Added `ObjC::try_register_host_selector()`; the existing host registration wrapper now returns a null selector on allocation failure instead of publishing an invalid pointer.
 - Static source review only; compilation and runtime validation remain pending.
+
+
+## Host Objective-C method signatures
+
+- Corrected `HostIMP::types_string()` to include both implicit Objective-C arguments: receiver (`@`) and selector (`:`), for fixed-argument and variadic host methods.
+- This makes `method_getNumberOfArguments()` and `method_copyArgumentType()` report the proper argument positions for reflected host methods.
+- Added a parser regression test for a host-style signature with one explicit integer argument.
+- Host frame offsets, aggregate encodings, and variadic ABI details remain incomplete.
