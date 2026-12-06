@@ -498,7 +498,14 @@ pub(super) fn objc_msgSendSuper2(
     super_ptr: ConstPtr<objc_super>,
     selector: SEL,
 ) {
-    let objc_super { receiver, class } = env.mem.read(super_ptr);
+    let Some(objc_super { receiver, class }) = env.mem.try_read(super_ptr) else {
+        log!(
+            "objc_msgSendSuper2: invalid objc_super pointer {:?}; skipping dispatch",
+            super_ptr
+        );
+        env.cpu.regs_mut()[0..2].fill(0);
+        return;
+    };
 
     // Rewrite first argument to match the normal non-stret ABI.
     crate::abi::write_next_arg(&mut 0, env.cpu.regs_mut(), &mut env.mem, receiver);
@@ -523,7 +530,13 @@ pub(super) fn objc_msgSendSuper2_stret(
     super_ptr: ConstPtr<objc_super>,
     selector: SEL,
 ) {
-    let objc_super { receiver, class } = env.mem.read(super_ptr);
+    let Some(objc_super { receiver, class }) = env.mem.try_read(super_ptr) else {
+        log!(
+            "objc_msgSendSuper2_stret: invalid objc_super pointer {:?}; skipping dispatch",
+            super_ptr
+        );
+        return;
+    };
 
     // Preserve r0 (the structure-result pointer); rewrite the super pointer
     // in r1 to the receiver expected by the method implementation.

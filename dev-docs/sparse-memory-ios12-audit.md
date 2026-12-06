@@ -1298,3 +1298,11 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - It logs the defining class and returns a null IMP, matching the failure behavior already used by class_getInstanceMethod().
 - Successful host-method lookup and guest-method IMP handling are unchanged.
 - Static source review only; no Rust compilation, unit tests, Codemagic build, or iPad runtime test was performed.
+
+
+## Follow-up: Objective-C super-send pointer validation
+
+- `objc_msgSendSuper2()` and `objc_msgSendSuper2_stret()` now read the guest-provided `objc_super` record through `Mem::try_read()` rather than the panic-on-invalid `Mem::read()` path.
+- An invalid record is logged and dispatch is skipped. The non-stret path clears the ordinary return registers; the stret path preserves r0 because it contains the hidden structure-result pointer.
+- This prevents a malformed `objc_super*` from turning a guest memory fault into an unchecked host panic. It does not define a meaningful return value for a malformed stret call, whose output buffer cannot be safely inferred from this non-generic wrapper.
+- Static source review only; no Rust compilation, unit tests, Codemagic build, or iPad runtime test was performed.
