@@ -450,46 +450,56 @@ fn bsearch(
 }
 
 fn strtof(env: &mut Environment, nptr: ConstPtr<u8>, endptr: MutPtr<ConstPtr<u8>>) -> f32 {
-    // TODO: handle errno properly
     set_errno(env, 0);
-
+    if env.mem.try_cstr_at_owned(nptr).is_none()
+        || (!endptr.is_null() && !env.mem.is_valid_guest_range(endptr.cast_const().cast_void(), crate::mem::guest_size_of::<ConstPtr<u8>>()))
+    {
+        set_errno(env, EFAULT);
+        return 0.0;
+    }
     let (number, length) = atof_inner(env, nptr).unwrap_or((0.0, 0));
-    if !endptr.is_null() {
-        env.mem.write(endptr, nptr + length);
+    if !endptr.is_null() && env.mem.try_write(endptr, nptr + length).is_none() {
+        set_errno(env, EFAULT);
+        return 0.0;
     }
     number as f32
 }
-
-pub fn strtoul(
-    env: &mut Environment,
-    str: ConstPtr<u8>,
-    endptr: MutPtr<MutPtr<u8>>,
-    base: i32,
-) -> u32 {
-    // TODO: handle errno properly
+pub fn strtoul(env: &mut Environment, str: ConstPtr<u8>, endptr: MutPtr<MutPtr<u8>>, base: i32) -> u32 {
     set_errno(env, 0);
-
+    if env.mem.try_cstr_at_owned(str).is_none()
+        || (!endptr.is_null() && !env.mem.is_valid_guest_range(endptr.cast_const().cast_void(), crate::mem::guest_size_of::<MutPtr<u8>>()))
+    {
+        set_errno(env, EFAULT);
+        return 0;
+    }
+    if base != 0 && !(2..=36).contains(&base) {
+        set_errno(env, EINVAL);
+        if !endptr.is_null() { let _ = env.mem.try_write(endptr, str.cast_mut()); }
+        return 0;
+    }
     let parse_res = str_to_int_inner_generic(
         env,
-        |env, s, idx| Ok(env.mem.read(s + idx)),
-        |_, _, _| (), // could be ignored
+        |env, s, idx| env.mem.try_read(s + idx).ok_or(()),
+        |_, _, _| (),
         str.cast_mut(),
-        0, // starting offset
-        base.try_into().unwrap(),
-        u32::MAX, // max_length
-        |s, base| u32::from_str_radix(s, base).unwrap_or(u32::MAX),
-        |num| num.wrapping_neg(),
+        0,
+        base as u32,
+        u32::MAX,
+        |value, radix| u32::from_str_radix(value, radix).unwrap_or(u32::MAX),
+        |value| value.wrapping_neg(),
     );
     match parse_res {
-        Ok((res, len)) => {
-            if !endptr.is_null() {
-                env.mem.write(endptr, (str + len).cast_mut());
+        Ok((value, len)) => {
+            if !endptr.is_null() && env.mem.try_write(endptr, (str + len).cast_mut()).is_none() {
+                set_errno(env, EFAULT);
+                return 0;
             }
-            res
+            value
         }
         Err(_) => {
-            if !endptr.is_null() {
-                env.mem.write(endptr, str.cast_mut());
+            if !endptr.is_null() && env.mem.try_write(endptr, str.cast_mut()).is_none() {
+                set_errno(env, EFAULT);
+                return 0;
             }
             0
         }
@@ -525,42 +535,47 @@ fn wcstoul(
     res
 }
 
-fn strtoull(
-    env: &mut Environment,
-    str: ConstPtr<u8>,
-    endptr: MutPtr<MutPtr<u8>>,
-    base: i32,
-) -> u64 {
-    // TODO: handle errno properly
+fn strtoull(env: &mut Environment, str: ConstPtr<u8>, endptr: MutPtr<MutPtr<u8>>, base: i32) -> u64 {
     set_errno(env, 0);
-
+    if env.mem.try_cstr_at_owned(str).is_none()
+        || (!endptr.is_null() && !env.mem.is_valid_guest_range(endptr.cast_const().cast_void(), crate::mem::guest_size_of::<MutPtr<u8>>()))
+    {
+        set_errno(env, EFAULT);
+        return 0;
+    }
+    if base != 0 && !(2..=36).contains(&base) {
+        set_errno(env, EINVAL);
+        if !endptr.is_null() { let _ = env.mem.try_write(endptr, str.cast_mut()); }
+        return 0;
+    }
     let parse_res = str_to_int_inner_generic(
         env,
-        |env, s, idx| Ok(env.mem.read(s + idx)),
-        |_, _, _| (), // could be ignored
+        |env, s, idx| env.mem.try_read(s + idx).ok_or(()),
+        |_, _, _| (),
         str.cast_mut(),
-        0, // starting offset
-        base.try_into().unwrap(),
-        u32::MAX, // max_length
-        |s, base| u64::from_str_radix(s, base).unwrap_or(u64::MAX),
-        |num| num.wrapping_neg(),
+        0,
+        base as u32,
+        u32::MAX,
+        |value, radix| u64::from_str_radix(value, radix).unwrap_or(u64::MAX),
+        |value| value.wrapping_neg(),
     );
     match parse_res {
-        Ok((res, len)) => {
-            if !endptr.is_null() {
-                env.mem.write(endptr, (str + len).cast_mut());
+        Ok((value, len)) => {
+            if !endptr.is_null() && env.mem.try_write(endptr, (str + len).cast_mut()).is_none() {
+                set_errno(env, EFAULT);
+                return 0;
             }
-            res
+            value
         }
         Err(_) => {
-            if !endptr.is_null() {
-                env.mem.write(endptr, str.cast_mut());
+            if !endptr.is_null() && env.mem.try_write(endptr, str.cast_mut()).is_none() {
+                set_errno(env, EFAULT);
+                return 0;
             }
             0
         }
     }
 }
-
 fn strtol(env: &mut Environment, str: ConstPtr<u8>, endptr: MutPtr<MutPtr<u8>>, base: i32) -> i32 {
     set_errno(env, 0);
     if env.mem.try_cstr_at_owned(str).is_none()
@@ -582,36 +597,46 @@ fn strtol(env: &mut Environment, str: ConstPtr<u8>, endptr: MutPtr<MutPtr<u8>>, 
 }
 
 fn strtoll(env: &mut Environment, str: ConstPtr<u8>, endptr: MutPtr<MutPtr<u8>>, base: i32) -> i64 {
-    // TODO: handle errno properly
     set_errno(env, 0);
-
+    if env.mem.try_cstr_at_owned(str).is_none()
+        || (!endptr.is_null() && !env.mem.is_valid_guest_range(endptr.cast_const().cast_void(), crate::mem::guest_size_of::<MutPtr<u8>>()))
+    {
+        set_errno(env, EFAULT);
+        return 0;
+    }
+    if base != 0 && !(2..=36).contains(&base) {
+        set_errno(env, EINVAL);
+        if !endptr.is_null() { let _ = env.mem.try_write(endptr, str.cast_mut()); }
+        return 0;
+    }
     let parse_res = str_to_int_inner_generic(
         env,
-        |env, s, idx| Ok(env.mem.read(s + idx)),
-        |_, _, _| (), // could be ignored
+        |env, s, idx| env.mem.try_read(s + idx).ok_or(()),
+        |_, _, _| (),
         str.cast_mut(),
-        0, // starting offset
-        base.try_into().unwrap(),
-        u32::MAX, // max_length
-        |s, base| i64::from_str_radix(s, base).unwrap_or(i64::MAX),
-        |num| num.checked_mul(-1).unwrap_or(i64::MIN),
+        0,
+        base as u32,
+        u32::MAX,
+        |value, radix| i64::from_str_radix(value, radix).unwrap_or(i64::MAX),
+        |value| value.checked_mul(-1).unwrap_or(i64::MIN),
     );
     match parse_res {
-        Ok((res, len)) => {
-            if !endptr.is_null() {
-                env.mem.write(endptr, (str + len).cast_mut());
+        Ok((value, len)) => {
+            if !endptr.is_null() && env.mem.try_write(endptr, (str + len).cast_mut()).is_none() {
+                set_errno(env, EFAULT);
+                return 0;
             }
-            res
+            value
         }
         Err(_) => {
-            if !endptr.is_null() {
-                env.mem.write(endptr, str.cast_mut());
+            if !endptr.is_null() && env.mem.try_write(endptr, str.cast_mut()).is_none() {
+                set_errno(env, EFAULT);
+                return 0;
             }
             0
         }
     }
 }
-
 fn wcstol(
     env: &mut Environment,
     nptr: ConstPtr<wchar_t>,
@@ -990,7 +1015,7 @@ pub fn atof_inner(
 ) -> Result<(f64, u32), <f64 as FromStr>::Err> {
     atof_inner_generic(
         env,
-        |env, s, idx| Ok(env.mem.read(s + idx)),
+        |env, s, idx| env.mem.try_read(s + idx).ok_or(()),
         |_, _, _| (),
         s.cast_mut(),
         0,
