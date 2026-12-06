@@ -1343,7 +1343,7 @@ pub(super) fn class_getInstanceMethod(
     name: SEL,
 ) -> MutPtr<method_t> {
     let mut class = cls;
-    let (imp, types) = loop {
+    let (guest_imp, types, defining_class) = loop {
         if class == nil {
             return Ptr::null();
         }
@@ -1379,28 +1379,31 @@ pub(super) fn class_getInstanceMethod(
             return Ptr::null();
         };
 
-        match class_info.methods.get(&name).map(|method| &method.imp) {
-            Some(IMP::Guest(imp)) => {
+        match class_info.methods.get(&name) {
+            Some(Method {
+                imp: IMP::Guest(imp),
+                ..
+            }) => {
                 let types = class_info
                     .guest_method_signatures
                     .get(&name)
                     .copied()
                     .unwrap_or(Ptr::null());
-                break (*imp, types, class);
+                break (Some(*imp), types, class);
             }
             // Host methods can't be called directly by the app, but sending the
             // message has the same ABI and reaches them.
-            Some(IMP::Host(_)) => {
-                let types = Ptr::null();
-                break (GuestFunction::null(), types, class);
-            }
+            Some(Method {
+                imp: IMP::Host(_),
+                ..
+            }) => break (None, Ptr::null(), class),
             None => class = class_info.superclass,
         }
     };
 
-    let (guest_imp, types, defining_class) = (imp.0, imp.1, imp.2);
-    let guest_imp = if guest_imp.is_null() {
-        match env
+    let guest_imp = match guest_imp {
+        Some(imp) => imp,
+        None => match env
             .dyld
             .create_proc_address(&mut env.mem, &mut env.cpu, "_objc_msgSend")
         {
@@ -1412,9 +1415,7 @@ pub(super) fn class_getInstanceMethod(
                 );
                 return Ptr::null();
             }
-        }
-    } else {
-        guest_imp
+        },
     };
 
     let method = method_t {
