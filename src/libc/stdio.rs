@@ -99,7 +99,9 @@ impl State {
             return false;
         };
         if *lock_count == 0 {
-            assert!(owning_thread.is_none());
+            if owning_thread.is_some() {
+                return false;
+            }
             *lock_count = 1;
             *owning_thread = Some(thread_id);
             true
