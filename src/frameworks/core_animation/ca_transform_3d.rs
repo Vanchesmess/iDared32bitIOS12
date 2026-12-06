@@ -12,7 +12,7 @@ use crate::frameworks::core_graphics::cg_affine_transform::{
     CGAffineTransform, CGAffineTransformIdentity,
 };
 use crate::frameworks::core_graphics::CGFloat;
-use crate::mem::SafeRead;
+use crate::mem::{SafeRead, SafeWrite};
 use crate::Environment;
 
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -21,6 +21,7 @@ pub struct CATransform3D {
     pub m: [CGFloat; 16],
 }
 unsafe impl SafeRead for CATransform3D {}
+unsafe impl SafeWrite for CATransform3D {}
 impl GuestArg for CATransform3D {
     const REG_COUNT: usize = 16;
 
@@ -239,5 +240,16 @@ mod tests {
         let affine = CATransform3D::concat(scale, t).affine_part();
         assert_eq!((affine.a, affine.d), (2.0, 3.0));
         assert_eq!((affine.tx, affine.ty), (10.0, 20.0));
+    }
+}
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_3d_transform_is_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<CATransform3D>();
     }
 }
