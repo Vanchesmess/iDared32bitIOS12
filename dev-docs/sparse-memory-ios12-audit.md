@@ -941,3 +941,15 @@ No Rust compiler or test runner was available in this environment. The new tests
 Remaining issues: file-backed `mmap` still asserts on invalid descriptors, seek failures, short reads, and anonymous-map descriptor mismatches. Mach `vm_allocate`/`vm_deallocate` still use assertion-based validation. The allocator's general heap-growth path still panics on exhaustion, and malloc-family C entry points do not yet consistently translate exhaustion into NULL/`ENOMEM`.
 
 These changes have not been compiled or run. The tests are source-level additions only.
+
+### mmap failure cleanup
+
+The file-backed and anonymous `mmap` paths were hardened after the range-validation pass:
+
+- The rounded mapping length is computed before allocation and rejected with `EINVAL` if it cannot be represented.
+- An anonymous mapping with an fd other than `-1` releases the just-created VM range and returns NULL/`EINVAL`.
+- A failed file seek releases the VM range and returns NULL, preserving the seek errno (falling back to `EBADF` if none was set).
+- A failed file read releases the VM range and returns NULL, preserving its errno (falling back to `EIO`).
+- Short file reads no longer assert. The unfilled tail remains zero because `vm_alloc` zeroes the page-rounded mapping before reading.
+
+This removes several guest-triggerable panic paths and avoids leaking a VM allocation when file mapping setup fails. It does not implement nonzero mmap offsets or full POSIX protection/flag semantics.
