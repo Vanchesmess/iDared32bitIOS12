@@ -1424,3 +1424,6 @@ This is defensive handling of the existing cooperative pthread synchronization d
 
 
 - Hardened the GLES pointer/offset reverse translator: oversized native buffer offsets now return a null guest pointer with a diagnostic instead of panicking on `u32::try_from().unwrap()`.
+
+
+- Marked packed `method_t` as `SafeWrite`: its representation is exactly three 32-bit guest pointers with no padding, so method reflection and swizzling can safely publish complete records through the checked guest-memory writer.
