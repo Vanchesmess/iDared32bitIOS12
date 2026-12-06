@@ -143,7 +143,9 @@ fn thread_info(
         THREAD_SCHED_TIMESHARE_INFO => {
             let out_size_expected =
                 guest_size_of::<policy_timeshare_info>() / guest_size_of::<integer_t>();
-            assert!(out_size_expected <= out_size_available);
+            if thread_info_out.is_null() || out_size_expected > out_size_available {
+                return KERN_INVALID_ARGUMENT;
+            }
             env.mem.write(
                 thread_info_out.cast(),
                 policy_timeshare_info {
