@@ -245,6 +245,7 @@ pub struct Mem {
     pub(super) zero_memory_on_free: bool,
 }
 
+#[allow(dead_code)] // Sparse backing is enabled by the runtime only after the migration is complete.
 enum MemoryBacking {
     /// Existing contiguous mapping, retained while legacy pointer/slice APIs
     /// are still needed by some host integrations.
