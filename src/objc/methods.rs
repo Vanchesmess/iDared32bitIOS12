@@ -207,7 +207,7 @@ impl ClassHostObject {
             self.methods.insert(
                 sel,
                 Method {
-                    types: mem.cstr_at_utf8(types).unwrap().to_string(),
+                    types: mem.cstr_at_utf8_owned(types).unwrap().to_string(),
                     imp: IMP::Guest(imp),
                 },
             );
