@@ -23,7 +23,7 @@ use crate::frameworks::core_audio_types::{
 };
 use crate::frameworks::core_foundation::cf_url::CFURLRef;
 use crate::frameworks::foundation::ns_url::to_rust_path;
-use crate::mem::{guest_size_of, ConstPtr, ConstVoidPtr, MutPtr, MutVoidPtr, SafeRead};
+use crate::mem::{guest_size_of, ConstPtr, ConstVoidPtr, MutPtr, MutVoidPtr, SafeRead, SafeWrite};
 use crate::Environment;
 use std::collections::HashMap;
 
@@ -48,6 +48,7 @@ pub struct OpaqueExtAudioFile {
     _filler: u8,
 }
 unsafe impl SafeRead for OpaqueExtAudioFile {}
+unsafe impl SafeWrite for OpaqueExtAudioFile {}
 
 type ExtAudioFileRef = MutPtr<OpaqueExtAudioFile>;
 
@@ -397,3 +398,14 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(ExtAudioFileSeek(_, _)),
     export_c_func!(ExtAudioFileDispose(_)),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_extended_audio_file_handle_is_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<OpaqueExtAudioFile>();
+    }
+}
