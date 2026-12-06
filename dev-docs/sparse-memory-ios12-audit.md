@@ -1070,3 +1070,16 @@ These checks still do not implement Mach port rights, exception delivery, or pag
 - `getaddrinfo` and `freeaddrinfo` no longer assert/read/write through unchecked guest pointers; allocation failures and output publication failures clean up partial results. `gethostbyname` uses fallible writes. IPv4 conversion functions in `arpa/inet` now return their documented failure values for malformed strings or invalid pointers rather than unwrapping or panicking.
 
 This is a targeted source audit, not a whole-libc proof. Some internal libc routines still accept guest pointers through APIs whose broader contracts are not yet fully hardened; the remaining direct memory accesses found during the sweep include internal locale/test paths and other modules such as stdio stream helpers, dirent, and unistd. Host I/O errors and several unsupported socket operations still have separate panic/unimplemented paths unrelated to guest-memory bounds. No Rust compilation, unit tests, Codemagic build, or device run was performed.
+
+
+## Follow-up: stdio-adjacent POSIX pointer validation
+
+- `opendir` now rejects null or unreadable path strings with `EFAULT`, checks the guest `DIR` allocation write, and frees the allocation if initialization fails.
+- `readdir` verifies that the `DIR*` belongs to the active directory table and that its guest record is readable. It uses fallible guest reads/writes for the directory cursor and allocated `dirent` record; allocation is rolled back if publishing the record fails.
+- `closedir` rejects unknown directory handles instead of silently accepting arbitrary pointers.
+- `scandir` rejects unsupported non-null selector/comparator callbacks with `EINVAL` rather than panicking, and publishes its output pointer through a fallible guest write. On publication failure it frees the output array and entries.
+- `access` and `unlink` now translate unreadable/invalid guest path strings to `EFAULT` rather than unwrapping the string conversion.
+- `gethostname` checks the requested buffer length and guest address range before copying, returning `EINVAL` for a short buffer and `EFAULT` for an invalid destination.
+- `readlink` logging no longer dereferences the guest path for a function that is currently an unconditional unsupported-operation stub.
+
+Remaining work: `stdio` still has multiple FILE-pointer, stream-state, buffer-range, and checked-size paths that need a dedicated pass. These changes have not been compiled or run in Codemagic or on-device.
