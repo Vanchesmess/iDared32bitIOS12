@@ -741,17 +741,21 @@ pub(super) fn method_exchangeImplementations(
         return;
     };
 
-    let find_method = |handle| {
-        env.objc
-            .method_handles
-            .iter()
-            .find_map(|(&(class, selector), &known)| (known == handle).then_some((class, selector)))
-    };
-    let Some((first_class, first_selector)) = find_method(first) else {
+    let Some((first_class, first_selector)) = env
+        .objc
+        .method_handles
+        .iter()
+        .find_map(|(&(class, selector), &known)| (known == first).then_some((class, selector)))
+    else {
         log!("method_exchangeImplementations: first Method is not runtime-managed");
         return;
     };
-    let Some((second_class, second_selector)) = find_method(second) else {
+    let Some((second_class, second_selector)) = env
+        .objc
+        .method_handles
+        .iter()
+        .find_map(|(&(class, selector), &known)| (known == second).then_some((class, selector)))
+    else {
         log!("method_exchangeImplementations: second Method is not runtime-managed");
         return;
     };
