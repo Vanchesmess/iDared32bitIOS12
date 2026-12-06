@@ -32,6 +32,8 @@ fn qsort(
             if i > j {
                 std::mem::swap(&mut i, &mut j);
             }
+            let i_ptr = base + i * size;
+            let j_ptr = base + j * size;
             let mut item = vec![0; size as usize];
             env.mem
                 .copy_from_guest(ConstVoidPtr::from_bits(i_ptr.to_bits()), &mut item)
