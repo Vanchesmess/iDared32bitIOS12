@@ -905,7 +905,7 @@ fn fcvt(
         return Ptr::null();
     }
     // The implementation uses a fixed 64-byte per-environment result buffer.
-    if ndigit < 0 || ndigit >= 63 || !value.is_finite() {
+    if ndigit <= 0 || ndigit >= 63 || !value.is_finite() {
         set_errno(env, EINVAL);
         return Ptr::null();
     }
@@ -1018,10 +1018,14 @@ fn mktemp(env: &mut Environment, template: MutPtr<u8>) -> MutPtr<u8> {
 /// next call overwrites.
 fn basename(env: &mut Environment, path: ConstPtr<u8>) -> MutPtr<u8> {
     const MAXPATHLEN: GuestUSize = 1024;
+    set_errno(env, 0);
     let path = if path.is_null() {
-        &b""[..]
+        Vec::new()
+    } else if let Some(path) = env.mem.try_cstr_at_owned(path) {
+        path
     } else {
-        env.mem.cstr_at_owned(path)
+        set_errno(env, EFAULT);
+        return Ptr::null();
     };
     let trimmed = &path[..path.iter().rposition(|&c| c != b'/').map_or(0, |i| i + 1)];
     let result = if path.is_empty() {
@@ -1029,25 +1033,37 @@ fn basename(env: &mut Environment, path: ConstPtr<u8>) -> MutPtr<u8> {
     } else if trimmed.is_empty() {
         b"/".to_vec()
     } else {
-        let start = trimmed
-            .iter()
-            .rposition(|&c| c == b'/')
-            .map_or(0, |i| i + 1);
+        let start = trimmed.iter().rposition(|&c| c == b'/').map_or(0, |i| i + 1);
         trimmed[start..].to_vec()
     };
     if result.len() as GuestUSize >= MAXPATHLEN {
         set_errno(env, ENAMETOOLONG);
         return Ptr::null();
     }
-    let buf = *env
-        .libc_state
-        .stdlib
-        .basename_buf
-        .get_or_insert_with(|| env.mem.alloc(MAXPATHLEN).cast());
-    let len = result.len() as GuestUSize;
-    env.mem.copy_to_guest(buf.cast_void(), &result).unwrap();
-    env.mem.write(buf + len, b'\0');
-    buf
+
+    let mut buffer = match env.libc_state.stdlib.basename_buf {
+        Some(buffer) => buffer,
+        None => Ptr::null(),
+    };
+    if buffer.is_null() {
+        buffer = env.mem.alloc(MAXPATHLEN).cast();
+        if buffer.is_null() {
+            set_errno(env, ENOMEM);
+            return Ptr::null();
+        }
+        env.libc_state.stdlib.basename_buf = Some(buffer);
+    }
+    let Ok(len) = GuestUSize::try_from(result.len()) else {
+        set_errno(env, EOVERFLOW);
+        return Ptr::null();
+    };
+    if env.mem.copy_to_guest(buffer.cast_void(), &result).is_none()
+        || env.mem.try_write(buffer + len, b'\\0').is_none()
+    {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    }
+    buffer
 }
 
 pub const CONSTANTS: ConstantExports = &[(
