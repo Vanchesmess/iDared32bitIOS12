@@ -11,7 +11,7 @@ use super::posix_io::{
 };
 use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
 use crate::fs::GuestPath;
-use crate::libc::errno::{get_errno, set_errno, EBUSY, EEXIST, EFAULT, EINVAL, ENOMEM, EOVERFLOW};
+use crate::libc::errno::{set_errno, EBUSY, EEXIST, EFAULT, EINVAL, ENOMEM, EOVERFLOW};
 use crate::mem::{guest_size_of, ConstPtr, ConstVoidPtr, GuestUSize, Mem, MutPtr, MutVoidPtr, Ptr, SafeRead, SafeWrite};
 use crate::Environment;
 
@@ -748,30 +748,65 @@ fn tmpfile(env: &mut Environment) -> MutPtr<FILE> {
     let time = mach_absolute_time(env);
     let file = tmp_dir.join(time.to_string());
     log_dbg!("tmpfile {:?}", file);
-    let tmp_filename = env.mem.alloc_and_write_cstr(file.as_str().as_bytes());
-    let res = match posix_io::open_direct(env, tmp_filename.cast_const(), O_RDWR | O_CREAT | O_EXCL)
-    {
-        -1 => {
-            assert!(get_errno(env) != EEXIST); // TODO
-            Ptr::null()
-        }
-        fd => {
-            let res = env.mem.alloc_and_write(FILE { fd });
-            assert!(!State::get_mut(env).file_streams.contains_key(&res));
-            State::get_mut(env).file_streams.insert(
-                res,
-                FILEHostObject {
-                    pushbacks: Vec::new(),
-                    lock_count: 0,
-                    owning_thread: None,
-                },
-            );
-            res
-        }
+
+    let filename_bytes = file.as_str().as_bytes();
+    let Ok(filename_len) = GuestUSize::try_from(filename_bytes.len()) else {
+        set_errno(env, EOVERFLOW);
+        return Ptr::null();
     };
-    assert!(!res.is_null());
-    // Unlinking the file immediately.
-    env.fs.remove(&file).unwrap();
+    let Some(filename_size) = filename_len.checked_add(1) else {
+        set_errno(env, EOVERFLOW);
+        return Ptr::null();
+    };
+    let tmp_filename = env.mem.alloc(filename_size).cast::<u8>();
+    if tmp_filename.is_null() {
+        set_errno(env, ENOMEM);
+        return Ptr::null();
+    }
+    if env.mem.copy_to_guest(tmp_filename.cast_void(), filename_bytes).is_err()
+        || env.mem.try_write(tmp_filename + filename_len, b'\\0').is_none()
+    {
+        env.mem.free(tmp_filename.cast());
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    }
+
+    let fd = posix_io::open_direct(env, tmp_filename.cast_const(), O_RDWR | O_CREAT | O_EXCL);
+    if fd == -1 {
+        env.mem.free(tmp_filename.cast());
+        return Ptr::null();
+    }
+
+    let res = env.mem.alloc(guest_size_of::<FILE>()).cast::<FILE>();
+    if res.is_null() {
+        let _ = posix_io::close(env, fd);
+        let _ = env.fs.remove(&file);
+        env.mem.free(tmp_filename.cast());
+        set_errno(env, ENOMEM);
+        return Ptr::null();
+    }
+    if env.mem.try_write(res, FILE { fd }).is_none() {
+        env.mem.free(res.cast());
+        let _ = posix_io::close(env, fd);
+        let _ = env.fs.remove(&file);
+        env.mem.free(tmp_filename.cast());
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    }
+
+    State::get_mut(env).file_streams.insert(
+        res,
+        FILEHostObject {
+            pushbacks: Vec::new(),
+            lock_count: 0,
+            owning_thread: None,
+        },
+    );
+    // Unlinking the file immediately; retain the open descriptor if the
+    // virtual filesystem does not support unlinking this open file.
+    if env.fs.remove(&file).is_err() {
+        log!("Warning: could not unlink tmpfile {:?}", file);
+    }
     env.mem.free(tmp_filename.cast());
     res
 }
