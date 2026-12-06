@@ -222,28 +222,9 @@ pub const PAGE_SIZE_ALIGN_MASK: GuestUSize = 0xfff;
 
 /// The type that owns the guest memory and provides accessors for it.
 pub struct Mem {
-    /// This array is 4GiB in size so that it can cover the entire 32-bit
-    /// virtual address space, but it should not use that much physical memory,
-    /// assuming that the host OS backs it with lazily-allocated pages and we
-    /// are careful to avoid accessing most of it.
-    ///
-    /// iPhone OS devices only had 128MiB or 256MiB of RAM total, with no swap
-    /// space, so less than 6.25% of this array should be used, assuming no
-    /// fragmentation.
-    ///
-    /// This is a raw pointer because inevitably we will have to hand out
-    /// pointers to memory sometimes, and being able to hold a `&mut` on this
-    /// array simultaneously seems like an undefined behavior trap. This also
-    /// means that the underlying memory should never be moved, and therefore
-    /// the array can't be growable.
-    ///
-    /// One advantage of `[u8; 1 << 32]` over `[u8]` is that it might help rustc
-    /// optimize away bounds checks for `memory.bytes[ptr_32bit as usize]`.
-    ///
-    /// Note that the CPU backend accesses memory via this pointer directly
-    /// rather than through [Mem::read]/[Mem::write]: always for instruction
-    /// fetch, and, unless direct access is disabled, for data outside the
-    /// null page.
+    /// Guest memory backing. The contiguous mapping remains the default until
+    /// all host integrations have been migrated away from borrowed slices and
+    /// raw pointers; sparse mode is exercised independently by unit tests.
     backing: MemoryBacking,
 
     /// The size of the __PAGE_ZERO segment, where pointer accesses are trapped
@@ -358,8 +339,8 @@ impl Mem {
         self.null_segment_size
     }
 
-    /// Get a pointer to the full 4GiB of memory. This is only for use when
-    /// setting up the CPU, never call this otherwise.
+    /// Get a pointer to the full 4 GiB mapping for legacy contiguous-memory
+    /// integrations. Sparse backing cannot provide such a pointer.
     ///
     /// Safety: You must ensure that this pointer does not outlive the instance
     /// of [Mem]. You must not use it while a `&mut` is held on some region of
@@ -1052,7 +1033,7 @@ mod sparse_backing_tests {
     fn sparse_mem_c_strings_can_cross_page_boundaries() {
         let mut mem = Mem::new_sparse_for_tests();
         let ptr: MutPtr<u8> = Ptr::from_bits(PAGE_SIZE - 2);
-        mem.copy_to_guest(ptr.cast(), b"hello\\0").unwrap();
+        mem.copy_to_guest(ptr.cast(), b"hello\0").unwrap();
 
         assert_eq!(mem.cstr_at_owned(ptr), b"hello");
         assert_eq!(mem.cstr_at_utf8_owned(ptr).unwrap(), "hello");
