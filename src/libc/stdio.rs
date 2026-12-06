@@ -239,9 +239,11 @@ fn fread(
         let to_copy = pushbacks.len().min(total_size as usize);
         let offset = pushbacks.len() - to_copy;
 
-        _ = &pushbacks[offset..].reverse();
+        pushbacks[offset..].reverse();
         let to_copy: GuestUSize = to_copy.try_into().unwrap();
         if env.mem.copy_to_guest(buffer.cast(), &pushbacks[offset..]).is_none() {
+            // Restore pushback order if the guest destination is not writable.
+            pushbacks[offset..].reverse();
             set_errno(env, EFAULT);
             return 0;
         }
