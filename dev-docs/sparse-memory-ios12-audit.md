@@ -790,3 +790,21 @@ This is only a direct-call scan of the listed files. It does not establish the s
 A further direct-call scan covered CFAllocator, CFDateFormatter, CFLocale, CFNumber, CFPreferences, CFSocket, CFType, and CFUUID. None of these inspected files calls the legacy borrowed-slice, borrowed-string, or raw-pointer Mem accessor APIs.
 
 As with the preceding scans, this is not a whole-program proof and does not cover indirect pointer retention or every helper those wrappers may call. No build or runtime tests were run. The runtime continues to construct contiguous Mem backing.
+
+### Foundation URL/file and collection wrappers audit
+
+A direct-call scan of Foundation NSURL, NSURLCache, NSURLConnection, NSURLRequest, NSStream, NSFileHandle, NSFileManager, NSString, NSArray, and NSDictionary found no calls to the legacy borrowed-slice, borrowed-string, or raw-pointer Mem accessors (including the removed contiguous-pointer escape hatches).
+
+### UIKit interaction, WebView, and table/text view audit
+
+A direct-call scan of UIPasteboard, UIEvent, UITouch, UIResponder, UIApplication, UIViewController, UIWebView and its HTML helper, UITextView, and UITableView likewise found no direct calls to those legacy Mem accessors.
+
+### UIKit controls and common view classes audit
+
+UIAlertView, UIActionSheet, UIControl and its button/segmented-control/slider/switch/text-field implementations, UIImageView, and UILabel were scanned for the same legacy accessor calls. No direct matches were found.
+
+### AudioToolbox and AVFoundation audio wrapper audit
+
+AudioToolbox AudioComponents, AudioFile, AudioQueue, AudioServices, AudioSession, AudioUnit, ExtendedAudioFile, AVAudioPlayer, AVAudioSession, and CoreAudioTypes were scanned for the same legacy accessor calls. No direct matches were found.
+
+These results are source-level direct-call scans of the listed files, not proof that every opaque pointer or callback lifetime is safe for sparse memory. They do not cover indirect helper paths or all framework files. No compilation or runtime validation was performed. Production Mem::new() remains contiguous; these scans alone do not justify enabling sparse backing.
