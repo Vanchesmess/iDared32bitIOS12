@@ -706,3 +706,10 @@ A further set of branch-head files was fetched and checked for direct calls to t
 - Executable loading, bundle setup, dyld, stack construction, environment, AirPlay SDK, and GDB support.
 
 No live direct calls to those legacy accessor APIs were found in these inspected files. One commented-out stack debug example still named the borrowed UTF-8 accessor; it has been updated to show `cstr_at_utf8_owned`. The check remains a targeted audit of inspected files, not an exhaustive repository-wide proof: the branch contains 329 Rust source files. Keep production on contiguous backing until a complete call-site inventory, plus the retained-pointer lifetime review and compile/runtime validation, is finished.
+
+
+### Partial-page zeroing regression test
+
+- Added a sparse-page test that writes a full non-zero page, zeroes only an interior range, verifies that bytes on both sides remain unchanged, and confirms the backing page is retained.
+- The same test then zeroes the complete page and verifies that the sparse backing releases it.
+- This covers the partial-free/partial-zero behavior needed when `vm_free` or heap cleanup touches only part of a materialized sparse page. The test has not been compiled or run.
