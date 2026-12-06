@@ -1182,22 +1182,28 @@ pub(super) fn class_getProperty(
     if cls == nil {
         return Ptr::null();
     }
-    let c_name = env.mem.cstr_at_utf8_owned(name).unwrap();
-    let class_name_string = env.objc.get_class_name(cls).to_owned();
-    if class_name_string == "UIScreen" && c_name == "scale" {
-        // Even if [UIScreen scale] is implemented, we're not yet having a
-        // proper support for `objc_property_t`, so we prefer to return a NULL
-        // here (e.g. property is not declared).
-        // Some games (such as Mirror's Edge) check for those to conditionally
-        // apply some parameters depending on the iOS version without actually
-        // using the property.
-        // We also prefer to not define this as a game-specific hack, because
-        // some other EA games may rely on the same logic.
-        // TODO: support `objc_property_t` properly
-        log!("TODO: class_getProperty(UIScreen, scale) -> NULL");
+
+    // Both the requested name and property metadata originate in guest
+    // memory. Treat malformed pointers or invalid UTF-8 as a missing
+    // property rather than allowing a guest-controlled lookup to panic.
+    let Some(c_name) = env.mem.try_cstr_at_utf8_owned(name) else {
         return Ptr::null();
+    };
+
+    let properties = &env.objc.borrow::<ClassHostObject>(cls).properties;
+    for &property in properties {
+        let Some(property_data) = env.mem.try_read(property.cast_const()) else {
+            continue;
+        };
+        let Some(property_name) = env.mem.try_cstr_at_utf8_owned(property_data.name) else {
+            continue;
+        };
+        if property_name == c_name {
+            return property;
+        }
     }
-    todo!()
+
+    Ptr::null()
 }
 
 pub(super) fn class_copyPropertyList(
