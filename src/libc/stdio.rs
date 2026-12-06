@@ -688,7 +688,7 @@ fn puts(env: &mut Environment, s: ConstPtr<u8>) -> i32 {
         return EOF;
     };
     let _ = std::io::stdout().write_all(&bytes);
-    let _ = std::io::stdout().write_all(b"\\n");
+    let _ = std::io::stdout().write_all(b"\n");
     // TODO: I/O error handling and exact iPhone OS return value.
     0
 }
