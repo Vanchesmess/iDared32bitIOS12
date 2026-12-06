@@ -1098,3 +1098,19 @@ Remaining work: `stdio` still has multiple FILE-pointer, stream-state, buffer-ra
 - `tmpfile` now handles guest filename/FILE allocation and initialization failures without assertions or unwraps; unlink failure is logged rather than panicking.
 
 Limitations: some stdio operations still rely on internal invariants after the shared FILE validation helper, and the opaque FILE ABI remains intentionally unchanged. This source pass has not been compiled, unit-tested, run through Codemagic, or exercised on the iPad.
+
+
+## Follow-up: stdlib, qsort, and fnmatch guest-pointer hardening
+
+- `getenv` now uses the fallible guest C-string reader and returns null with `EFAULT` for an invalid name.
+- `setenv` validates both strings and the variable name, allocates/copies the replacement value before changing the environment map, and preserves the old value if allocation or copying fails.
+- `unsetenv` is implemented: it validates the name, removes the entry if present, frees the guest value, and follows POSIX behavior of succeeding when the variable is absent.
+- `rand_r` uses fallible typed guest reads/writes.
+- `strtod` and `strtol` validate input strings and optional end-pointer output ranges before parsing/writing.
+- `realpath` validates its input, checked output size, and complete destination range before copying the resolved path.
+- `mktemp` uses fallible guest C-string reads and checks the template write.
+- `mbstowcs` validates its input and checked wide-character output extent before writing characters and the optional terminator.
+- `qsort` validates the full array extent with checked multiplication and uses fallible host scratch-buffer allocation and guest copies.
+- `fnmatch` no longer panics for invalid guest strings or unsupported flags; it reports `EFAULT`/`EINVAL` and returns `FNM_NOMATCH`.
+
+Limitations: `wcstombs`, many generic string/wide-string routines, `glob`, and parts of numeric conversion still need a separate pointer/overflow pass. This source pass has not been compiled, unit-tested, run through Codemagic, or exercised on the iPad.
