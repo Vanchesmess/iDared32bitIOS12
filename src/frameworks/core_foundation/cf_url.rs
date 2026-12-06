@@ -75,7 +75,8 @@ pub fn CFURLCreateFromFileSystemRepresentation(
 
     let buffer_size: NSUInteger = buffer_size.try_into().unwrap();
     // The path ends at a NUL: some games pass their whole char[] buffer.
-    let bytes = env.mem.bytes_at(buffer, buffer_size);
+    let mut bytes = vec![0; buffer_size as usize];
+    env.mem.copy_from_guest(buffer.cast(), &mut bytes).unwrap();
     let length = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
     let length: NSUInteger = length.try_into().unwrap();
 
