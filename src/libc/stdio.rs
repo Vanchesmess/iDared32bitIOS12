@@ -763,7 +763,7 @@ fn tmpfile(env: &mut Environment) -> MutPtr<FILE> {
         set_errno(env, ENOMEM);
         return Ptr::null();
     }
-    if env.mem.copy_to_guest(tmp_filename.cast_void(), filename_bytes).is_err()
+    if env.mem.copy_to_guest(tmp_filename.cast_void(), filename_bytes).is_none()
         || env.mem.try_write(tmp_filename + filename_len, b'\\0').is_none()
     {
         env.mem.free(tmp_filename.cast());
