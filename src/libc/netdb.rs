@@ -108,16 +108,23 @@ fn getaddrinfo(
     log_dbg!("getaddrinfo: port {}", port);
     let addr = sockaddr::from_ipv4_parts([0; 4], port);
 
-    let tmp_addr = env.mem.alloc_and_write(addr);
-    if tmp_addr.is_null() {
+    let tmp_addr: MutPtr<sockaddr> = env.mem.alloc(guest_size_of::<sockaddr>()).cast();
+    if tmp_addr.is_null() || env.mem.try_write(tmp_addr, addr).is_none() {
+        if !tmp_addr.is_null() {
+            env.mem.free(tmp_addr.cast());
+        }
         return EAI_FAIL;
     }
     let mut addr_info = hint;
     addr_info.ai_addr = tmp_addr;
     addr_info.ai_addrlen = guest_size_of::<sockaddr>();
 
-    let tmp_addr_info = env.mem.alloc_and_write(addr_info);
-    if tmp_addr_info.is_null() {
+    let tmp_addr_info: MutPtr<addrinfo> =
+        env.mem.alloc(guest_size_of::<addrinfo>()).cast();
+    if tmp_addr_info.is_null() || env.mem.try_write(tmp_addr_info, addr_info).is_none() {
+        if !tmp_addr_info.is_null() {
+            env.mem.free(tmp_addr_info.cast());
+        }
         env.mem.free(tmp_addr.cast());
         return EAI_FAIL;
     }
