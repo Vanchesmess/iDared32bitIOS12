@@ -1242,3 +1242,16 @@ This is still a base/core-register AAPCS32 improvement. It does not implement VF
 - A missing property, nil class, or malformed lookup returns NULL.
 
 Scope: the lookup searches the properties registered directly on the specified class (including properties already merged from its categories); it does not walk superclasses. class_copyPropertyList() likewise exposes the specified class's own property list. No compile, unit test, Codemagic build, or iPad runtime test was performed.
+
+
+## Follow-up: Objective-C +initialize synchronization hardening
+
+- maybe_initialize_class() now treats missing host class objects or unexpected host-object types as a no-op instead of unwrapping them.
+- The class initialization status is re-read after recursively initializing the superclass, avoiding decisions based on a stale status snapshot after re-entrant runtime activity.
+- Recursive +initialize calls from the same initializing thread return without incrementing the waiter count. Previously this path incremented the count and returned, potentially leaking the synchronization state.
+- Missing initializer bookkeeping is handled as an inconsistent state and logged instead of unwrapped.
+- Waiter bookkeeping uses saturating updates and guarded map access. Failed mutex/condition operations no longer cause an unwrap panic or unconditional cleanup of synchronization objects still owned by the initializing thread.
+- Guest mutex/condition allocations and host HashMap reservation are checked before publishing the class as Initializing. Partial allocations are released on failure.
+- The post-initialization path no longer unwraps the initializer map entry.
+
+This is defensive handling of the existing cooperative pthread synchronization design, not a redesign of pthread condition variables. Other failure modes inside pthread_mutex_* and pthread_cond_* remain outside this change. No compilation, tests, Codemagic build, or iPad runtime test was performed.
