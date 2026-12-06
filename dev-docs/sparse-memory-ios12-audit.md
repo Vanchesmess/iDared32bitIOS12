@@ -898,3 +898,16 @@ A focused source review covered `src/libc/pthread/{thread,key}.rs`, `src/libc/{s
 - Fixed a concrete pthread validation typo: `pthread_attr_getstacksize` was checking the thread-object magic instead of the attribute-object magic. It now validates `MAGIC_ATTR` before reading the attribute.
 
 This is a targeted source review, not a complete proof over every FFI boundary. It does not establish that all callbacks are semantically correct or that guest buffers remain valid across every reentrant callback. In particular, callback reentrancy and object destruction while callbacks are in flight still need runtime coverage. No compiler, unit-test, or device validation was available during this review.
+
+## Sparse write failure atomicity follow-up
+
+The initial sparse write implementation could allocate pages as it traversed a range. If a later page allocation failed, earlier pages might already contain modified guest bytes. The copy/fill/memmove paths have now been changed to preflight allocations:
+
+- `copy_to_guest` identifies pages that need non-zero storage, allocates all missing page buffers into temporary host-owned storage, reserves the page map, and only then inserts pages and copies bytes. A failed allocation leaves guest bytes and the allocated-page set unchanged (HashMap capacity may have grown).
+- Non-zero `fill_guest` reserves every page in the target range before changing any bytes. Zero fills allocate no missing pages and can release fully zero pages.
+- `memmove` first scans the source in page-sized chunks and gathers the destination pages that may need non-zero storage. It reserves those pages before performing the overlap-aware copy pass, keeping staging memory bounded to one page. Allocation failure during preflight leaves guest contents unchanged.
+- The allocation preflight itself uses fallible vector and map reservations. The page vectors are fully allocated before insertion, so an allocation failure cannot leave a partially allocated guest range.
+
+The FFI follow-up also checked the guest-pointer retention model in `pthread_key_t` TLS maps, `mmap` allocation bookkeeping, Objective-C block helpers, and AudioUnit render-callback setup. The reviewed state retains guest addresses/function tokens rather than host pointers into guest memory. AudioUnit render buffers are allocated in guest memory for the duration of the guest callback; this review did not validate callback reentrancy or all error paths.
+
+These are source-level changes and inspection only. No allocator-failure injection test, Rust compilation, unit-test run, or device build has been performed. Sparse backing remains test-only and is not enabled in production.
