@@ -113,12 +113,17 @@ pub(super) fn opendir(env: &mut Environment, filename: ConstPtr<u8>) -> MutPtr<D
         return Ptr::null();
     }
 
-    let state = State::get_mut(env);
-    if state.open_dirs.try_reserve(1).is_err() || state.read_dirs.try_reserve(1).is_err() {
+    let reserve_succeeded = {
+        let state = State::get_mut(env);
+        state.open_dirs.try_reserve(1).is_ok()
+            && state.read_dirs.try_reserve(1).is_ok()
+    };
+    if !reserve_succeeded {
         env.mem.free(dir.cast());
         set_errno(env, ENOMEM);
         return Ptr::null();
     }
+    let state = State::get_mut(env);
     state.open_dirs.insert(dir, entries);
     state.read_dirs.insert(dir, Vec::new());
     log_dbg!("opendir: new DIR ptr: {:?}", dir);
