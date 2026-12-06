@@ -24,6 +24,7 @@ const VM_FLAGS_ANYWHERE: i32 = 0x1;
 const KERN_INVALID_ADDRESS: kern_return_t = 1;
 const KERN_NO_SPACE: kern_return_t = 3;
 const KERN_INVALID_ARGUMENT: kern_return_t = 4;
+const KERN_INVALID_TASK: kern_return_t = 16;
 
 #[derive(Default)]
 pub struct State {
@@ -38,7 +39,10 @@ pub fn vm_allocate(
     size: mach_vm_size_t,
     flags: i32,
 ) -> kern_return_t {
-    if target_task != MACH_TASK_SELF || size == 0 || flags & !VM_FLAGS_ANYWHERE != 0 {
+    if target_task != MACH_TASK_SELF {
+        return KERN_INVALID_TASK;
+    }
+    if size == 0 || flags & !VM_FLAGS_ANYWHERE != 0 {
         return KERN_INVALID_ARGUMENT;
     }
 
@@ -89,7 +93,10 @@ fn vm_deallocate(
     address: mach_vm_address_t,
     size: mach_vm_size_t,
 ) -> kern_return_t {
-    if target_task != MACH_TASK_SELF || size == 0 || address & PAGE_SIZE_ALIGN_MASK != 0 {
+    if target_task != MACH_TASK_SELF {
+        return KERN_INVALID_TASK;
+    }
+    if size == 0 || address & PAGE_SIZE_ALIGN_MASK != 0 {
         return KERN_INVALID_ARGUMENT;
     }
 
@@ -173,7 +180,9 @@ fn vm_purgable_control(
     control: vm_purgable_t,
     state: MutPtr<vm_purgable_t>,
 ) -> kern_return_t {
-    assert_eq!(target_task, MACH_TASK_SELF);
+    if target_task != MACH_TASK_SELF {
+        return KERN_INVALID_TASK;
+    }
     log!("TODO: vm_purgable_control({target_task:#x}, {address:#x}, {control:#x}, {state:?})");
     KERN_SUCCESS
 }
