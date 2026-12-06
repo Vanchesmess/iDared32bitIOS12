@@ -401,6 +401,19 @@ fn write_sockaddr(
     env.mem.try_write(address_len, size).is_some()
 }
 
+
+fn read_sockaddr(
+    env: &Environment,
+    address: ConstPtr<sockaddr>,
+    address_len: socklen_t,
+) -> Option<sockaddr> {
+    let size = guest_size_of::<sockaddr>();
+    if address_len < size || !env.mem.is_valid_guest_range(address.cast(), size) {
+        return None;
+    }
+    env.mem.try_read(address)
+}
+
 /// Check the length of an address an app passes in. Apps may pass a bigger
 /// buffer, such as a `struct sockaddr_storage`, which is fine as long as it
 /// holds an IPv4 address.
@@ -515,8 +528,10 @@ fn bind(
     let type_ = socket_host_object.type_;
     assert!(type_ == SOCK_STREAM || type_ == SOCK_DGRAM);
 
-    assert_sockaddr_len(address_len);
-    let sockaddr_val = env.mem.read(address);
+    let Some(sockaddr_val) = read_sockaddr(env, address, address_len) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
     log_dbg!(
         "bind({}, {:?} ({:?}), {})",
         socket,
@@ -1100,6 +1115,33 @@ fn recvfrom(
         address_len
     );
 
+    if length != 0 && !env.mem.is_valid_guest_range(buffer.cast(), length) {
+        set_errno(env, EFAULT);
+        return -1;
+    }
+    if address.is_null() != address_len.is_null() {
+        set_errno(env, EFAULT);
+        return -1;
+    }
+    if !address.is_null() {
+        if !env.mem.is_valid_guest_range(
+            address_len.cast_const().cast_void(),
+            guest_size_of::<socklen_t>(),
+        ) {
+            set_errno(env, EFAULT);
+            return -1;
+        }
+        let Some(capacity) = env.mem.try_read(address_len) else {
+            set_errno(env, EFAULT);
+            return -1;
+        };
+        if capacity != 0
+            && !env.mem.is_valid_guest_range(address.cast_const().cast_void(), capacity.min(guest_size_of::<sockaddr>()))
+        {
+            set_errno(env, EFAULT);
+            return -1;
+        }
+    }
     if !State::get(env).sockets.contains_key(&socket) {
         set_errno(env, EBADF);
         log!(
@@ -1228,8 +1270,12 @@ fn send(
 
     assert_eq!(flags, 0); // TODO
 
+    if length != 0 && !env.mem.is_valid_guest_range(buffer.cast_const().cast(), length) {
+        set_errno(env, EFAULT);
+        return -1;
+    }
     let mut guest_bytes = vec![0; length as usize];
-    if env.mem.copy_from_guest(buffer.cast_const().cast(), &mut guest_bytes).is_none() {
+    if length != 0 && env.mem.copy_from_guest(buffer.cast_const().cast(), &mut guest_bytes).is_none() {
         set_errno(env, EFAULT);
         return -1;
     }
@@ -1290,8 +1336,10 @@ fn sendto(
 
     assert_eq!(flags, 0); // TODO
 
-    assert_sockaddr_len(dest_address_len);
-    let sockaddr_val = env.mem.read(dest_address);
+    let Some(sockaddr_val) = read_sockaddr(env, dest_address.cast_const(), dest_address_len) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
     let socket_address = sockaddr_val.to_sockaddr_v4();
     log_dbg!(
         "sendto({}, {:?}, {}, {}, {:?} ({:?}, {:?}), {})",
