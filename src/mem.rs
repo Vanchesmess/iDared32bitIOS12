@@ -586,53 +586,77 @@ impl Mem {
         self.bytes_at_mut(ptr.cast(), size).as_mut_ptr().cast()
     }
 
+    /// Check whether a complete byte range fits the 32-bit guest address
+    /// space and does not overlap the protected null segment. This validates
+    /// address arithmetic and the backing-store boundary; it is not a page
+    /// protection or allocation-map check.
+    pub fn is_valid_guest_range(&self, addr: ConstVoidPtr, size: GuestUSize) -> bool {
+        let start = addr.to_bits();
+        if start < self.null_segment_size {
+            return false;
+        }
+        u64::from(start) + u64::from(size) <= (1u64 << 32)
+    }
+
+    /// Fallible typed read for guest-controlled pointers. Returns None instead
+    /// of panicking when the complete range is invalid.
+    pub fn try_read<T, const MUT: bool>(&self, ptr: Ptr<T, MUT>) -> Option<T>
+    where
+        T: SafeRead,
+    {
+        let size = guest_size_of::<T>() as usize;
+        let mut value = std::mem::MaybeUninit::<T>::uninit();
+        let output =
+            unsafe { std::slice::from_raw_parts_mut(value.as_mut_ptr().cast::<u8>(), size) };
+        self.copy_from_guest(ConstVoidPtr::from_bits(ptr.to_bits()), output)?;
+        Some(unsafe { T::read_from_guest_bytes(output.as_ptr()) })
+    }
+
     /// Read a value for memory. This is the preferred way to read memory in
     /// most cases.
     pub fn read<T, const MUT: bool>(&self, ptr: Ptr<T, MUT>) -> T
     where
         T: SafeRead,
     {
-        // Read into properly aligned, host-owned storage. This keeps ordinary
-        // scalar/pointer reads independent of a contiguous guest-memory slice.
-        let mut value = std::mem::MaybeUninit::<T>::uninit();
-        let size = guest_size_of::<T>() as usize;
-        let output =
-            unsafe { std::slice::from_raw_parts_mut(value.as_mut_ptr().cast::<u8>(), size) };
-        self.copy_from_guest(ConstVoidPtr::from_bits(ptr.to_bits()), output)
-            .unwrap_or_else(|| {
-                panic!(
-                    "Invalid guest read at {:#x} ({:#x} bytes)",
-                    ptr.to_bits(),
-                    size
-                )
-            });
-
-        // SafeRead decodes the copied bytes; bool normalizes non-canonical guest values.
-        unsafe { T::read_from_guest_bytes(output.as_ptr()) }
+        self.try_read(ptr).unwrap_or_else(|| {
+            panic!(
+                "Invalid guest read at {:#x} ({:#x} bytes)",
+                ptr.to_bits(),
+                guest_size_of::<T>()
+            )
+        })
     }
+
+    /// Fallible typed write for guest-controlled pointers. The complete range
+    /// is checked before any guest bytes are changed.
+    pub fn try_write<T>(&mut self, ptr: MutPtr<T>, value: T) -> Option<()>
+    where
+        T: SafeWrite,
+    {
+        let size = guest_size_of::<T>();
+        if size == 0 {
+            return None;
+        }
+        let input = unsafe {
+            std::slice::from_raw_parts((&value as *const T).cast::<u8>(), size as usize)
+        };
+        self.copy_to_guest(ptr.cast_void(), input)
+    }
+
     /// Write a value to memory. This is the preferred way to write memory in
     /// most cases.
     pub fn write<T>(&mut self, ptr: MutPtr<T>, value: T)
     where
         T: SafeWrite,
     {
-        let size = guest_size_of::<T>();
-        assert!(size > 0);
-        // SafeWrite's contract guarantees that the complete object
-        // representation is initialized and can be copied byte-for-byte.
-        let input = unsafe {
-            std::slice::from_raw_parts((&value as *const T).cast::<u8>(), size as usize)
-        };
-        self.copy_to_guest(ptr.cast_void(), input)
-            .unwrap_or_else(|| {
-                panic!(
-                    "Invalid guest write at {:#x} ({:#x} bytes)",
-                    ptr.to_bits(),
-                    size
-                )
-            });
+        self.try_write(ptr, value).unwrap_or_else(|| {
+            panic!(
+                "Invalid guest write at {:#x} ({:#x} bytes)",
+                ptr.to_bits(),
+                guest_size_of::<T>()
+            )
+        });
     }
-
     /// C-style `memmove`.
     pub fn memmove(&mut self, dest: MutVoidPtr, src: ConstVoidPtr, size: GuestUSize) {
         if size == 0 {
