@@ -1306,3 +1306,11 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - An invalid record is logged and dispatch is skipped. The non-stret path clears the ordinary return registers; the stret path preserves r0 because it contains the hidden structure-result pointer.
 - This prevents a malformed `objc_super*` from turning a guest memory fault into an unchecked host panic. It does not define a meaningful return value for a malformed stret call, whose output buffer cannot be safely inferred from this non-generic wrapper.
 - Static source review only; no Rust compilation, unit tests, Codemagic build, or iPad runtime test was performed.
+
+
+## Objective-C host method type encodings
+
+- `class_getInstanceMethod()` now materializes the host-side `Method.types` string into guest memory for host IMPs, instead of exposing a `method_t` with a NULL `types` field.
+- The NUL-terminated encoding is allocated and copied with checked size/allocation/write handling, then cached in the class's guest method-signature map and reused on subsequent lookups.
+- The host IMP continues to use the `objc_msgSend` trampoline; guest IMP signature handling remains unchanged.
+- Static source review only; no Rust compilation, unit tests, Codemagic build, or iPad runtime test was performed.

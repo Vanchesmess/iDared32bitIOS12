@@ -1343,7 +1343,7 @@ pub(super) fn class_getInstanceMethod(
     name: SEL,
 ) -> MutPtr<method_t> {
     let mut class = cls;
-    let (guest_imp, types, defining_class) = loop {
+    let (guest_imp, host_types, mut types, defining_class) = loop {
         if class == nil {
             return Ptr::null();
         }
@@ -1389,14 +1389,17 @@ pub(super) fn class_getInstanceMethod(
                     .get(&name)
                     .copied()
                     .unwrap_or(Ptr::null());
-                break (Some(*imp), types, class);
+                break (Some(*imp), None, types, class);
             }
-            // Host methods can't be called directly by the app, but sending the
-            // message has the same ABI and reaches them.
             Some(Method {
+                types,
                 imp: IMP::Host(_),
-                ..
-            }) => break (None, Ptr::null(), class),
+            }) => {
+                // Host methods have their encoding in the host-side Method.
+                // Materialize it in guest memory below so method_getTypeEncoding()
+                // and callers inspecting method_t see a valid C string.
+                break (None, Some(types.clone()), Ptr::null(), class);
+            }
             None => class = class_info.superclass,
         }
     };
@@ -1417,6 +1420,41 @@ pub(super) fn class_getInstanceMethod(
             }
         },
     };
+
+    if let Some(types_string) = host_types {
+        // Reuse an existing guest copy when the same host method is queried
+        // repeatedly. The map is also used for guest method encodings.
+        if let Some(&cached_types) = env
+            .objc
+            .borrow::<ClassHostObject>(defining_class)
+            .guest_method_signatures
+            .get(&name)
+        {
+            types = cached_types;
+        } else {
+            let Some(allocation_size) = types_string.len().checked_add(1) else {
+                log!("class_getInstanceMethod: host method type encoding is too large");
+                return Ptr::null();
+            };
+            let types_copy: MutPtr<u8> = env.mem.alloc(allocation_size as GuestUSize).cast();
+            if types_copy.is_null() {
+                log!("class_getInstanceMethod: unable to allocate host method type encoding");
+                return Ptr::null();
+            }
+            let mut bytes = types_string.into_bytes();
+            bytes.push(0);
+            if env.mem.copy_to_guest(types_copy.cast_void(), &bytes).is_none() {
+                env.mem.free(types_copy.cast_void());
+                log!("class_getInstanceMethod: unable to write host method type encoding");
+                return Ptr::null();
+            }
+            env.objc
+                .borrow_mut::<ClassHostObject>(defining_class)
+                .guest_method_signatures
+                .insert(name, types_copy.cast_const());
+            types = types_copy.cast_const();
+        }
+    }
 
     let method = method_t {
         name: name.as_ptr(),
@@ -1439,8 +1477,12 @@ pub(super) fn class_getInstanceMethod(
     let ptr: MutPtr<method_t> = env.mem.alloc(guest_size_of::<method_t>()).cast();
     if ptr.is_null() || env.mem.try_write(ptr, method).is_none() {
         if !ptr.is_null() {
-            env.mem.free(ptr.cast());
+            env.mem.free(ptr.cast_void());
         }
+        log!(
+            "class_getInstanceMethod: unable to allocate Method for {:?}",
+            defining_class
+        );
         return Ptr::null();
     }
     env.objc.method_handles.insert((defining_class, name), ptr);
