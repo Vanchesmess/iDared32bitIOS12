@@ -11,7 +11,7 @@
 
 use crate::abi::GuestFunction;
 use crate::dyld::{export_c_func, FunctionExports};
-use crate::mem::{MutPtr, MutVoidPtr, SafeRead};
+use crate::mem::{MutPtr, MutVoidPtr, SafeRead, SafeWrite};
 use crate::{abi, Environment};
 
 // Below apps are Fuse powered ones, this engine is using setjmp/longjmp for
@@ -42,6 +42,7 @@ struct JmpBuf {
 }
 
 unsafe impl SafeRead for JmpBuf {}
+unsafe impl SafeWrite for JmpBuf {}
 
 fn setjmp(env: &mut Environment, jmp_buf: MutPtr<JmpBuf>) -> i32 {
     let regs = env.cpu.regs();
@@ -107,3 +108,15 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(_setjmp(_)),
     export_c_func!(longjmp(_, _)),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_jump_buffer_is_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<JmpBuf>();
+        assert_eq!(std::mem::size_of::<JmpBuf>(), 9 * 4);
+    }
+}
