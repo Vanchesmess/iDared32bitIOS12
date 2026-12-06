@@ -30,24 +30,32 @@ fn task_threads(
     thread_list: MutPtr<thread_act_array_t>,
     thread_count_: MutPtr<mach_msg_type_number_t>,
 ) -> kern_return_t {
-    assert_eq!(task, MACH_TASK_SELF);
-    let thread_count = env.threads.len() as GuestUSize;
-    // It is not explicitly stated that vm_allocate() should be used,
-    // but some doc says that the caller `may wish` to free resulted
-    // array with vm_deallocate()
-    let res = vm_allocate(
-        env,
-        task,
-        thread_list.cast(),
-        thread_count * guest_size_of::<thread_act_t>(),
-        1, // TRUE
-    );
-    assert_eq!(res, KERN_SUCCESS);
+    if task != MACH_TASK_SELF || thread_list.is_null() || thread_count_.is_null() {
+        return KERN_INVALID_ARGUMENT;
+    }
+    let Ok(thread_count) = GuestUSize::try_from(env.threads.len()) else {
+        return KERN_INVALID_ARGUMENT;
+    };
+    let Some(size) = thread_count.checked_mul(guest_size_of::<thread_act_t>()) else {
+        return KERN_INVALID_ARGUMENT;
+    };
+    if thread_count == 0 {
+        env.mem.write(thread_list, MutPtr::null());
+        env.mem.write(thread_count_, 0);
+        return KERN_SUCCESS;
+    }
+
+    // Mach callers may release this array with vm_deallocate().
+    let res = vm_allocate(env, task, thread_list.cast(), size, 1);
+    if res != KERN_SUCCESS {
+        return res;
+    }
     let arr: MutPtr<thread_act_t> = env.mem.read(thread_list.cast());
+    if arr.is_null() {
+        return KERN_INVALID_ARGUMENT;
+    }
     for i in 0..thread_count {
-        // TODO: implement port rights
-        // For now, use thread id + 1
-        // (Plus 1 is to avoid having MACH_PORT_NULL for the main thread)
+        // TODO: implement port rights; thread id + 1 avoids MACH_PORT_NULL.
         env.mem.write(arr + i, i + 1);
     }
     env.mem.write(thread_count_, thread_count);
