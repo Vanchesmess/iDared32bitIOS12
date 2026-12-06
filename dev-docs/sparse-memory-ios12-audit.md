@@ -1197,3 +1197,14 @@ A static scan of the updated src/libc/posix_io.rs found no remaining unwrap(), e
 - shm_open() now reads its guest name through the fallible UTF-8 C-string helper and returns EFAULT for an invalid guest pointer instead of formatting a panic-based string read.
 
 Limitations: shared-memory creation and mprotect()/madvise() remain unsupported stubs; mmap() still implements a simplified eager file copy and accepts only offset zero. The source changes have not been compiled, unit-tested, run through Codemagic, or exercised on the iPad.
+
+
+
+## Follow-up: Objective-C super structure-return ABI
+
+- Implemented the missing objc_msgSendSuper2 structure-return path in src/objc/messages.rs.
+- The normal super-send path continues to replace the objc_super* argument in r0 with the receiver.
+- The new stret path accepts the hidden structure-result pointer in r0, the objc_super* in r1, and the selector in r2. It replaces only r1 with the receiver, preserving r0 so the method IMP receives the expected ARM32 structure-return ABI.
+- msg_send_super2() now dispatches to the stret trampoline when GuestRet::SIZE_IN_MEM is set, rather than reaching the previous todo!().
+
+This change covers host-originated super sends whose return type is represented by GuestRet::SIZE_IN_MEM. It does not add general Objective-C type-encoding parsing, aggregate argument marshalling, or ARM hard-float/VFP aggregate ABI support. Existing runtime assertions and unsupported cases elsewhere in the Objective-C runtime remain for separate review. No compile, unit test, Codemagic build, or iPad runtime test has been performed.
