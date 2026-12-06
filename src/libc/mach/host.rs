@@ -89,6 +89,7 @@ fn host_statistics(
     if host != MACH_HOST_SELF
         || flavor != HOST_VM_INFO
         || host_info_out.is_null()
+        || host_info_out_count.is_null()
         || !env.mem.is_valid_guest_range(
             host_info_out.cast_const().cast_void(),
             guest_size_of::<vm_statistics>(),
