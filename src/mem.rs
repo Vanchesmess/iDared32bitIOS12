@@ -179,9 +179,29 @@ impl<T, const MUT: bool> std::ops::SubAssign<GuestUSize> for Ptr<T, MUT> {
 /// Reading from guest memory is essentially doing a [std::mem::transmute],
 /// which is notoriously unsafe in Rust. Only types for which all possible bit
 /// patterns are legal (e.g. integers) should have this trait.
-pub unsafe trait SafeRead: Sized {}
-// bool is one byte in size and has 0 as false, 1 as true in both Rust and ObjC
-unsafe impl SafeRead for bool {}
+pub unsafe trait SafeRead: Sized {
+    /// Decode bytes copied from guest memory into a valid host value.
+    ///
+    /// # Safety
+    /// `bytes` must point to at least `size_of::<Self>()` initialized bytes.
+    /// Implementations must ensure the returned value is valid for `Self`.
+    unsafe fn read_from_guest_bytes(bytes: *const u8) -> Self {
+        let mut value = std::mem::MaybeUninit::<Self>::uninit();
+        std::ptr::copy_nonoverlapping(
+            bytes,
+            value.as_mut_ptr().cast::<u8>(),
+            std::mem::size_of::<Self>(),
+        );
+        value.assume_init()
+    }
+}
+// Rust bool only permits the bit patterns 0 and 1. Guest memory is untrusted,
+// so normalize every non-zero guest byte instead of constructing an invalid bool.
+unsafe impl SafeRead for bool {
+    unsafe fn read_from_guest_bytes(bytes: *const u8) -> Self {
+        bytes.read() != 0
+    }
+}
 unsafe impl SafeRead for i8 {}
 unsafe impl SafeRead for u8 {}
 unsafe impl SafeRead for i16 {}
@@ -572,8 +592,8 @@ impl Mem {
                 )
             });
 
-        // SafeRead guarantees that every possible bit pattern is valid for T.
-        unsafe { value.assume_init() }
+        // SafeRead decodes the copied bytes; bool normalizes non-canonical guest values.
+        unsafe { T::read_from_guest_bytes(output.as_ptr()) }
     }
     /// Write a value to memory. This is the preferred way to write memory in
     /// most cases.
@@ -964,6 +984,16 @@ impl Mem {
 #[cfg(test)]
 mod sparse_backing_tests {
     use super::*;
+
+    #[test]
+    fn sparse_mem_normalizes_noncanonical_guest_bool_values() {
+        let mut mem = Mem::new_sparse_for_tests();
+        let ptr = MutPtr::<u8>::from_bits(0x1200);
+        mem.copy_to_guest(ptr.cast_void(), &[0xff]).unwrap();
+        assert!(mem.read(ptr.cast()));
+        mem.copy_to_guest(ptr.cast_void(), &[0]).unwrap();
+        assert!(!mem.read(ptr.cast()));
+    }
 
     #[test]
     fn sparse_mem_reads_and_writes_unaligned_scalars_across_pages() {
