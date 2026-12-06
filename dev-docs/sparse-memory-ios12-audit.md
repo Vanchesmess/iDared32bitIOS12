@@ -1158,3 +1158,14 @@ Remaining: `system()` is intentionally unsupported and still has a TODO path for
 - The generic integer parser returns a parse error for an invalid resolved radix or inconsistent digit count instead of asserting.
 
 This is intentionally not a shell implementation. The guest application must handle the unsupported-operation result. No compilation, tests, Codemagic build, or iPad runtime test was performed.
+
+
+### Follow-up: stdio buffer and conversion hardening
+
+- `fread` and `fwrite` now handle host byte-count conversion failures without panicking; `fread` also checks the combined count for overflow.
+- `fgets` uses fallible guest reads and writes for the newline check and terminating NUL.
+- `fclose` handles a missing host stream record as an error instead of asserting.
+- `fread` pushback byte counts no longer use an unchecked conversion.
+- `try_acquire_file_object_lock` returns failure for inconsistent lock ownership rather than asserting.
+
+Remaining in `stdio.rs`: a few internal helpers still use validated FILE reads and an invariant-based `expect`; the FILE ABI size assertion is a compile-time layout check. Continue reviewing lock/stream lifetime and the remaining direct FILE reads before considering this subsystem complete. No compilation, tests, Codemagic build, or device run was performed.
