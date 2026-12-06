@@ -88,10 +88,10 @@ pub fn sem_open(
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let sem_name = env.mem.cstr_at_utf8(name).unwrap();
-    let sem_name_str = sem_name.to_string();
+    let sem_name = env.mem.cstr_at_utf8_owned(name).unwrap();
+    let sem_name_str = sem_name.clone();
     let host_sem_rc =
-        if let Some(existing_host_sem_rc) = State::get(env).named_semaphores.get(sem_name) {
+        if let Some(existing_host_sem_rc) = State::get(env).named_semaphores.get(sem_name.as_str()) {
             if (oflag & O_EXCL) == 0 {
                 // TODO: set errno
                 return SEM_FAILED;
@@ -173,8 +173,8 @@ pub fn sem_unlink(env: &mut Environment, name: ConstPtr<u8>) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let sem_name = env.mem.cstr_at_utf8(name).unwrap();
-    env.libc_state.semaphore.named_semaphores.remove(sem_name);
+    let sem_name = env.mem.cstr_at_utf8_owned(name).unwrap();
+    env.libc_state.semaphore.named_semaphores.remove(sem_name.as_str());
     0 // success
 }
 
