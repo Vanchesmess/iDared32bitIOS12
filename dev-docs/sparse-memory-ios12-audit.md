@@ -692,3 +692,17 @@ The following high-risk runtime paths were fetched from hyperhle-ios12-research 
 - Selected libc allocation, character, signal, DNS-SD, interface, setjmp, and libkern helpers.
 
 No direct calls matching those legacy accessor names were found in the reviewed files. This is a targeted sample, not a repository-wide proof: 329 Rust source files are present in the branch, and a complete call-site inventory is still required before removing the legacy APIs or enabling sparse backing in production.
+
+
+### Expanded subsystem source audit (follow-up)
+
+A further set of branch-head files was fetched and checked for direct calls to the legacy contiguous-memory accessors (`bytes_at`, `bytes_at_mut`, `unchecked_bytes_at`, `ptr_at`, `ptr_at_mut`, `unchecked_ptr_at`, `get_bytes_fallible`, `get_bytes_fallible_mut`, `direct_memory_access_ptr`, `host_ptr_to_guest_ptr`, `cstr_at`, and `cstr_at_utf8`). The inspected groups included:
+
+- Core Foundation sockets, streams, arrays, dictionaries, strings, URLs, bundles, preferences, allocators, numbers, and run-loop support; Foundation data, file handles, URL connections, strings, URLs, bundles, keyed archiving, invocation, method signatures, and Objective-C runtime support.
+- Objective-C ARC, blocks, classes, messages, objects, properties, synchronization, and exception handling.
+- UIKit events, responders, application, nibs, image picker, view controllers, navigation controllers, and tab controllers.
+- Media Player entity/library/collection/playlist/movie-player paths; AudioToolbox audio-file, audio-queue, and audio-services paths; audio codecs/backends, image wrappers, and font support.
+- Mach VM mapping, ARM task/thread APIs, ptrace, uio, Mach messages, thread information, and port handling.
+- Executable loading, bundle setup, dyld, stack construction, environment, AirPlay SDK, and GDB support.
+
+No live direct calls to those legacy accessor APIs were found in these inspected files. One commented-out stack debug example still named the borrowed UTF-8 accessor; it has been updated to show `cstr_at_utf8_owned`. The check remains a targeted audit of inspected files, not an exhaustive repository-wide proof: the branch contains 329 Rust source files. Keep production on contiguous backing until a complete call-site inventory, plus the retained-pointer lifetime review and compile/runtime validation, is finished.
