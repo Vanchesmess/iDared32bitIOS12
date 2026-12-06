@@ -60,9 +60,9 @@ impl GuestRet for SEL {
 }
 
 impl SEL {
-    pub fn as_str(self, mem: &Mem) -> &str {
+    pub fn as_str(self, mem: &Mem) -> String {
         // selectors are probably always UTF-8 but this hasn't been verified
-        mem.cstr_at_utf8(self.0).unwrap()
+        mem.cstr_at_utf8_owned(self.0).unwrap()
     }
     pub fn is_null(self) -> bool {
         self.0.is_null()
@@ -120,13 +120,13 @@ impl ObjC {
     /// Register a selector from the application binary. Must be a
     /// static-lifetime constant string.
     pub(super) fn register_bin_selector(&mut self, sel_cstr: ConstPtr<u8>, mem: &Mem) -> SEL {
-        let sel_str = mem.cstr_at_utf8(sel_cstr).unwrap();
+        let sel_str = mem.cstr_at_utf8_owned(sel_cstr).unwrap();
 
-        if let Some(existing_sel) = self.lookup_selector(sel_str) {
+        if let Some(existing_sel) = self.lookup_selector(&sel_str) {
             existing_sel
         } else {
             let sel = SEL(sel_cstr);
-            self.selectors.insert(sel_str.to_string(), sel);
+            self.selectors.insert(sel_str, sel);
             sel
         }
     }
@@ -143,7 +143,7 @@ impl ObjC {
         for i in 0..(selrefs.size / 4) {
             let selref = base + i;
             let sel_cstr = mem.read(selref);
-            if mem.cstr_at_utf8(sel_cstr).is_err() {
+            if mem.cstr_at_utf8_owned(sel_cstr).is_err() {
                 return Err(format!(
                     "The app binary is damaged: the selector name at {sel_cstr:?} isn't text. This usually means it was decrypted badly."
                 ));
@@ -287,9 +287,9 @@ pub(super) fn sel_getName(_env: &mut Environment, sel: SEL) -> ConstPtr<u8> {
 
 /// Standard Objective-C runtime function for selector registration.
 pub(super) fn sel_registerName(env: &mut Environment, name: ConstPtr<u8>) -> SEL {
-    let name = env.mem.cstr_at_utf8(name).unwrap();
+    let name = env.mem.cstr_at_utf8_owned(name).unwrap();
 
-    if let Some(existing) = env.objc.lookup_selector(name) {
+    if let Some(existing) = env.objc.lookup_selector(&name) {
         return existing;
     }
 
