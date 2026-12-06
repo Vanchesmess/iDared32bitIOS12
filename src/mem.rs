@@ -988,6 +988,66 @@ impl Mem {
 }
 
 #[cfg(test)]
+mod safe_read_tests {
+    use super::{ConstPtr, MutPtr, Ptr, SafeRead, SafeWrite};
+
+    #[test]
+    fn bool_decoder_normalizes_every_possible_guest_byte() {
+        for byte in u8::MIN..=u8::MAX {
+            let decoded = unsafe { bool::read_from_guest_bytes(&byte) };
+            assert_eq!(decoded, byte != 0, "guest byte {byte:#04x}");
+        }
+    }
+
+    #[test]
+    fn integer_and_float_decoders_preserve_all_bit_patterns() {
+        let integer_bits = u32::MAX;
+        let integer = unsafe { u32::read_from_guest_bytes((&integer_bits as *const u32).cast()) };
+        assert_eq!(integer, integer_bits);
+
+        let float_bits = 0xffff_ffff_u32;
+        let decoded_float =
+            unsafe { f32::read_from_guest_bytes((&float_bits as *const u32).cast()) };
+        assert_eq!(decoded_float.to_bits(), float_bits);
+
+        let double_bits = 0xffff_ffff_ffff_ffff_u64;
+        let decoded_double =
+            unsafe { f64::read_from_guest_bytes((&double_bits as *const u64).cast()) };
+        assert_eq!(decoded_double.to_bits(), double_bits);
+    }
+
+    #[test]
+    fn guest_pointer_decoder_accepts_the_full_32_bit_address_range() {
+        let bits = u32::MAX;
+        let const_ptr =
+            unsafe { ConstPtr::<u8>::read_from_guest_bytes((&bits as *const u32).cast()) };
+        let mut_ptr =
+            unsafe { MutPtr::<u8>::read_from_guest_bytes((&bits as *const u32).cast()) };
+
+        assert_eq!(const_ptr.to_bits(), u32::MAX);
+        assert_eq!(mut_ptr.to_bits(), u32::MAX);
+        assert_eq!(std::mem::size_of::<ConstPtr<u8>>(), std::mem::size_of::<u32>());
+        assert_eq!(std::mem::size_of::<MutPtr<u8>>(), std::mem::size_of::<u32>());
+    }
+
+    #[test]
+    fn safe_write_types_have_no_padding_bytes() {
+        fn assert_safe_write<T: SafeWrite>() {}
+        assert_safe_write::<bool>();
+        assert_safe_write::<u8>();
+        assert_safe_write::<u16>();
+        assert_safe_write::<u32>();
+        assert_safe_write::<u64>();
+        assert_safe_write::<f32>();
+        assert_safe_write::<f64>();
+        assert_safe_write::<ConstPtr<u8>>();
+        assert_safe_write::<MutPtr<u8>>();
+        assert_eq!(std::mem::size_of::<Ptr<u8, false>>(), 4);
+        assert_eq!(std::mem::size_of::<Ptr<u8, true>>(), 4);
+    }
+}
+
+#[cfg(test)]
 mod sparse_backing_tests {
     use super::*;
 
