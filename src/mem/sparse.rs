@@ -244,10 +244,7 @@ impl SparsePageStore {
         // Determine every destination page that may need storage before the
         // first write. This preserves memmove's all-or-no-write behavior for
         // allocation failures while retaining bounded staging memory.
-        let chunk_count = (u64::from(len) + CHUNK_SIZE as u64 - 1) / CHUNK_SIZE as u64;
-        let max_pages = usize::try_from(chunk_count.checked_mul(2)?).ok()?;
         let mut required_pages = Vec::new();
-        required_pages.try_reserve_exact(max_pages).ok()?;
         let mut scan_offset = 0u64;
         while scan_offset < u64::from(len) {
             let count = (u64::from(len) - scan_offset).min(CHUNK_SIZE as u64) as usize;
@@ -258,6 +255,7 @@ impl SparsePageStore {
                 let first_page = dest_chunk_start / u64::from(PAGE_SIZE);
                 let last_page = (dest_chunk_end - 1) / u64::from(PAGE_SIZE);
                 for page in first_page..=last_page {
+                    required_pages.try_reserve(1).ok()?;
                     required_pages.push(page as GuestUSize);
                 }
             }
