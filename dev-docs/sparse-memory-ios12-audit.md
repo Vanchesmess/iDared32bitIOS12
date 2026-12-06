@@ -574,3 +574,6 @@ validation has been performed.
 - `objc/classes.rs` now returns an owned protocol name from its helper and
   passes owned class names by reference to lookup APIs, keeping lifetimes
   independent of guest memory.
+
+- `libc/sys/mount.rs`: `statfs` path validation and diagnostics now use
+  owned UTF-8 guest strings.
