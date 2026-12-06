@@ -6,7 +6,7 @@
 //! Generic versions of string functions for use by [super::string] and
 //! [super::wchar].
 
-use crate::libc::errno::{set_errno, EFAULT, EOVERFLOW};
+use crate::libc::errno::{set_errno, EFAULT, EOVERFLOW, ENOMEM};
 use crate::mem::{guest_size_of, ConstPtr, GuestUSize, MutPtr, Ptr, SafeRead};
 use crate::Environment;
 use std::cmp::Ordering;
@@ -21,6 +21,18 @@ pub(super) struct GenericChar<T> {
 impl<T: Copy + Default + Eq + Ord + SafeRead + Debug> GenericChar<T> {
     fn null() -> T {
         Default::default()
+    }
+
+    fn read_c_string(env: &mut Environment, src: ConstPtr<T>) -> Option<Vec<T>> {
+        let mut result = Vec::new();
+        let mut offset: GuestUSize = 0;
+        loop {
+            let value = env.mem.try_read(src + offset)?;
+            if value == Self::null() { return Some(result); }
+            result.try_reserve(1).ok()?;
+            result.push(value);
+            offset = offset.checked_add(1)?;
+        }
     }
 
     pub(super) fn memset(
@@ -158,48 +170,58 @@ impl<T: Copy + Default + Eq + Ord + SafeRead + Debug> GenericChar<T> {
     }
 
     pub(super) fn strlen(env: &mut Environment, s: ConstPtr<T>) -> GuestUSize {
-        let mut i = 0;
-        while env.mem.read(s + i) != Self::null() {
-            i += 1;
+        match Self::read_c_string(env, s) {
+            Some(value) => match GuestUSize::try_from(value.len()) {
+                Ok(len) => len,
+                Err(_) => { set_errno(env, EOVERFLOW); 0 }
+            },
+            None => { set_errno(env, EFAULT); 0 }
         }
-        i
     }
 
     pub(super) fn strcpy(
-        env: &mut Environment,
-        dest: MutPtr<T>,
-        src: ConstPtr<T>,
-        mut bufsz: GuestUSize,
+        env: &mut Environment, dest: MutPtr<T>, src: ConstPtr<T>, bufsz: GuestUSize,
     ) -> MutPtr<T> {
-        {
-            let (mut dest, mut src) = (dest, src);
-            loop {
-                if bufsz == 0 {
-                    panic!("Buffer overrun");
-                }
-                let c = env.mem.read(src);
-                env.mem.write(dest, c);
-                if c == Self::null() {
-                    break;
-                }
-                dest += 1;
-                src += 1;
-                bufsz -= 1;
+        let Some(source) = Self::read_c_string(env, src) else { set_errno(env, EFAULT); return Ptr::null(); };
+        let Some(required) = GuestUSize::try_from(source.len()).ok().and_then(|n| n.checked_add(1)) else {
+            set_errno(env, EOVERFLOW); return Ptr::null();
+        };
+        if required > bufsz { panic!("Buffer overrun"); }
+        let Some(bytes) = required.checked_mul(guest_size_of::<T>()) else {
+            set_errno(env, EOVERFLOW); return Ptr::null();
+        };
+        if !env.mem.is_valid_guest_range(dest.cast_const().cast_void(), bytes) {
+            set_errno(env, EFAULT); return Ptr::null();
+        }
+        for (i, value) in source.into_iter().chain(std::iter::once(Self::null())).enumerate() {
+            if env.mem.try_write(dest + i as GuestUSize, value).is_none() {
+                set_errno(env, EFAULT); return Ptr::null();
             }
         }
         dest
     }
+
     pub(super) fn strcat(
-        env: &mut Environment,
-        dest: MutPtr<T>,
-        src: ConstPtr<T>,
-        bufsz: GuestUSize,
+        env: &mut Environment, dest: MutPtr<T>, src: ConstPtr<T>, bufsz: GuestUSize,
     ) -> MutPtr<T> {
-        {
-            let dest_len = Self::strlen(env, dest.cast_const());
-            let dest = dest + dest_len;
-            let remaining = bufsz.checked_sub(dest_len).expect("strcat overflowed");
-            Self::strcpy(env, dest, src, remaining);
+        let Some(mut destination) = Self::read_c_string(env, dest.cast_const()) else { set_errno(env, EFAULT); return Ptr::null(); };
+        let Some(source) = Self::read_c_string(env, src) else { set_errno(env, EFAULT); return Ptr::null(); };
+        let Some(required) = destination.len().checked_add(source.len()).and_then(|n| n.checked_add(1)) else {
+            set_errno(env, EOVERFLOW); return Ptr::null();
+        };
+        if required as u128 > bufsz as u128 { panic!("strcat overflowed"); }
+        let Some(bytes) = GuestUSize::try_from(required).ok().and_then(|n| n.checked_mul(guest_size_of::<T>())) else {
+            set_errno(env, EOVERFLOW); return Ptr::null();
+        };
+        if !env.mem.is_valid_guest_range(dest.cast_const().cast_void(), bytes) {
+            set_errno(env, EFAULT); return Ptr::null();
+        }
+        destination.extend_from_slice(&source);
+        destination.push(Self::null());
+        for (i, value) in destination.into_iter().enumerate() {
+            if env.mem.try_write(dest + i as GuestUSize, value).is_none() {
+                set_errno(env, EFAULT); return Ptr::null();
+            }
         }
         dest
     }
@@ -259,34 +281,40 @@ impl<T: Copy + Default + Eq + Ord + SafeRead + Debug> GenericChar<T> {
     }
 
     pub(super) fn strncpy(
-        env: &mut Environment,
-        dest: MutPtr<T>,
-        src: ConstPtr<T>,
-        size: GuestUSize,
-        dest_size: GuestUSize,
+        env: &mut Environment, dest: MutPtr<T>, src: ConstPtr<T>, size: GuestUSize, dest_size: GuestUSize,
     ) -> MutPtr<T> {
-        if dest_size < size {
-            panic!("Buffer overflow");
+        if dest_size < size { panic!("Buffer overflow"); }
+        let Some(source) = Self::read_c_string(env, src) else { set_errno(env, EFAULT); return Ptr::null(); };
+        let Ok(count) = usize::try_from(size) else { set_errno(env, EOVERFLOW); return Ptr::null(); };
+        let Some(bytes) = size.checked_mul(guest_size_of::<T>()) else { set_errno(env, EOVERFLOW); return Ptr::null(); };
+        if bytes > 0 && !env.mem.is_valid_guest_range(dest.cast_const().cast_void(), bytes) {
+            set_errno(env, EFAULT); return Ptr::null();
         }
-        let mut end = false;
-        for i in 0..size {
-            if !end {
-                let c = env.mem.read(src + i);
-                if c == Self::null() {
-                    end = true;
-                }
-                env.mem.write(dest + i, c);
-            } else {
-                env.mem.write(dest + i, Self::null());
+        for i in 0..count {
+            let value = source.get(i).copied().unwrap_or_else(Self::null);
+            if env.mem.try_write(dest + i as GuestUSize, value).is_none() {
+                set_errno(env, EFAULT); return Ptr::null();
             }
         }
         dest
     }
 
     pub(super) fn strdup(env: &mut Environment, src: ConstPtr<T>) -> MutPtr<T> {
-        let len = Self::strlen(env, src);
-        let new = env.mem.alloc((len + 1) * guest_size_of::<T>()).cast();
-        Self::strcpy(env, new, src, GuestUSize::MAX)
+        let Some(source) = Self::read_c_string(env, src) else { set_errno(env, EFAULT); return Ptr::null(); };
+        let Some(count) = GuestUSize::try_from(source.len()).ok().and_then(|n| n.checked_add(1)) else {
+            set_errno(env, EOVERFLOW); return Ptr::null();
+        };
+        let Some(bytes) = count.checked_mul(guest_size_of::<T>()) else { set_errno(env, EOVERFLOW); return Ptr::null(); };
+        let new = env.mem.alloc(bytes).cast::<T>();
+        if new.is_null() { set_errno(env, ENOMEM); return Ptr::null(); }
+        for (i, value) in source.into_iter().chain(std::iter::once(Self::null())).enumerate() {
+            if env.mem.try_write(new + i as GuestUSize, value).is_none() {
+                env.mem.free(new.cast());
+                set_errno(env, EFAULT);
+                return Ptr::null();
+            }
+        }
+        new
     }
 
     pub(super) fn strcmp(env: &mut Environment, a: ConstPtr<T>, b: ConstPtr<T>) -> i32 {
@@ -341,20 +369,32 @@ impl<T: Copy + Default + Eq + Ord + SafeRead + Debug> GenericChar<T> {
     }
 
     pub(super) fn strncat(
-        env: &mut Environment,
-        s1: MutPtr<T>,
-        s2: ConstPtr<T>,
-        n: GuestUSize,
+        env: &mut Environment, s1: MutPtr<T>, s2: ConstPtr<T>, n: GuestUSize,
     ) -> MutPtr<T> {
-        let s1end = s1 + Self::strlen(env, s1.cast_const());
+        let Some(mut first) = Self::read_c_string(env, s1.cast_const()) else { set_errno(env, EFAULT); return Ptr::null(); };
+        let mut second = Vec::new();
         for i in 0..n {
-            let c = env.mem.read(s2 + i);
-            env.mem.write(s1end + i, c);
-            if c == Self::null() {
-                return s1;
+            let Some(ch) = env.mem.try_read(s2 + i) else { set_errno(env, EFAULT); return Ptr::null(); };
+            if ch == Self::null() { break; }
+            if second.try_reserve(1).is_err() { set_errno(env, ENOMEM); return Ptr::null(); }
+            second.push(ch);
+        }
+        let Some(required) = first.len().checked_add(second.len()).and_then(|v| v.checked_add(1)) else {
+            set_errno(env, EOVERFLOW); return Ptr::null();
+        };
+        let Some(bytes) = GuestUSize::try_from(required).ok().and_then(|v| v.checked_mul(guest_size_of::<T>())) else {
+            set_errno(env, EOVERFLOW); return Ptr::null();
+        };
+        if !env.mem.is_valid_guest_range(s1.cast_const().cast_void(), bytes) {
+            set_errno(env, EFAULT); return Ptr::null();
+        }
+        first.extend_from_slice(&second);
+        first.push(Self::null());
+        for (i, value) in first.into_iter().enumerate() {
+            if env.mem.try_write(s1 + i as GuestUSize, value).is_none() {
+                set_errno(env, EFAULT); return Ptr::null();
             }
         }
-        env.mem.write(s1end + n, Self::null());
         s1
     }
 
