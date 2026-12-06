@@ -1231,3 +1231,14 @@ No compilation, unit tests, Codemagic build, or iPad runtime test has been perfo
 - Added focused unit tests for even-word alignment of u64/i64/f64, argument layout after preceding scalar arguments and hidden sret pointers, and 8-byte outgoing stack allocation.
 
 This is still a base/core-register AAPCS32 improvement. It does not implement VFP-register argument allocation, general aggregate argument classification, or full variadic ABI semantics. The tests have been added but not run; no Rust compilation, Codemagic build, or iPad runtime test has been performed.
+
+
+## Follow-up: Objective-C class_getProperty lookup
+
+- Replaced the remaining class_getProperty() todo!() with a lookup over the class's declared property list.
+- The requested property name is decoded with try_cstr_at_utf8_owned(); an invalid guest name pointer or invalid UTF-8 returns NULL instead of panicking.
+- Each stored objc_property record is read with try_read(), and its name is decoded fallibly. Invalid metadata entries are skipped rather than crashing the host.
+- A matching lookup returns the original guest objc_property_t pointer, preserving the runtime's opaque property handle and compatibility with property_getName()/property_getAttributes().
+- A missing property, nil class, or malformed lookup returns NULL.
+
+Scope: the lookup searches the properties registered directly on the specified class (including properties already merged from its categories); it does not walk superclasses. class_copyPropertyList() likewise exposes the specified class's own property list. No compile, unit test, Codemagic build, or iPad runtime test was performed.
