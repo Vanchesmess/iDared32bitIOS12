@@ -202,10 +202,11 @@ pub fn AudioFileOpenWithCallbacks(
         "Bytes read != size for AudioFileOpenWithCallbacks(), likely bad!"
     );
 
-    let data_vec = env
-        .mem
-        .bytes_at(data_ptr, env.mem.read(bytes_read_ptr))
-        .to_vec();
+    let bytes_read = env.mem.read(bytes_read_ptr);
+    let mut data_vec = vec![0; bytes_read as usize];
+    env.mem
+        .copy_from_guest(data_ptr.cast_const().cast(), &mut data_vec)
+        .unwrap();
 
     let Ok(guest_audio_file) = guest_audio_file_read_from_vec(env, data_vec) else {
         log!("Warning: AudioFileOpenWithCallbacks() failed parse");
@@ -379,12 +380,15 @@ pub fn AudioFileReadBytes(
         .unwrap();
 
     let bytes_to_read = env.mem.read(io_num_bytes);
-    let buffer_slice = env.mem.bytes_at_mut(out_buffer.cast(), bytes_to_read);
+    let mut buffer = vec![0; bytes_to_read as usize];
 
     let bytes_read = host_object
         .audio_file
-        .read_bytes(in_starting_byte.try_into().unwrap(), buffer_slice)
+        .read_bytes(in_starting_byte.try_into().unwrap(), &mut buffer)
         .unwrap(); // TODO: handle seek error?
+    env.mem
+        .copy_to_guest(out_buffer, &buffer[..bytes_read])
+        .unwrap();
     env.mem.write(io_num_bytes, bytes_read.try_into().unwrap());
 
     if bytes_read < bytes_to_read as usize {
@@ -425,11 +429,12 @@ fn read_compressed_packets(
     );
     let total: u32 = packets.iter().map(|&(_, size)| size).sum();
     if let Some(&(first_offset, _)) = packets.first() {
-        let buffer = env.mem.bytes_at_mut(out_buffer.cast(), total);
+        let mut buffer = vec![0; total as usize];
         host_object
             .audio_file
-            .read_bytes(first_offset, buffer)
+            .read_bytes(first_offset, &mut buffer)
             .unwrap();
+        env.mem.copy_to_guest(out_buffer, &buffer).unwrap();
     }
 
     let descriptions: MutPtr<AudioStreamPacketDescription> = out_packet_descriptions.cast();
