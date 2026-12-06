@@ -1363,6 +1363,34 @@ pub(super) fn class_replaceMethod(
             );
         }
     }
+
+    // The public API returns a raw IMP pointer. A replaced host implementation
+    // must therefore be represented by a guest-callable trampoline, not the
+    // internal Host variant (whose ABI conversion is intentionally unsupported).
+    let result = match result {
+        IMP::Host(host_imp) => {
+            let (class_name, is_metaclass) = {
+                let class_info = env.objc.borrow::<ClassHostObject>(cls);
+                (class_info.name.clone(), class_info.is_metaclass)
+            };
+            let mut function_name = String::new();
+            if is_metaclass {
+                function_name.push_str("Previous trampoline for +[");
+            } else {
+                function_name.push_str("Previous trampoline for -[");
+            }
+            function_name.push_str(&class_name);
+            function_name.push(' ');
+            function_name.push_str(&name.as_str(&env.mem));
+            function_name.push(']');
+            IMP::Guest(env.dyld.create_guest_function(
+                &mut env.mem,
+                function_name.leak(),
+                host_imp,
+            ))
+        }
+        guest_imp => guest_imp,
+    };
     result
 }
 

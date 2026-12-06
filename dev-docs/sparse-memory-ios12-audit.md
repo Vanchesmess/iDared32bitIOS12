@@ -1353,3 +1353,11 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - `class_replaceMethod()` performs the same selector-wide cache invalidation and refreshes an already-issued `Method` handle immediately, including when the replacement is a host IMP and requires a trampoline.
 - Failure to refresh a cached Method record is logged; the internal class method table remains the source of truth for subsequent dispatch.
 - Static source review only; no compiler or runtime validation has been performed.
+
+
+## Objective-C class_replaceMethod return ABI
+
+- When replacing a host implementation, `class_replaceMethod()` now converts the previous host IMP into a guest-callable trampoline before returning it.
+- This avoids passing the internal `IMP::Host` enum through the guest ABI, where only a raw guest function pointer is representable.
+- Guest implementations continue to return their original guest IMP unchanged.
+- Static source review only; compilation and runtime validation remain pending.
