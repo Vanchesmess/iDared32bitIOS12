@@ -953,3 +953,14 @@ The file-backed and anonymous `mmap` paths were hardened after the range-validat
 - Short file reads no longer assert. The unfilled tail remains zero because `vm_alloc` zeroes the page-rounded mapping before reading.
 
 This removes several guest-triggerable panic paths and avoids leaking a VM allocation when file mapping setup fails. It does not implement nonzero mmap offsets or full POSIX protection/flag semantics.
+
+## Mach VM guest-error handling follow-up
+
+The Mach VM entry points no longer use assertions or `unwrap()` for ordinary guest-controlled allocation failures:
+
+- `vm_allocate` validates the target task, nonzero size, supported flags, and fixed-address page alignment. It rounds the requested extent to the guest page size with checked arithmetic, returns Mach errors for unavailable addresses or exhausted VM space, and records the rounded extent actually owned by the VM allocator.
+- `vm_deallocate` validates the target task, nonzero size, page alignment, checked rounded length, and the 32-bit guest address-space boundary. It verifies complete coverage by tracked Mach VM allocations before changing state.
+- Partial deallocation and ranges spanning adjacent tracked allocations split the remaining allocation records, then release the validated guest range. Invalid or partially uncovered requests leave both bookkeeping and guest VM state unchanged.
+- The implementation uses `KERN_INVALID_ARGUMENT` (4), `KERN_INVALID_ADDRESS` (1), and `KERN_NO_SPACE` (3) for the corresponding error classes.
+
+This is a source-level change only; it has not been compiled or exercised on-device. It does not address the separate 4 GiB contiguous-memory reservation failure: production `Mem::new()` still uses contiguous backing.
