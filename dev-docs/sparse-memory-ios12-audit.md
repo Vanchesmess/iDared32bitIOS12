@@ -927,3 +927,17 @@ A focused review of `src/mem/allocator.rs`, `src/mem.rs`, `src/libc/stdlib.rs`, 
 Remaining allocator concerns: `munmap` still asserts that the supplied address and length exactly match a tracked mapping rather than returning a POSIX error for invalid or partial ranges; file-backed `mmap` still has assertion-based error handling for seek/read failures. Heap growth still contains panic-based exhaustion handling. These are separate compatibility/error-path tasks.
 
 No Rust compiler or test runner was available in this environment. The new tests are committed but have not been executed. This remains a source-level change only; production memory backing remains contiguous.
+
+## mmap/munmap range validation and address-space-end follow-up
+
+- `mmap` bookkeeping now records the page-rounded mapped extent, matching the VM allocator rather than only the requested byte count.
+- `munmap` rejects zero length, unaligned addresses, page-rounding overflow, and ranges extending beyond the 32-bit guest address space with `EINVAL`.
+- Before changing mappings, `munmap` verifies that the entire rounded range is covered by tracked mmap regions. Invalid or partially unmapped ranges return `-1` without modifying allocator state.
+- Valid partial unmaps and ranges spanning adjacent mappings split the tracked mapping records around the removed interval, then release the VM range.
+- Allocator adjacency checks now use checked end-byte arithmetic. This avoids wrapping `last_byte + 1` when a mapping ends at guest address `0xffff_ffff`.
+- Chunk overlap detection uses widened arithmetic for the exclusive end address.
+- Added regression tests for merging adjacent chunks at the top of the guest address space and deallocating/reallocating the final guest page.
+
+Remaining issues: file-backed `mmap` still asserts on invalid descriptors, seek failures, short reads, and anonymous-map descriptor mismatches. Mach `vm_allocate`/`vm_deallocate` still use assertion-based validation. The allocator's general heap-growth path still panics on exhaustion, and malloc-family C entry points do not yet consistently translate exhaustion into NULL/`ENOMEM`.
+
+These changes have not been compiled or run. The tests are source-level additions only.
