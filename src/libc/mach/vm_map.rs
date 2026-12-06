@@ -9,7 +9,7 @@ use crate::dyld::{export_c_func, FunctionExports};
 use crate::libc::mach::init::MACH_TASK_SELF;
 use crate::libc::mach::port::mach_port_t;
 use crate::libc::mach::thread_info::{kern_return_t, KERN_SUCCESS};
-use crate::mem::{MutPtr, Ptr, VMAllocError, PAGE_SIZE, PAGE_SIZE_ALIGN_MASK};
+use crate::mem::{guest_size_of, MutPtr, Ptr, VMAllocError, PAGE_SIZE, PAGE_SIZE_ALIGN_MASK};
 use crate::Environment;
 use std::collections::HashMap;
 
@@ -42,7 +42,11 @@ pub fn vm_allocate(
     if target_task != MACH_TASK_SELF {
         return KERN_INVALID_TASK;
     }
-    if address_ptr.is_null() || size == 0 || flags & !VM_FLAGS_ANYWHERE != 0 {
+    if address_ptr.is_null()
+        || !env.mem.is_valid_guest_range(address_ptr.cast_const().cast_void(), guest_size_of::<mach_vm_address_t>())
+        || size == 0
+        || flags & !VM_FLAGS_ANYWHERE != 0
+    {
         return KERN_INVALID_ARGUMENT;
     }
 
@@ -54,7 +58,9 @@ pub fn vm_allocate(
     };
 
     let address = if flags & VM_FLAGS_ANYWHERE == 0 {
-        let requested = env.mem.read(address_ptr);
+        let Some(requested) = env.mem.try_read(address_ptr) else {
+            return KERN_INVALID_ARGUMENT;
+        };
         if requested & PAGE_SIZE_ALIGN_MASK != 0 {
             return KERN_INVALID_ARGUMENT;
         }
@@ -83,7 +89,11 @@ pub fn vm_allocate(
     }
 
     env.libc_state.mach_vm.allocations.insert(address, mapped_size);
-    env.mem.write(address_ptr, address);
+    if env.mem.try_write(address_ptr, address).is_none() {
+        env.libc_state.mach_vm.allocations.remove(&address);
+        env.mem.vm_free(allocated, mapped_size);
+        return KERN_INVALID_ARGUMENT;
+    }
     KERN_SUCCESS
 }
 
