@@ -918,7 +918,11 @@ fn fcvt(
     formatted.remove(dot_idx);
     let leading_zeros_trimmed = formatted.trim_start_matches('0');
     let leading_zeros_idx = formatted.len() - leading_zeros_trimmed.len();
-    let digits = if leading_zeros_trimmed.is_empty() {
+    let zero_digits;
+    let digits = if value == 0.0 {
+        zero_digits = "0".repeat(ndigit as usize);
+        zero_digits.as_str()
+    } else if leading_zeros_trimmed.is_empty() {
         "0"
     } else {
         leading_zeros_trimmed
@@ -936,7 +940,10 @@ fn fcvt(
         return Ptr::null();
     }
 
-    let mut buffer = env.libc_state.stdlib.fcvt_buf.unwrap_or_else(Ptr::null);
+    let mut buffer = match env.libc_state.stdlib.fcvt_buf {
+        Some(buffer) => buffer,
+        None => Ptr::null(),
+    };
     if buffer.is_null() {
         buffer = env.mem.alloc(64).cast();
         if buffer.is_null() {
