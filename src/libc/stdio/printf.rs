@@ -579,7 +579,7 @@ fn vasprintf(
         env.mem.cstr_at_utf8_owned(format)
     );
 
-    let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), arg);
+    let res = printf_inner::<false, _>(env, |mem, idx| mem.try_read(format + idx).unwrap_or(0), arg);
     let count: GuestUSize = (res.len() + 1).try_into().unwrap();
 
     let Some(byte_count) = count.checked_mul(guest_size_of::<u8>()) else {
@@ -595,7 +595,9 @@ fn vasprintf(
     let output: Vec<u8> = res.iter().copied().chain(b"\0".iter().copied()).collect();
     if !env.mem.is_valid_guest_range(dest.cast(), output.len() as GuestUSize)
         || env.mem.copy_to_guest(dest.cast(), &output).is_none()
+        || env.mem.try_write(ret, dest).is_none()
     {
+        env.mem.free(dest.cast());
         set_errno(env, EFAULT);
         return -1;
     }
@@ -862,7 +864,7 @@ where
     let mut matched_args = 0;
 
     'outer: loop {
-        let c = env.mem.read(format + format_char_idx);
+        let c = env.mem.try_read(format + format_char_idx).unwrap_or(0);
         format_char_idx += 1;
 
         if c == b'\0' {
@@ -1094,7 +1096,7 @@ where
                 format_char_idx += 1;
                 while c != b']' {
                     if env.mem.read(format + format_char_idx) == b'-' {
-                        assert_ne!(env.mem.read(format + format_char_idx + 1), b']');
+                        assert_ne!(env.mem.try_read(format + format_char_idx + 1).unwrap_or(0), b']');
                         let cc = env.mem.read(format + format_char_idx + 1);
                         for x in c..=cc {
                             set.insert(x);
