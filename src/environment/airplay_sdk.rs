@@ -44,7 +44,7 @@ pub fn fix_code_hash(executable: &MachO, mem: &mut Mem) {
     // versions might hash something else.
     let is_cstring = |addr: u32, expected: &str| {
         (cstrings.addr..cstrings.addr + cstrings.size).contains(&addr)
-            && mem.cstr_at_utf8(Ptr::<u8, false>::from_bits(addr)) == Ok(expected)
+            && mem.cstr_at_utf8_owned(Ptr::<u8, false>::from_bits(addr)) == Ok(expected.to_owned())
     };
     let words: Vec<u32> = (0..SEARCH_SIZE / 4)
         .map(|i| mem.read(Ptr::<u32, false>::from_bits(function + i * 4)))
@@ -61,12 +61,15 @@ pub fn fix_code_hash(executable: &MachO, mem: &mut Mem) {
     // As the game does it: hash = hash * 31 + byte, over the unmodified code.
     let start = text.addr;
     let end = code.addr + code.size;
-    let hash = mem
-        .bytes_at(Ptr::<u8, false>::from_bits(start), end - start)
-        .iter()
-        .fold(HASH_SEED, |hash, &byte| {
-            hash.wrapping_mul(31).wrapping_add(byte.into())
-        });
+    let mut code_bytes = vec![0; (end - start) as usize];
+    mem.copy_from_guest(
+        Ptr::<u8, false>::from_bits(start).cast(),
+        &mut code_bytes,
+    )
+    .unwrap();
+    let hash = code_bytes.iter().fold(HASH_SEED, |hash, &byte| {
+        hash.wrapping_mul(31).wrapping_add(byte.into())
+    });
 
     // Replace the function with one that returns the hash:
     //     ldr r0, [pc]    @ the word after the next instruction
