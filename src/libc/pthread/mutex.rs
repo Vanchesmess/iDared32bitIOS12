@@ -10,7 +10,7 @@
 
 use crate::dyld::{export_c_func, FunctionExports};
 use crate::libc::errno::{EBUSY, EINVAL};
-use crate::mem::{ConstPtr, MutPtr, Ptr, SafeRead};
+use crate::mem::{ConstPtr, MutPtr, Ptr, SafeRead, SafeWrite};
 use crate::{Environment, MutexId, PTHREAD_MUTEX_DEFAULT};
 
 /// Apple's implementation is a 4-byte magic number followed by an 8-byte opaque
@@ -24,6 +24,7 @@ pub struct pthread_mutexattr_t {
     _unused: u32,
 }
 unsafe impl SafeRead for pthread_mutexattr_t {}
+unsafe impl SafeWrite for pthread_mutexattr_t {}
 
 /// Apple's implementation is a 4-byte magic number followed by a 56-byte opaque
 /// region. We will store the actual data on the host, determined by a mutex
@@ -36,6 +37,7 @@ pub struct pthread_mutex_t {
     pub mutex_id: MutexId,
 }
 unsafe impl SafeRead for pthread_mutex_t {}
+unsafe impl SafeWrite for pthread_mutex_t {}
 
 /// Arbitrarily-chosen magic number for `pthread_mutexattr_t` (not Apple's).
 const MAGIC_MUTEXATTR: u32 = u32::from_be_bytes(*b"MuAt");
@@ -223,3 +225,15 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(pthread_mutex_unlock(_)),
     export_c_func!(pthread_mutex_destroy(_)),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_mutex_records_are_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<pthread_mutexattr_t>();
+        assert_safe_write::<pthread_mutex_t>();
+    }
+}
