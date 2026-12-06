@@ -12,7 +12,7 @@ use crate::libc::mach::arm::vm_types::vm_size_t;
 use crate::libc::mach::core_types::natural_t;
 use crate::libc::mach::port::mach_port_t;
 use crate::libc::mach::thread_info::{kern_return_t, mach_msg_type_number_t, KERN_SUCCESS};
-use crate::mem::{guest_size_of, MutPtr, SafeRead, PAGE_SIZE};
+use crate::mem::{guest_size_of, MutPtr, SafeRead, SafeWrite, PAGE_SIZE};
 use crate::{export_c_func, Environment};
 
 type host_t = mach_port_t;
@@ -56,6 +56,7 @@ struct vm_statistics {
     speculative_count: natural_t,
 }
 unsafe impl SafeRead for vm_statistics {}
+unsafe impl SafeWrite for vm_statistics {}
 
 fn mach_host_self(_env: &mut Environment) -> host_name_port_t {
     MACH_HOST_SELF
@@ -120,3 +121,14 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(host_page_size(_, _)),
     export_c_func!(host_statistics(_, _, _, _)),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_vm_statistics_is_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<vm_statistics>();
+    }
+}
