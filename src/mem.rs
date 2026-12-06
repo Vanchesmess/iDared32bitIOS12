@@ -176,9 +176,11 @@ impl<T, const MUT: bool> std::ops::SubAssign<GuestUSize> for Ptr<T, MUT> {
 /// See also [SafeWrite] and [crate::abi].
 ///
 /// # Safety
-/// Reading from guest memory is essentially doing a [std::mem::transmute],
-/// which is notoriously unsafe in Rust. Only types for which all possible bit
-/// patterns are legal (e.g. integers) should have this trait.
+/// Implementations must decode arbitrary guest bytes without creating an
+/// invalid Rust value. The default decoder performs a bitwise copy and is
+/// therefore suitable only for types for which every bit pattern is valid
+/// (e.g. integers, floats, and guest pointers). Types with restricted bit
+/// validity must override the decoder and normalize or reject invalid values.
 pub unsafe trait SafeRead: Sized {
     /// Decode bytes copied from guest memory into a valid host value.
     ///
