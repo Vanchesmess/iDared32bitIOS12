@@ -11,7 +11,7 @@ use crate::libc::dirent::MAXPATHLEN;
 use crate::libc::errno::{set_errno, EBADF, ENOENT};
 use crate::libc::posix_io::stat::uid_t;
 use crate::libc::posix_io::{FileDescriptor, STDERR_FILENO, STDIN_FILENO, STDOUT_FILENO};
-use crate::mem::{ConstPtr, MutPtr, SafeRead};
+use crate::mem::{ConstPtr, MutPtr, SafeRead, SafeWrite};
 use crate::Environment;
 
 const MFSTYPENAMELEN: usize = 16;
@@ -45,6 +45,7 @@ pub struct statfs {
     pub f_reserved: [u32; 8],
 }
 unsafe impl SafeRead for statfs {}
+unsafe impl SafeWrite for statfs {}
 
 fn fake_statfs() -> statfs {
     // Values are taken from a test run of iOS 4.3 Simulator
@@ -129,3 +130,14 @@ fn fstatfs(env: &mut Environment, fd: FileDescriptor, buf: MutPtr<statfs>) -> i3
 
 pub const FUNCTIONS: FunctionExports =
     &[export_c_func!(statfs(_, _)), export_c_func!(fstatfs(_, _))];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_statfs_is_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<statfs>();
+    }
+}
