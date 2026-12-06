@@ -1399,6 +1399,48 @@ pub(super) fn class_replaceMethod(
     result
 }
 
+/// Returns whether a class or metaclass responds to a selector.
+pub(super) fn class_respondsToSelector(
+    env: &Environment,
+    cls: Class,
+    name: SEL,
+) -> bool {
+    let mut class = cls;
+    while class != nil {
+        let Some(host_object) = env.objc.get_host_object(class) else {
+            return false;
+        };
+        let Some(class_info) = host_object.as_any().downcast_ref::<ClassHostObject>() else {
+            // Fake and unimplemented classes do not advertise methods.
+            return false;
+        };
+        if class_info.methods.contains_key(&name) {
+            return true;
+        }
+        class = class_info.superclass;
+    }
+    false
+}
+
+/// Reports whether a runtime class object is a metaclass.
+pub(super) fn class_isMetaClass(env: &Environment, cls: Class) -> bool {
+    if cls == nil {
+        return false;
+    }
+    let Some(host_object) = env.objc.get_host_object(cls) else {
+        return false;
+    };
+    if let Some(class_info) = host_object.as_any().downcast_ref::<ClassHostObject>() {
+        class_info.is_metaclass
+    } else if let Some(fake) = host_object.as_any().downcast_ref::<FakeClass>() {
+        fake.is_metaclass
+    } else if let Some(unimplemented) = host_object.as_any().downcast_ref::<UnimplementedClass>() {
+        unimplemented.is_metaclass
+    } else {
+        false
+    }
+}
+
 /// Looks up a class method by searching the class object's metaclass chain.
 pub(super) fn class_getClassMethod(
     env: &mut Environment,

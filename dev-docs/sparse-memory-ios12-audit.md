@@ -1377,3 +1377,11 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - It validates both Method pointers and their runtime ownership, swaps the guest-facing IMP fields and host-side dispatch implementations, and invalidates cached trampolines for both selectors.
 - If writing the second Method record fails, the first guest record is restored before returning.
 - Static source review only; compilation and runtime behavior remain unverified.
+
+
+## Objective-C class introspection
+
+- Added and exported `class_respondsToSelector()`, which checks the class and superclass chain without panicking on unregistered, fake, or unsupported host objects.
+- Added and exported `class_isMetaClass()`, including the metaclass flag for fake and unimplemented class placeholders.
+- Nil and unknown class pointers return false.
+- Static source review only; compilation and device behavior remain unverified.

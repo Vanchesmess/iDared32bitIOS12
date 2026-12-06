@@ -52,7 +52,7 @@ pub use selectors::{selector, SEL};
 use crate::mem::MutPtr;
 use classes::{
     class_copyMethodList, class_copyPropertyList, class_getClassMethod, class_getInstanceMethod,
-    class_getInstanceSize,
+    class_getInstanceSize, class_isMetaClass, class_respondsToSelector,
     class_getMethodImplementation, class_getProperty, class_getSuperclass, class_replaceMethod,
     objc_getClass, property_getAttributes, property_getName, ClassHostObject, FakeClass,
     UnimplementedClass,
@@ -224,6 +224,8 @@ const FUNCTIONS: FunctionExports = &[
     export_c_func!(property_getName(_)),
     export_c_func!(property_getAttributes(_)),
     export_c_func!(class_getClassMethod(_, _)),
+    export_c_func!(class_respondsToSelector(_, _)),
+    export_c_func!(class_isMetaClass(_)),
     export_c_func!(class_getInstanceMethod(_, _)),
     export_c_func!(class_getMethodImplementation(_, _)),
     export_c_func!(class_replaceMethod(_, _, _, _)),
