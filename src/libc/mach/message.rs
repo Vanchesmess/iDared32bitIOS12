@@ -90,7 +90,7 @@ fn exc_server(
     // Note: Because Unity _doesn't_ check the return value of this function
     // with an assert, we can just return a false here.
     // (See [mini-darwin.c](https://github.com/mono/mono/blob/62121afbb28f0b62f100ec9a942d10c5e0f4814f/mono/mini/mini-darwin.c#L142))
-    1 // FALSE
+    0 // FALSE
 }
 
 pub const FUNCTIONS: FunctionExports = &[
