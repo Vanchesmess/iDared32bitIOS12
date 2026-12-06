@@ -72,7 +72,7 @@ fn parse_signature(
     _ = strncpy(env, return_type_str.cast_mut(), sig, return_type_idx);
     log_dbg!(
         "Return type: '{}'; Total size {} bytes",
-        env.mem.cstr_at_utf8(return_type_str).unwrap(),
+        env.mem.cstr_at_utf8_owned(return_type_str).unwrap(),
         total_size
     );
     let mut scan_idx = scanned;
@@ -88,7 +88,7 @@ fn parse_signature(
         log_dbg!(
             "Arg {} type '{}' at offset {}",
             res.len(),
-            env.mem.cstr_at_utf8(arg_type_str).unwrap(),
+            env.mem.cstr_at_utf8_owned(arg_type_str).unwrap(),
             offset
         );
         res.push((arg_type_str, offset));
