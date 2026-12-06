@@ -11,7 +11,7 @@ use crate::dyld::{
 };
 use crate::fs::{resolve_path, GuestPath};
 use crate::libc::clocale::{setlocale, LC_CTYPE};
-use crate::libc::errno::{set_errno, EEXIST, EINVAL, ENAMETOOLONG, ENOMEM, ENOTDIR, EOVERFLOW};
+use crate::libc::errno::{set_errno, EEXIST, EFAULT, EINVAL, ENAMETOOLONG, ENOMEM, ENOTDIR, EOVERFLOW};
 use crate::libc::string::strlen;
 use crate::libc::wchar::wchar_t;
 use crate::mem::{ConstPtr, ConstVoidPtr, GuestUSize, MutPtr, MutVoidPtr, Ptr, SafeRead};
@@ -187,13 +187,20 @@ fn atof(env: &mut Environment, s: ConstPtr<u8>) -> f64 {
 }
 
 fn strtod(env: &mut Environment, nptr: ConstPtr<u8>, endptr: MutPtr<MutPtr<u8>>) -> f64 {
-    // TODO: handle errno properly
     set_errno(env, 0);
-
-    log_dbg!("strtod nptr {}", env.mem.cstr_at_utf8_owned(nptr).unwrap());
+    let Some(input) = env.mem.try_cstr_at_utf8_owned(nptr) else {
+        set_errno(env, EFAULT);
+        return 0.0;
+    };
+    if !endptr.is_null() && !env.mem.is_valid_guest_range(endptr.cast_const().cast_void(), crate::mem::guest_size_of::<MutPtr<u8>>()) {
+        set_errno(env, EFAULT);
+        return 0.0;
+    }
+    log_dbg!("strtod nptr {}", input);
     let (res, len) = atof_inner(env, nptr).unwrap_or((0.0, 0));
-    if !endptr.is_null() {
-        env.mem.write(endptr, (nptr + len).cast_mut());
+    if !endptr.is_null() && env.mem.try_write(endptr, (nptr + len).cast_mut()).is_none() {
+        set_errno(env, EFAULT);
+        return 0.0;
     }
     res
 }
@@ -233,9 +240,15 @@ fn rand(env: &mut Environment) -> i32 {
     (env.libc_state.stdlib.rand as i32) & RAND_MAX
 }
 fn rand_r(env: &mut Environment, seed_ptr: MutPtr<u32>) -> i32 {
-    let mut seed = env.mem.read(seed_ptr);
+    let Some(mut seed) = env.mem.try_read(seed_ptr) else {
+        set_errno(env, EFAULT);
+        return 0;
+    };
     seed = prng(seed);
-    env.mem.write(seed_ptr, seed);
+    if env.mem.try_write(seed_ptr, seed).is_none() {
+        set_errno(env, EFAULT);
+        return 0;
+    }
     (seed as i32) & RAND_MAX
 }
 
@@ -278,8 +291,11 @@ fn div(_env: &mut Environment, numer: i32, denom: i32) -> div_t {
 }
 
 fn getenv(env: &mut Environment, name: ConstPtr<u8>) -> MutPtr<u8> {
-    let name_cstr = env.mem.cstr_at_owned(name);
-    let Some(&value) = env.env_vars.get(name_cstr) else {
+    let Some(name_cstr) = env.mem.try_cstr_at_owned(name) else {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    };
+    let Some(&value) = env.env_vars.get(&name_cstr) else {
         log!(
             "Warning: getenv() for {:?} ({:?}) unhandled",
             name,
@@ -299,38 +315,61 @@ fn getenv(env: &mut Environment, name: ConstPtr<u8>) -> MutPtr<u8> {
     value
 }
 fn setenv(env: &mut Environment, name: ConstPtr<u8>, value: ConstPtr<u8>, overwrite: i32) -> i32 {
-    // TODO: handle errno properly
     set_errno(env, 0);
-
-    let name_cstr = env.mem.cstr_at_owned(name);
-    if let Some(&existing) = env.env_vars.get(name_cstr) {
-        if overwrite == 0 {
-            return 0; // success
-        }
-        env.mem.free(existing.cast());
+    let Some(name_bytes) = env.mem.try_cstr_at_owned(name) else {
+        set_errno(env, EFAULT);
+        return -1;
     };
-    let value = super::string::strdup(env, value);
-    let name_cstr = env.mem.cstr_at_owned(name); // reborrow
-    env.env_vars.insert(name_cstr.to_vec(), value);
-    log_dbg!(
-        "Stored new value {:?} ({:?}) for environment variable {:?}",
-        value,
-        env.mem.cstr_at_utf8_owned(value),
-        std::str::from_utf8(name_cstr),
-    );
-    0 // success
+    let Some(value_bytes) = env.mem.try_cstr_at_owned(value) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
+    if name_bytes.is_empty() || name_bytes.contains(&b'=') {
+        set_errno(env, EINVAL);
+        return -1;
+    }
+    if env.env_vars.contains_key(&name_bytes) && overwrite == 0 {
+        return 0;
+    }
+    let Ok(value_len) = GuestUSize::try_from(value_bytes.len()) else {
+        set_errno(env, EOVERFLOW);
+        return -1;
+    };
+    let Some(value_size) = value_len.checked_add(1) else {
+        set_errno(env, EOVERFLOW);
+        return -1;
+    };
+    let value_ptr = env.mem.alloc(value_size).cast::<u8>();
+    if value_ptr.is_null() {
+        set_errno(env, ENOMEM);
+        return -1;
+    }
+    if env.mem.copy_to_guest(value_ptr.cast_void(), &value_bytes).is_none()
+        || env.mem.try_write(value_ptr + value_len, 0u8).is_none()
+    {
+        env.mem.free(value_ptr.cast());
+        set_errno(env, EFAULT);
+        return -1;
+    }
+    if let Some(existing) = env.env_vars.insert(name_bytes, value_ptr) {
+        env.mem.free(existing.cast());
+    }
+    0
 }
 fn unsetenv(env: &mut Environment, name: ConstPtr<u8>) -> i32 {
-    // TODO: handle errno properly
     set_errno(env, 0);
-
-    let name_cstr = env.mem.cstr_at_owned(name);
-    if !env.env_vars.contains_key(name_cstr) {
+    let Some(name_bytes) = env.mem.try_cstr_at_owned(name) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
+    if name_bytes.is_empty() || name_bytes.contains(&b'=') {
         set_errno(env, EINVAL);
-        -1
-    } else {
-        todo!()
+        return -1;
     }
+    if let Some(value) = env.env_vars.remove(&name_bytes) {
+        env.mem.free(value.cast());
+    }
+    0
 }
 
 fn exit(env: &mut Environment, exit_code: i32) {
@@ -608,25 +647,39 @@ fn realpath(
     file_name: ConstPtr<u8>,
     resolve_name: MutPtr<u8>,
 ) -> MutPtr<u8> {
-    assert!(!resolve_name.is_null());
-
-    let file_name_str = env.mem.cstr_at_utf8_owned(file_name).unwrap();
-    // TOD0: resolve symbolic links
+    set_errno(env, 0);
+    if resolve_name.is_null() {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    }
+    let Some(file_name_str) = env.mem.try_cstr_at_utf8_owned(file_name) else {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    };
     let resolved = resolve_path(
         GuestPath::new(&file_name_str),
         Some(env.fs.working_directory()),
     );
     let result = format!("/{}", resolved.join("/"));
-    env.mem.copy_to_guest(resolve_name.cast_void(), result.as_bytes()).unwrap();
-    env.mem
-        .write(resolve_name + result.len() as GuestUSize, b'\0');
-
-    log_dbg!(
-        "realpath file_name '{}', resolve_name '{}'",
-        env.mem.cstr_at_utf8_owned(file_name).unwrap(),
-        env.mem.cstr_at_utf8_owned(resolve_name).unwrap()
-    );
-
+    let Ok(result_len) = GuestUSize::try_from(result.len()) else {
+        set_errno(env, EOVERFLOW);
+        return Ptr::null();
+    };
+    let Some(required) = result_len.checked_add(1) else {
+        set_errno(env, EOVERFLOW);
+        return Ptr::null();
+    };
+    if !env.mem.is_valid_guest_range(resolve_name.cast_const().cast_void(), required) {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    }
+    if env.mem.copy_to_guest(resolve_name.cast_void(), result.as_bytes()).is_none()
+        || env.mem.try_write(resolve_name + result_len, b'\\0').is_none()
+    {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    }
+    log_dbg!("realpath resolved '{}'", result);
     resolve_name
 }
 
@@ -736,7 +789,10 @@ fn fcvt(
 /// that doesn't exist yet. Like iOS, it doesn't create the file.
 fn mktemp(env: &mut Environment, template: MutPtr<u8>) -> MutPtr<u8> {
     set_errno(env, 0);
-    let mut name = env.mem.cstr_at_owned(template.cast_const()).to_vec();
+    let Some(mut name) = env.mem.try_cstr_at_owned(template.cast_const()) else {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    };
     let x_count = name.iter().rev().take_while(|&&c| c == b'X').count();
     let start = name.len() - x_count;
 
@@ -759,7 +815,10 @@ fn mktemp(env: &mut Environment, template: MutPtr<u8>) -> MutPtr<u8> {
         }
         let path = String::from_utf8_lossy(&name).into_owned();
         if !env.fs.exists(GuestPath::new(&path)) {
-            env.mem.copy_to_guest(template.cast_void(), &name).unwrap();
+            if env.mem.copy_to_guest(template.cast_void(), &name).is_none() {
+                set_errno(env, EFAULT);
+                return Ptr::null();
+            }
             log_dbg!("mktemp() => {:?}", path);
             return template;
         }
