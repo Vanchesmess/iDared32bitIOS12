@@ -80,11 +80,6 @@ struct touchHLE_MgbaWrapper {
   /* Only non-NULL for the duration of a run_or_step call. */
   touchHLE_Mem *mem;
 
-  /* Direct access for data (see direct_data in lib.c): the guest mapping,
-   * or NULL to use the callbacks for everything, and the end of the null
-   * page, below which the callbacks must see the access. */
-  uint8_t *data_base;
-  uint32_t data_floor;
   int32_t result;
   bool halted;
   /* The opcode that last hit an undefined encoding, for diagnostics. */
