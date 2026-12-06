@@ -30,7 +30,18 @@ fn task_threads(
     thread_list: MutPtr<thread_act_array_t>,
     thread_count_: MutPtr<mach_msg_type_number_t>,
 ) -> kern_return_t {
-    if task != MACH_TASK_SELF || thread_list.is_null() || thread_count_.is_null() {
+    if task != MACH_TASK_SELF
+        || thread_list.is_null()
+        || thread_count_.is_null()
+        || !env.mem.is_valid_guest_range(
+            thread_list.cast_const().cast_void(),
+            guest_size_of::<thread_act_array_t>(),
+        )
+        || !env.mem.is_valid_guest_range(
+            thread_count_.cast_const().cast_void(),
+            guest_size_of::<mach_msg_type_number_t>(),
+        )
+    {
         return KERN_INVALID_ARGUMENT;
     }
     let Ok(thread_count) = GuestUSize::try_from(env.threads.len()) else {
@@ -40,8 +51,11 @@ fn task_threads(
         return KERN_INVALID_ARGUMENT;
     };
     if thread_count == 0 {
-        env.mem.write(thread_list, MutPtr::null());
-        env.mem.write(thread_count_, 0);
+        if env.mem.try_write(thread_list, MutPtr::null()).is_none()
+            || env.mem.try_write(thread_count_, 0).is_none()
+        {
+            return KERN_INVALID_ARGUMENT;
+        }
         return KERN_SUCCESS;
     }
 
@@ -50,15 +64,23 @@ fn task_threads(
     if res != KERN_SUCCESS {
         return res;
     }
-    let arr: MutPtr<thread_act_t> = env.mem.read(thread_list.cast());
-    if arr.is_null() {
+    let Some(arr): Option<MutPtr<thread_act_t>> = env.mem.try_read(thread_list.cast()) else {
+        return KERN_INVALID_ARGUMENT;
+    };
+    if arr.is_null()
+        || !env.mem.is_valid_guest_range(arr.cast_const().cast_void(), size)
+    {
         return KERN_INVALID_ARGUMENT;
     }
     for i in 0..thread_count {
         // TODO: implement port rights; thread id + 1 avoids MACH_PORT_NULL.
-        env.mem.write(arr + i, i + 1);
+        if env.mem.try_write(arr + i, i + 1).is_none() {
+            return KERN_INVALID_ARGUMENT;
+        }
     }
-    env.mem.write(thread_count_, thread_count);
+    if env.mem.try_write(thread_count_, thread_count).is_none() {
+        return KERN_INVALID_ARGUMENT;
+    }
     KERN_SUCCESS
 }
 
