@@ -38,7 +38,7 @@ pub fn setlocale(
     if !locale.is_null() {
         // TODO: Handle empty locale string and ensure the combination of
         // category and locale is valid.
-        let locale_cstr = env.mem.cstr_at(locale).to_owned();
+        let locale_cstr = env.mem.cstr_at_owned(locale);
         assert_ne!(locale_cstr.len(), 0);
         let new_locale = env.mem.alloc_and_write_cstr(locale_cstr.as_slice());
         if let Some(old_locale) = env.libc_state.clocale.locale.insert(category, new_locale) {
