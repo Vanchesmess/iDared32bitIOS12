@@ -319,7 +319,7 @@ impl Mem {
         let vm_allocator = VMAllocator::new(0, Self::MAIN_THREAD_STACK_LOW_END);
 
         Mem {
-            bytes,
+            backing: MemoryBacking::Contiguous(bytes),
             null_segment_size: 0,
             vm_allocator,
             heap_allocator: None,
