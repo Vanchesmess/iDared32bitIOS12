@@ -9,7 +9,7 @@ use crate::dyld::FunctionExports;
 use crate::environment::Environment;
 use crate::export_c_func;
 use crate::libc::errno::set_errno;
-use crate::mem::{MutPtr, SafeRead};
+use crate::mem::{MutPtr, SafeRead, SafeWrite};
 
 const SYS_NAMELEN: usize = 256;
 
@@ -24,6 +24,7 @@ struct utsname {
     machine: [u8; SYS_NAMELEN],
 }
 unsafe impl SafeRead for utsname {}
+unsafe impl SafeWrite for utsname {}
 
 fn uname(env: &mut Environment, name: MutPtr<utsname>) -> i32 {
     // TODO: handle errno properly
@@ -53,3 +54,14 @@ fn uname(env: &mut Environment, name: MutPtr<utsname>) -> i32 {
 }
 
 pub const FUNCTIONS: FunctionExports = &[export_c_func!(uname(_))];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_utsname_is_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<utsname>();
+    }
+}
