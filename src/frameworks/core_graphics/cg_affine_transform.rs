@@ -9,7 +9,7 @@ use super::{CGFloat, CGPoint, CGRect, CGSize};
 use crate::abi::{impl_GuestRet_for_large_struct, GuestArg};
 use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
 use crate::matrix::Matrix;
-use crate::mem::SafeRead;
+use crate::mem::{SafeRead, SafeWrite};
 use crate::Environment;
 
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -27,6 +27,7 @@ pub struct CGAffineTransform {
     pub ty: CGFloat,
 }
 unsafe impl SafeRead for CGAffineTransform {}
+unsafe impl SafeWrite for CGAffineTransform {}
 impl GuestArg for CGAffineTransform {
     const REG_COUNT: usize = 6;
 
@@ -327,3 +328,14 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(CGSizeApplyAffineTransform(_, _)),
     export_c_func!(CGRectApplyAffineTransform(_, _)),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_affine_transform_is_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<CGAffineTransform>();
+    }
+}
