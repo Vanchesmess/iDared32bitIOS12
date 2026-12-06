@@ -495,7 +495,7 @@ fn alIsSource(env: &mut Environment, source: ALuint) -> ALboolean {
 fn alIsExtensionPresent(env: &mut Environment, ext_name: ConstPtr<u8>) -> ALboolean {
     try_get_context!(env, context, 0);
     let s = env.mem.cstr_at_utf8_owned(ext_name).unwrap();
-    let ss = CString::new(s).unwrap();
+    let ss = CString::new(s.as_bytes()).unwrap();
     unsafe { context.IsExtensionPresent(ss.as_ptr()) }
 }
 
