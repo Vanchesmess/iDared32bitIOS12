@@ -8,7 +8,7 @@ use crate::abi::DotDotDot;
 use crate::dyld::FunctionExports;
 use crate::environment::Environment;
 use crate::export_c_func;
-use crate::libc::errno::{set_errno, EINVAL, ENOMEM, ENOTSUP};
+use crate::libc::errno::{get_errno, set_errno, EBADF, EIO, EINVAL, ENOMEM, ENOTSUP};
 use crate::libc::posix_io;
 use crate::libc::posix_io::{off_t, FileDescriptor, SEEK_SET};
 use crate::mem::VMAllocError;
@@ -55,6 +55,14 @@ fn mmap(
         return MutVoidPtr::null();
     }
 
+    let Some(mapped_len) = len
+        .checked_add(PAGE_SIZE - 1)
+        .map(|rounded| rounded & !(PAGE_SIZE - 1))
+    else {
+        set_errno(env, EINVAL);
+        return MutVoidPtr::null();
+    };
+
     let allocation = if addr.is_null() {
         env.mem.vm_alloc(None, len)
     } else {
@@ -85,19 +93,33 @@ fn mmap(
     assert!(ptr.to_bits() & PAGE_SIZE_ALIGN_MASK == 0);
 
     if (flags & MAP_ANON) != 0 {
-        assert_eq!(fd, -1);
+        if fd != -1 {
+            env.mem.vm_free(ptr, mapped_len);
+            set_errno(env, EINVAL);
+            return MutVoidPtr::null();
+        }
     } else {
         let new_offset = posix_io::lseek(env, fd, offset, SEEK_SET);
-        assert_eq!(new_offset, offset);
+        if new_offset < 0 {
+            env.mem.vm_free(ptr, mapped_len);
+            if get_errno(env) == 0 {
+                set_errno(env, EBADF);
+            }
+            return MutVoidPtr::null();
+        }
 
         let read = posix_io::read(env, fd, ptr, len);
-        assert_eq!(read as u32, len);
-    };
-
-    let mapped_len = len
-        .checked_add(PAGE_SIZE - 1)
-        .map(|rounded| rounded & !(PAGE_SIZE - 1))
-        .expect("mmap length was already validated by VM allocator");
+        if read < 0 {
+            let read_errno = get_errno(env);
+            env.mem.vm_free(ptr, mapped_len);
+            if read_errno == 0 {
+                set_errno(env, EIO);
+            }
+            return MutVoidPtr::null();
+        }
+        // vm_alloc zeroes the full page-rounded mapping, so a short read
+        // naturally leaves the remainder zero-filled.
+    }
     assert!(!env.libc_state.mman.mmap_allocations.contains_key(&ptr));
     env.libc_state.mman.mmap_allocations.insert(ptr, mapped_len);
 
