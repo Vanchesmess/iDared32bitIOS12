@@ -12,7 +12,7 @@ use crate::libc::errno::{set_errno, EINVAL, ENOMEM, ENOTSUP};
 use crate::libc::posix_io;
 use crate::libc::posix_io::{off_t, FileDescriptor, SEEK_SET};
 use crate::mem::VMAllocError;
-use crate::mem::{ConstPtr, GuestUSize, MutVoidPtr, PAGE_SIZE_ALIGN_MASK};
+use crate::mem::{ConstPtr, GuestUSize, MutVoidPtr, PAGE_SIZE, PAGE_SIZE_ALIGN_MASK};
 use std::collections::HashMap;
 
 #[allow(dead_code)]
@@ -94,8 +94,12 @@ fn mmap(
         assert_eq!(read as u32, len);
     };
 
+    let mapped_len = len
+        .checked_add(PAGE_SIZE - 1)
+        .map(|rounded| rounded & !(PAGE_SIZE - 1))
+        .expect("mmap length was already validated by VM allocator");
     assert!(!env.libc_state.mman.mmap_allocations.contains_key(&ptr));
-    env.libc_state.mman.mmap_allocations.insert(ptr, len);
+    env.libc_state.mman.mmap_allocations.insert(ptr, mapped_len);
 
     ptr
 }
@@ -106,18 +110,86 @@ fn munmap(env: &mut Environment, addr: MutVoidPtr, len: GuestUSize) -> i32 {
 
     log_dbg!("munmap({:?}, {})", addr, len);
 
-    if len == 0 {
+    if len == 0 || addr.to_bits() & PAGE_SIZE_ALIGN_MASK != 0 {
         set_errno(env, EINVAL);
-        // TODO: should we clear allocations for `addr` here too?
-        log!("Warning: munmap({:?}, {}) failed, returning -1", addr, len);
         return -1;
     }
-    assert_eq!(
-        *env.libc_state.mman.mmap_allocations.get(&addr).unwrap(),
-        len
-    );
-    env.mem.vm_free(addr, len);
-    env.libc_state.mman.mmap_allocations.remove(&addr);
+
+    let Some(mapped_len) = len
+        .checked_add(PAGE_SIZE - 1)
+        .map(|rounded| rounded & !(PAGE_SIZE - 1))
+    else {
+        set_errno(env, EINVAL);
+        return -1;
+    };
+    let start = u64::from(addr.to_bits());
+    let end = start + u64::from(mapped_len);
+    if end > (u64::from(u32::MAX) + 1) {
+        set_errno(env, EINVAL);
+        return -1;
+    }
+
+    // POSIX permits unmapping a subrange or a range spanning adjacent
+    // mappings. Verify complete coverage before changing either bookkeeping
+    // or guest memory, so invalid requests are failure-atomic.
+    let mut cursor = start;
+    while cursor < end {
+        let next = env
+            .libc_state
+            .mman
+            .mmap_allocations
+            .iter()
+            .filter_map(|(base, size)| {
+                let mapping_start = u64::from(base.to_bits());
+                let mapping_end = mapping_start + u64::from(*size);
+                (mapping_start <= cursor && cursor < mapping_end)
+                    .then_some(mapping_end.min(end))
+            })
+            .max();
+        let Some(next) = next else {
+            set_errno(env, EINVAL);
+            return -1;
+        };
+        if next <= cursor {
+            set_errno(env, EINVAL);
+            return -1;
+        }
+        cursor = next;
+    }
+
+    let affected: Vec<(MutVoidPtr, GuestUSize)> = env
+        .libc_state
+        .mman
+        .mmap_allocations
+        .iter()
+        .filter_map(|(base, size)| {
+            let mapping_start = u64::from(base.to_bits());
+            let mapping_end = mapping_start + u64::from(*size);
+            (mapping_start < end && start < mapping_end).then_some((*base, *size))
+        })
+        .collect();
+
+    for (base, size) in affected {
+        let mapping_start = u64::from(base.to_bits());
+        let mapping_end = mapping_start + u64::from(size);
+        env.libc_state.mman.mmap_allocations.remove(&base);
+
+        if mapping_start < start {
+            env.libc_state.mman.mmap_allocations.insert(
+                base,
+                (start - mapping_start) as GuestUSize,
+            );
+        }
+        if mapping_end > end {
+            let right_base = MutVoidPtr::from_bits(end as GuestUSize);
+            env.libc_state.mman.mmap_allocations.insert(
+                right_base,
+                (mapping_end - end) as GuestUSize,
+            );
+        }
+    }
+
+    env.mem.vm_free(addr, mapped_len);
     0 // success
 }
 
