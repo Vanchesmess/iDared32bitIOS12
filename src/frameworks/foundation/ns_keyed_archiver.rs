@@ -98,7 +98,8 @@ pub const CLASSES: ClassExports = objc_classes! {
            length:(NSUInteger)length
            forKey:(id)key { // NSString *
     let key = normalize_key(env, key);
-    let data = env.mem.bytes_at(bytes.cast(), length).to_vec();
+    let mut data = vec![0; length as usize];
+    env.mem.copy_from_guest(bytes.cast(), &mut data).unwrap();
     let scope = get_value_to_encode_for_current_key(env, this);
     assert!(!scope.contains_key(&key));
     scope.insert(key, Value::Data(data));
@@ -111,7 +112,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     to_writer_binary(cursor, plist).unwrap();
     let len = buffer.len() as GuestUSize;
     let guest_buffer = env.mem.alloc(len);
-    env.mem.bytes_at_mut(guest_buffer.cast(), len).copy_from_slice(&buffer[..]);
+    env.mem.copy_to_guest(guest_buffer, &buffer).unwrap();
     let encoded_data: id = msg_class![env; NSData dataWithBytesNoCopy:guest_buffer length:len];
     env.objc.borrow_mut::<NSKeyedArchiverHostObject>(this).encoded_data = encoded_data;
     retain(env, encoded_data);
