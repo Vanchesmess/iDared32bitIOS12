@@ -7,7 +7,7 @@
 
 use crate::abi::{CallFromHost, GuestFunction};
 use crate::dyld::{export_c_func, FunctionExports};
-use crate::mem::{MutPtr, ConstVoidPtr};
+use crate::mem::{ConstVoidPtr, MutPtr};
 use crate::Environment;
 
 fn qsort(
@@ -17,6 +17,15 @@ fn qsort(
     size: u32,
     compar: GuestFunction, // int (*compar)(const void *, const void*))
 ) {
+    if nitems < 2 || size == 0 {
+        return;
+    }
+    let Some(total_size) = nitems.checked_mul(size) else {
+        return;
+    };
+    if !env.mem.is_valid_guest_range(base.cast_const().cast_void(), total_size) {
+        return;
+    }
     qsort_generic(
         env,
         nitems,
@@ -34,16 +43,20 @@ fn qsort(
             }
             let i_ptr = base + i * size;
             let j_ptr = base + j * size;
-            let mut item = vec![0; size as usize];
-            env.mem
-                .copy_from_guest(ConstVoidPtr::from_bits(i_ptr.to_bits()), &mut item)
-                .unwrap();
+            let mut item = Vec::new();
+            if item.try_reserve_exact(size as usize).is_err() {
+                return;
+            }
+            item.resize(size as usize, 0);
+            if env.mem.copy_from_guest(ConstVoidPtr::from_bits(i_ptr.to_bits()), &mut item).is_none() {
+                return;
+            }
             env.mem.memmove(
                 i_ptr.cast(),
                 ConstVoidPtr::from_bits(j_ptr.to_bits()),
                 size,
             );
-            env.mem.copy_to_guest(j_ptr.cast(), &item).unwrap();
+            let _ = env.mem.copy_to_guest(j_ptr.cast(), &item);
         },
     );
 }
