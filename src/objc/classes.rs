@@ -1354,25 +1354,60 @@ pub(super) fn class_getInstanceMethod(
 }
 
 pub(super) fn class_getMethodImplementation(env: &mut Environment, cls: Class, name: SEL) -> IMP {
-    if cls == nil {
-        return IMP::guest_null();
-    }
     let mut class = cls;
     loop {
-        let &ClassHostObject {
-            superclass: next,
-            ref methods,
-            ..
-        } = env.objc.borrow(class);
-        if methods.contains_key(&name) {
-            let method = methods.get(&name).unwrap();
-            assert!(matches!(method.imp, IMP::Guest(_))); // TODO
-            return method.imp.clone();
-        } else if next == nil {
-            // TODO: currently this returns NULL for unimplemented host methods
+        if class == nil {
             return IMP::guest_null();
         }
-        class = next;
+
+        let Some(host_object) = env.objc.get_host_object(class) else {
+            log!(
+                "class_getMethodImplementation: class {:?} is not registered; returning NULL",
+                class
+            );
+            return IMP::guest_null();
+        };
+
+        if let Some(class_info) = host_object.as_any().downcast_ref::<ClassHostObject>() {
+            let superclass = class_info.superclass;
+            if let Some(method) = class_info.methods.get(&name) {
+                return match &method.imp {
+                    IMP::Guest(imp) => IMP::Guest(*imp),
+                    // Host implementations are reached through objc_msgSend,
+                    // which performs the normal dispatch and ABI forwarding.
+                    IMP::Host(_) => IMP::Guest(
+                        env.dyld
+                            .create_proc_address(&mut env.mem, &mut env.cpu, "_objc_msgSend")
+                            .unwrap_or_else(|_| {
+                                panic!(
+                                    "class_getMethodImplementation: could not create objc_msgSend trampoline for class {:?}",
+                                    class
+                                )
+                            }),
+                    ),
+                };
+            }
+            class = superclass;
+        } else if let Some(fake) = host_object.as_any().downcast_ref::<FakeClass>() {
+            log!(
+                "class_getMethodImplementation: faked class \"{}\" ({:?}); returning NULL",
+                fake.name,
+                class
+            );
+            return IMP::guest_null();
+        } else if let Some(unimplemented) =
+            host_object.as_any().downcast_ref::<UnimplementedClass>()
+        {
+            panic!(
+                "class_getMethodImplementation: class \"{}\" ({:?}) is unimplemented",
+                unimplemented.name, class
+            );
+        } else {
+            panic!(
+                "class_getMethodImplementation: unsupported host-object type for class {:?}",
+                class
+            );
+        }
     }
 }
 

@@ -1272,3 +1272,12 @@ This is defensive handling of the existing cooperative pthread synchronization d
   rather than being silently treated as nil.
 - Static source review only; Rust compilation, unit tests, Codemagic, and
   on-device dispatch were not run.
+
+
+## Objective-C class_getMethodImplementation
+
+- Removed the unchecked class borrow and method-map unwrap from class_getMethodImplementation().
+- The lookup now validates each registered host object while walking the superclass chain. An unregistered class returns a null IMP with a diagnostic; fake classes retain nil-like behavior, and unimplemented classes remain explicit errors.
+- Guest methods return their registered GuestIMP. Host methods now return the same objc_msgSend trampoline used by class_getInstanceMethod(), rather than asserting that every implementation must be a guest function. This lets the trampoline perform ordinary dispatch to the host implementation.
+- A missing method at the end of the superclass chain continues to return a null IMP, preserving the previous behavior.
+- Static source review only. Rust compilation, unit tests, Codemagic, and on-device runtime behavior have not been verified.
