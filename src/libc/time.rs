@@ -806,5 +806,9 @@ mod safe_write_tests {
         assert_safe_write::<timeval>();
         assert_safe_write::<timespec>();
         assert_safe_write::<timezone>();
+        assert_eq!(std::mem::size_of::<tm>(), 44);
+        assert_eq!(std::mem::size_of::<timeval>(), 8);
+        assert_eq!(std::mem::size_of::<timespec>(), 8);
+        assert_eq!(std::mem::size_of::<timezone>(), 8);
     }
 }
