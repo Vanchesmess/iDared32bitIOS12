@@ -995,3 +995,12 @@ The remaining safety boundary is the unsafe trait contract itself: any future `S
 ### Additional 32-bit guest ABI size guards
 
 The targeted layout checks now assert the expected packed sizes for the POSIX `stat` (104 bytes) and `statvfs` (44 bytes; its block/file counters are 32-bit in this guest ABI) records, pthread attribute/scheduling/opaque-thread records (40/4/4 bytes), time records (`tm` 44 bytes; `timeval`, `timespec`, and `timezone` 8 bytes each), and socket records (`sockaddr` 16 bytes; `fd_set` 128 bytes). These assertions are regression guards for the intended 32-bit guest ABI, not a substitute for validating each field against the exact iOS SDK headers. They are source changes only and have not been compiled or executed in this environment.
+
+### Typed guest-output callsite follow-up
+
+A focused pass over typed `Mem::write` and `alloc_and_write` callsites found two concrete issues and added guards:
+
+- `readdir` stored its opaque directory cursor as a 32-bit guest index but passed it directly to `Vec::get`, which expects a host `usize`; the lookup now explicitly converts the guest index. Directory entry names are copied into the fixed-size guest field with a bounded length and a terminating NUL, avoiding a host panic for unexpectedly long names. A unit test covers ordinary and overlong names.
+- Mach `thread_info` previously asserted when the guest supplied a null/undersized output buffer, invalid thread port, or unsupported flavor. It now returns `KERN_INVALID_ARGUMENT` for these cases before writing the output record, preventing malformed guest arguments from triggering host assertions or out-of-bounds writes.
+
+This is still a targeted callsite review. In particular, `scandir` allocation/count overflow behavior, broader null-pointer validation, and other typed output paths remain to be audited. Added tests and changes have not been compiled or executed in this environment.
