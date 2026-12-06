@@ -1185,3 +1185,15 @@ Remaining in `stdio.rs`: a few internal helpers still use validated FILE reads a
 - Pipe descriptor publication cleans up partially created descriptors on failure. Pipe read/write paths handle allocation, invalid descriptors, unexpected I/O errors, and count conversion without panicking. flock() rejects invalid operation combinations.
 
 A static scan of the updated src/libc/posix_io.rs found no remaining unwrap(), expect(), assert!, assert_eq!, unimplemented!, todo!, vec![0; ...], or direct env.mem.read/write calls. The remaining try_cstr_at_utf8_owned calls are intentional fallible guest-string reads. This is a focused source audit: variadic argument decoding and deeper host filesystem initialization paths are outside this pass. No Rust compilation, unit tests, Codemagic build, or iPad runtime test has been performed.
+
+
+
+## Follow-up: mmap bookkeeping and guest path safety
+
+- mmap() reserves capacity in its mapping registry before allocating guest VM, reports ENOMEM if the registry cannot grow, and replaces allocator-alignment assertions with an errno failure path.
+- File-backed mmap() now uses the POSIX pread() path rather than lseek()+read(), preserving the guest file descriptor's current offset. A failed read releases the guest VM allocation and preserves the read error.
+- mmap() rejects a null address with MAP_FIXED and rejects anonymous mappings whose descriptor is not -1. Duplicate mapping-registry entries are reported as EIO instead of asserting.
+- munmap() still verifies complete coverage before mutation. It now reserves its affected-mapping list and HashMap split capacity before changing the registry, returning ENOMEM without partially updating bookkeeping when host allocation fails.
+- shm_open() now reads its guest name through the fallible UTF-8 C-string helper and returns EFAULT for an invalid guest pointer instead of formatting a panic-based string read.
+
+Limitations: shared-memory creation and mprotect()/madvise() remain unsupported stubs; mmap() still implements a simplified eager file copy and accepts only offset zero. The source changes have not been compiled, unit-tested, run through Codemagic, or exercised on the iPad.
