@@ -1157,9 +1157,10 @@ pub(super) fn objc_getClass(env: &mut Environment, name: ConstPtr<u8>) -> id {
         log!("objc_getClass: invalid class name string");
         return nil;
     };
-    env.objc
-        .get_class(&name_str, false, &env.mem)
-        .unwrap_or_else(|| panic!("objc_getClass() for unimplemented class {name_str}"))
+    env.objc.get_class(&name_str, false, &env.mem).unwrap_or_else(|| {
+        log!("objc_getClass: class \"{}\" is not registered", name_str);
+        nil
+    })
 }
 
 pub(super) fn objc_getMetaClass(env: &mut Environment, name: ConstPtr<u8>) -> Class {

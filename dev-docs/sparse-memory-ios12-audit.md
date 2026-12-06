@@ -1411,3 +1411,6 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - This makes `method_getNumberOfArguments()` and `method_copyArgumentType()` report the proper argument positions for reflected host methods.
 - Added a parser regression test for a host-style signature with one explicit integer argument.
 - Host frame offsets, aggregate encodings, and variadic ABI details remain incomplete.
+
+
+- Adjusted `objc_getClass()` to return nil for a valid but unregistered class name, matching runtime lookup behavior instead of panicking. Invalid guest strings also return nil.
