@@ -13,7 +13,7 @@ use crate::libc::mach::thread_info::{
     kern_return_t, mach_msg_type_number_t, thread_inspect_t, thread_state_flavor_t, thread_state_t,
     KERN_SUCCESS,
 };
-use crate::mem::{guest_size_of, MutPtr, SafeRead};
+use crate::mem::{guest_size_of, MutPtr, SafeRead, SafeWrite};
 use crate::{Environment, ThreadId};
 
 type thread_act_t = mach_port_t;
@@ -30,6 +30,7 @@ struct arm_thread_state {
     cpsr: u32,    // Current program status register
 }
 unsafe impl SafeRead for arm_thread_state {}
+unsafe impl SafeWrite for arm_thread_state {}
 
 fn thread_suspend(env: &mut Environment, target_thread: thread_inspect_t) -> kern_return_t {
     assert!(target_thread != MACH_PORT_NULL && target_thread != MACH_PORT_DEAD);
@@ -85,3 +86,14 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(thread_resume(_)),
     export_c_func!(thread_get_state(_, _, _, _)),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_arm_thread_state_is_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<arm_thread_state>();
+    }
+}
