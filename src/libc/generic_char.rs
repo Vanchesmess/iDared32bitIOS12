@@ -227,57 +227,27 @@ impl<T: Copy + Default + Eq + Ord + SafeRead + Debug> GenericChar<T> {
     }
 
     pub(super) fn strspn(
-        env: &mut Environment,
-        s: ConstPtr<T>,
-        charset: ConstPtr<T>,
+        env: &mut Environment, s: ConstPtr<T>, charset: ConstPtr<T>,
     ) -> GuestUSize {
-        let mut i = 0;
-        loop {
-            let c = env.mem.read(s + i);
-            if c == Self::null() {
-                break;
-            }
-            let mut j = 0;
-            loop {
-                let cc = env.mem.read(charset + j);
-                if c == cc {
-                    break;
-                }
-                if cc == Self::null() {
-                    return i;
-                }
-                j += 1;
-            }
-            i += 1;
+        let (Some(string), Some(set)) = (Self::read_c_string(env, s), Self::read_c_string(env, charset)) else {
+            set_errno(env, EFAULT); return 0;
+        };
+        let mut count = 0usize;
+        for ch in string {
+            if !set.contains(&ch) { break; }
+            count += 1;
         }
-        i
+        GuestUSize::try_from(count).unwrap_or_else(|_| { set_errno(env, EOVERFLOW); 0 })
     }
 
     pub(super) fn strcspn(
-        env: &mut Environment,
-        s: ConstPtr<T>,
-        charset: ConstPtr<T>,
+        env: &mut Environment, s: ConstPtr<T>, charset: ConstPtr<T>,
     ) -> GuestUSize {
-        let mut i = 0;
-        loop {
-            let c = env.mem.read(s + i);
-            if c == Self::null() {
-                break;
-            }
-            let mut j = 0;
-            loop {
-                let cc = env.mem.read(charset + j);
-                if c == cc {
-                    return i;
-                }
-                if cc == Self::null() {
-                    break;
-                }
-                j += 1;
-            }
-            i += 1;
-        }
-        i
+        let (Some(string), Some(set)) = (Self::read_c_string(env, s), Self::read_c_string(env, charset)) else {
+            set_errno(env, EFAULT); return 0;
+        };
+        let count = string.iter().take_while(|ch| !set.contains(ch)).count();
+        GuestUSize::try_from(count).unwrap_or_else(|_| { set_errno(env, EOVERFLOW); 0 })
     }
 
     pub(super) fn strncpy(
@@ -337,54 +307,28 @@ impl<T: Copy + Default + Eq + Ord + SafeRead + Debug> GenericChar<T> {
     }
 
     pub(super) fn strcmp(env: &mut Environment, a: ConstPtr<T>, b: ConstPtr<T>) -> i32 {
-        let mut offset = 0;
-        loop {
-            let char_a = env.mem.read(a + offset);
-            let char_b = env.mem.read(b + offset);
-            offset += 1;
-
-            match char_a.cmp(&char_b) {
-                Ordering::Less => return -1,
-                Ordering::Greater => return 1,
-                Ordering::Equal => {
-                    if char_a == Self::null() {
-                        return 0;
-                    } else {
-                        continue;
-                    }
-                }
-            }
-        }
+        let (Some(a), Some(b)) = (Self::read_c_string(env, a), Self::read_c_string(env, b)) else {
+            set_errno(env, EFAULT); return 0;
+        };
+        match a.cmp(&b) { Ordering::Less => -1, Ordering::Equal => 0, Ordering::Greater => 1 }
     }
 
     pub(super) fn strncmp(
-        env: &mut Environment,
-        a: ConstPtr<T>,
-        b: ConstPtr<T>,
-        n: GuestUSize,
+        env: &mut Environment, a: ConstPtr<T>, b: ConstPtr<T>, n: GuestUSize,
     ) -> i32 {
-        if n == 0 {
-            return 0;
-        }
-
-        let mut offset = 0;
-        loop {
-            let char_a = env.mem.read(a + offset);
-            let char_b = env.mem.read(b + offset);
-            offset += 1;
-
+        if n == 0 { return 0; }
+        for offset in 0..n {
+            let (Some(char_a), Some(char_b)) = (env.mem.try_read(a + offset), env.mem.try_read(b + offset)) else {
+                set_errno(env, EFAULT); return 0;
+            };
             match char_a.cmp(&char_b) {
                 Ordering::Less => return -1,
                 Ordering::Greater => return 1,
-                Ordering::Equal => {
-                    if offset == n || char_a == Self::null() {
-                        return 0;
-                    } else {
-                        continue;
-                    }
-                }
+                Ordering::Equal if char_a == Self::null() => return 0,
+                Ordering::Equal => {}
             }
         }
+        0
     }
 
     pub(super) fn strncat(
@@ -418,105 +362,62 @@ impl<T: Copy + Default + Eq + Ord + SafeRead + Debug> GenericChar<T> {
     }
 
     pub(super) fn strstr(
-        env: &mut Environment,
-        string: ConstPtr<T>,
-        substring: ConstPtr<T>,
+        env: &mut Environment, string: ConstPtr<T>, substring: ConstPtr<T>,
     ) -> ConstPtr<T> {
-        let mut offset = 0;
-        loop {
-            let mut inner_offset = 0;
-            loop {
-                let char_string = env.mem.read(string + offset + inner_offset);
-                let char_substring = env.mem.read(substring + inner_offset);
-                if char_substring == Self::null() {
-                    return string + offset;
-                } else if char_string == Self::null() {
-                    return Ptr::null();
-                } else if char_string != char_substring {
-                    break;
-                } else {
-                    inner_offset += 1;
-                }
+        let (Some(haystack), Some(needle)) = (Self::read_c_string(env, string), Self::read_c_string(env, substring)) else {
+            set_errno(env, EFAULT); return Ptr::null();
+        };
+        if needle.is_empty() { return string; }
+        if needle.len() > haystack.len() { return Ptr::null(); }
+        for offset in 0..=haystack.len() - needle.len() {
+            if haystack[offset..offset + needle.len()] == needle[..] {
+                return string + offset as GuestUSize;
             }
-            offset += 1;
         }
+        Ptr::null()
     }
 
     pub(super) fn strchr(env: &mut Environment, string: ConstPtr<T>, char: T) -> ConstPtr<T> {
-        let len = Self::strlen(env, string);
-        let mut offset = 0;
-        loop {
-            // if c is '\0', the function should locate the terminating '\0'
-            if env.mem.read(string + offset) == char {
-                return string + offset;
-            }
-            if offset == len {
-                return Ptr::null();
-            }
-            offset += 1;
-        }
+        let Some(value) = Self::read_c_string(env, string) else { set_errno(env, EFAULT); return Ptr::null(); };
+        if char == Self::null() { return string + value.len() as GuestUSize; }
+        value.iter().position(|ch| *ch == char)
+            .map(|offset| string + offset as GuestUSize).unwrap_or_else(Ptr::null)
     }
 
     pub(super) fn strrchr(env: &mut Environment, string: ConstPtr<T>, char: T) -> ConstPtr<T> {
-        let mut offset = Self::strlen(env, string);
-        loop {
-            if env.mem.read(string + offset) == char {
-                return string + offset;
-            }
-            if offset == 0 {
-                return Ptr::null();
-            }
-            offset -= 1;
-        }
+        let Some(value) = Self::read_c_string(env, string) else { set_errno(env, EFAULT); return Ptr::null(); };
+        if char == Self::null() { return string + value.len() as GuestUSize; }
+        value.iter().rposition(|ch| *ch == char)
+            .map(|offset| string + offset as GuestUSize).unwrap_or_else(Ptr::null)
     }
 
     pub(super) fn strpbrk(
-        env: &mut Environment,
-        string: ConstPtr<T>,
-        charset: ConstPtr<T>,
+        env: &mut Environment, string: ConstPtr<T>, charset: ConstPtr<T>,
     ) -> ConstPtr<T> {
-        let mut i = 0;
-        loop {
-            let c = env.mem.read(string + i);
-            if c == Self::null() {
-                return Ptr::null();
-            }
-            let mut j = 0;
-            loop {
-                let cc = env.mem.read(charset + j);
-                if cc == Self::null() {
-                    break;
-                }
-                if c == cc {
-                    return string + i;
-                }
-                j += 1;
-            }
-            i += 1;
-        }
+        let (Some(value), Some(set)) = (Self::read_c_string(env, string), Self::read_c_string(env, charset)) else {
+            set_errno(env, EFAULT); return Ptr::null();
+        };
+        value.iter().position(|ch| set.contains(ch))
+            .map(|offset| string + offset as GuestUSize).unwrap_or_else(Ptr::null)
     }
 
     pub(super) fn strlcpy(
-        env: &mut Environment,
-        dst: MutPtr<T>,
-        src: ConstPtr<T>,
-        size: GuestUSize,
+        env: &mut Environment, dst: MutPtr<T>, src: ConstPtr<T>, size: GuestUSize,
     ) -> GuestUSize {
-        let mut i = 0;
-        loop {
-            let c = env.mem.read(src + i);
-
-            match i.cmp(&(size - 1)) {
-                Ordering::Less => env.mem.write(dst + i, c),
-                Ordering::Equal => env.mem.write(dst + i, Self::null()),
-                _ => {}
-            }
-
-            if c == Self::null() {
-                break;
-            }
-            i += 1;
+        let Some(source) = Self::read_c_string(env, src) else { set_errno(env, EFAULT); return 0; };
+        let Ok(source_len) = GuestUSize::try_from(source.len()) else { set_errno(env, EOVERFLOW); return 0; };
+        if size == 0 { return source_len; }
+        if !env.mem.is_valid_guest_range(dst.cast_const().cast_void(), size.checked_mul(guest_size_of::<T>()).unwrap_or(GuestUSize::MAX)) {
+            set_errno(env, EFAULT); return 0;
         }
-        i
+        let count = source.len().min(usize::try_from(size - 1).unwrap_or(usize::MAX));
+        for (i, value) in source.iter().take(count).copied().chain(std::iter::once(Self::null())).enumerate() {
+            if env.mem.try_write(dst + i as GuestUSize, value).is_none() {
+                set_errno(env, EFAULT); return 0;
+            }
+        }
+        source_len
+    }
+
     }
 }
