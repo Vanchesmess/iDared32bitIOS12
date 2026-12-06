@@ -650,3 +650,24 @@ delegate to the 4 GiB array, while `bytes_at*`, `ptr_at*`, and
 switch `Mem` to `SparsePageStore` until every remaining caller of those
 interfaces is either migrated or deliberately supported by a separate
 staging/pinning design.
+
+### First `Mem` backing abstraction step
+
+`Mem` now stores a private `MemoryBacking` enum with `Contiguous` and
+`Sparse` variants. The production `Mem::new()` constructor still selects the
+existing contiguous mapping, so this commit does not yet change the runtime
+allocation behavior or fix the iOS 12 4 GiB reservation failure.
+
+The copy/fill primitives (`copy_from_guest`, `copy_to_guest`, and
+`fill_guest`) now dispatch through the backing enum. A test-only
+`new_sparse_for_tests()` constructor exercises the real `Mem` API against
+`SparsePageStore`, including unaligned scalar reads/writes across page
+boundaries, null-segment checks, C and UTF-32 strings crossing page
+boundaries, overlapping memmove, heap allocation, and zero-on-free.
+
+Legacy borrowed-slice and raw-pointer APIs still require the contiguous
+variant and deliberately panic if reached with sparse backing. This is a
+guardrail, not a compatibility solution: before enabling sparse backing in
+the application, all such call paths must be removed or redesigned. The
+contiguous backend remains the only production-selected backend pending
+that audit and device/compiler validation.
