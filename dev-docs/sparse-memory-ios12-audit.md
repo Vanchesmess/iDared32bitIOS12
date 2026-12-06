@@ -814,3 +814,9 @@ These results are source-level direct-call scans of the listed files, not proof 
 GameKit GKLeaderboard, GKLocalPlayer, and GKScore; StoreKit SKPaymentQueue and SKProduct; MediaPlayer entity, collection, library, picker, playlist, query, movie-player, and music-player wrappers; and UIKit navigation bar, page control, picker view, scroll view, table-view cell, toolbar, and window implementations were scanned for direct calls to the legacy borrowed-slice, borrowed-string, and raw-pointer Mem accessors. No direct matches were found in these inspected files.
 
 This remains a name-based direct-call audit. It does not establish safety of retained opaque guest addresses or indirect calls into helpers, and no compilation or runtime validation was performed. Production Mem::new() remains contiguous.
+
+### Runtime, loader, filesystem, image, and debugger top-level audit
+
+The top-level runtime/loader support files stack, dyld, bundle, fs, fs/bundle, image, font, window, debug, and GDB were scanned for direct calls to the legacy borrowed-slice, borrowed-string, and raw-pointer Mem accessors. No direct matches were found in these inspected files.
+
+This scan is limited to direct uses of the named Mem methods in the listed files; it does not establish the absence of pointer retention through other abstractions. No build or runtime tests were run. Production Mem::new() remains contiguous.
