@@ -42,7 +42,7 @@ pub fn vm_allocate(
     if target_task != MACH_TASK_SELF {
         return KERN_INVALID_TASK;
     }
-    if size == 0 || flags & !VM_FLAGS_ANYWHERE != 0 {
+    if address_ptr.is_null() || size == 0 || flags & !VM_FLAGS_ANYWHERE != 0 {
         return KERN_INVALID_ARGUMENT;
     }
 
