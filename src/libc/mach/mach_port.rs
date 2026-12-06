@@ -31,21 +31,14 @@ type mach_msg_type_name_t = u32;
 fn mach_port_allocate(
     _env: &mut Environment,
     task: ipc_space_t,
-    right: mach_port_right_t,
+    _right: mach_port_right_t,
     name: MutPtr<mach_port_name_t>,
 ) -> kern_return_t {
     if task != MACH_TASK_SELF || name.is_null() {
         return KERN_INVALID_ARGUMENT;
     }
     // Port-right allocation is not implemented; do not report success with an unwritten output name.
-    return KERN_INVALID_ARGUMENT;
-    log!(
-        "TODO: mach_port_allocate({:#x}, {}, {:?})",
-        task,
-        right,
-        name
-    );
-    KERN_SUCCESS
+    KERN_INVALID_ARGUMENT
 }
 
 fn mach_port_deallocate(
