@@ -778,3 +778,9 @@ This is a targeted name-based source audit, not a complete pointer-lifetime proo
 A further targeted pass checked Core Foundation CFData and CFString, Foundation NSCoder, NSInvocation, property-list serialization, keyed archiving/unarchiving, and UIKit nib loading for direct calls to the legacy borrowed-slice, borrowed-string, or raw-pointer Mem accessors. No matching calls were found in these eight files.
 
 This result is limited to the accessor names scanned and the listed files. It does not establish that every pointer passed through these frameworks has a safe retained lifetime, and it is not a substitute for reviewing indirect helpers or the full serialization call graph. No build or runtime tests were performed; production Mem::new() remains contiguous.
+
+### Core Foundation collections, URL/stream, and bundle follow-up audit
+
+A targeted scan of Core Foundation CFArray, CFDictionary, CFURL, CFBundle, CFStream, and CFRunLoop, plus Foundation NSXMLParser and NSBundle, found no direct calls to the legacy borrowed-slice, borrowed-string, or raw-pointer Mem accessor APIs. The scan covered the same accessor-name set used in the preceding framework passes.
+
+This is only a direct-call scan of the listed files. It does not establish the safety of opaque guest pointers stored in framework objects or of indirect calls into other modules. No compilation or runtime validation was performed, and production Mem::new() remains on contiguous backing.
