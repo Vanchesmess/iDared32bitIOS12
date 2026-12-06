@@ -1114,3 +1114,15 @@ Limitations: some stdio operations still rely on internal invariants after the s
 - `fnmatch` no longer panics for invalid guest strings or unsupported flags; it reports `EFAULT`/`EINVAL` and returns `FNM_NOMATCH`.
 
 Limitations: `wcstombs`, many generic string/wide-string routines, `glob`, and parts of numeric conversion still need a separate pointer/overflow pass. This source pass has not been compiled, unit-tested, run through Codemagic, or exercised on the iPad.
+
+
+## Follow-up: wide-character and generic string hardening
+
+- Hardened `wcstombs` with fallible guest wide-character reads, ASCII validation for the current locale, checked output ranges, and bounded conversion semantics.
+- Hardened `wcsftime` format, time, locale, output-range, and temporary-allocation handling.
+- Generic `memset`, `memcpy`, `memmove`, `memcmp`, and `memchr` validate checked byte lengths and guest ranges.
+- Generic `strlen`, `strcpy`, `strcat`, `strncat`, and `strdup` use a fallible guest-string reader; `strncpy` reads only its requested count and pads with NUL.
+- `strtok` no longer unwraps absent continuation state; token reads/writes are fallible.
+- `memset_pattern4/8/16` validates ranges and checks copies.
+
+Remaining: generic comparison/search/span routines and `glob` still need review. Checked-buffer overflow paths retain their existing panic semantics. No compilation, tests, Codemagic build, or device run was performed.
