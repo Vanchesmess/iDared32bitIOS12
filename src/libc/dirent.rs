@@ -8,7 +8,7 @@
 use crate::abi::GuestFunction;
 use crate::dyld::FunctionExports;
 use crate::fs::{FsNodeType, GuestPath};
-use crate::libc::errno::set_errno;
+use crate::libc::errno::{get_errno, set_errno, EFAULT, ENOMEM, EOVERFLOW};
 use crate::mem::{guest_size_of, ConstPtr, MutPtr, Ptr, SafeRead, SafeWrite};
 use crate::{export_c_func, impl_GuestRet_for_large_struct, Environment};
 use std::collections::HashMap;
@@ -77,7 +77,12 @@ pub(super) fn opendir(env: &mut Environment, filename: ConstPtr<u8>) -> MutPtr<D
     let guest_path = GuestPath::new(&path_string);
     let is_dir = env.fs.is_dir(guest_path);
     if is_dir {
-        let dir = env.mem.alloc_and_write(DIR { idx: 0 });
+        let dir = env.mem.alloc(guest_size_of::<DIR>()).cast::<DIR>();
+        if dir.is_null() {
+            set_errno(env, ENOMEM);
+            return Ptr::null();
+        }
+        env.mem.write(dir, DIR { idx: 0 });
         log_dbg!("opendir: new DIR ptr: {:?}", dir);
         let iter = env.fs.enumerate_with_types(guest_path).unwrap();
         let vec = iter.map(|(str, type_)| (str.to_string(), type_)).collect();
@@ -105,9 +110,6 @@ pub(super) fn readdir(env: &mut Environment, dirp: MutPtr<DIR>) -> MutPtr<dirent
         vec.get(dir.idx as usize)
     );
     if let Some((str, type_)) = vec.get(dir.idx as usize) {
-        dir.idx = dir.idx.saturating_add(1);
-        env.mem.write(dirp, dir);
-
         let (d_name, d_namlen) = copy_dirent_name(str);
         let d_type = match type_ {
             FsNodeType::File => DT_REG,
@@ -122,7 +124,14 @@ pub(super) fn readdir(env: &mut Environment, dirp: MutPtr<DIR>) -> MutPtr<dirent
             d_type,
             d_name,
         };
-        let res = env.mem.alloc_and_write(dirent);
+        let res = env.mem.alloc(guest_size_of::<dirent>()).cast::<dirent>();
+        if res.is_null() {
+            set_errno(env, ENOMEM);
+            return Ptr::null();
+        }
+        env.mem.write(res, dirent);
+        dir.idx = dir.idx.saturating_add(1);
+        env.mem.write(dirp, dir);
         env.libc_state
             .dirent
             .read_dirs
@@ -156,43 +165,77 @@ fn scandir(
     env: &mut Environment,
     dirname: ConstPtr<u8>,
     list: MutPtr<MutPtr<MutPtr<dirent>>>,
-    select: GuestFunction, // int (*select)(const struct dirent *)
-    compar: GuestFunction, // int (*compar)(const struct dirent **, const struct dirent **)
+    select: GuestFunction,
+    compar: GuestFunction,
 ) -> i32 {
-    // TODO: handle errno properly
     set_errno(env, 0);
 
+    if list.is_null() {
+        set_errno(env, EFAULT);
+        return -1;
+    }
     assert!(select.to_ptr().is_null());
     assert!(compar.to_ptr().is_null());
 
     let dirp = opendir(env, dirname);
     if dirp.is_null() {
-        // TODO: set errno
         return -1;
     }
-    let mut next_dir_entry = readdir(env, dirp);
+
     let mut tmp_vec: Vec<MutPtr<dirent>> = vec![];
-    while !next_dir_entry.is_null() {
-        tmp_vec.push(next_dir_entry);
-        next_dir_entry = readdir(env, dirp);
+    loop {
+        let entry = readdir(env, dirp);
+        if entry.is_null() {
+            break;
+        }
+        tmp_vec.push(entry);
     }
-    // we want to free dirp, but not entries themselves
-    // so, we're not calling closedir() here
+    let read_error = get_errno(env);
+
+    // scandir transfers entry ownership to the caller.
     env.libc_state.dirent.read_dirs.remove(&dirp);
     env.libc_state.dirent.open_dirs.remove(&dirp);
     env.mem.free(dirp.cast());
 
-    let count: i32 = tmp_vec.len() as i32;
-    let size = guest_size_of::<MutPtr<dirent>>() * count as u32;
-    let mut output: MutPtr<MutPtr<dirent>> = env.mem.alloc(size).cast();
-    env.mem.write(list, output);
-
-    #[allow(clippy::explicit_counter_loop)]
-    for entry in tmp_vec {
-        env.mem.write(output, entry);
-        output += 1;
+    if read_error != 0 {
+        for entry in tmp_vec {
+            env.mem.free(entry.cast());
+        }
+        return -1;
     }
 
+    let Ok(count) = i32::try_from(tmp_vec.len()) else {
+        for entry in tmp_vec {
+            env.mem.free(entry.cast());
+        }
+        set_errno(env, EOVERFLOW);
+        return -1;
+    };
+    if count == 0 {
+        env.mem.write(list, MutPtr::null());
+        return 0;
+    }
+
+    let Some(size) = guest_size_of::<MutPtr<dirent>>().checked_mul(count as u32) else {
+        for entry in tmp_vec {
+            env.mem.free(entry.cast());
+        }
+        set_errno(env, EOVERFLOW);
+        return -1;
+    };
+    let output: MutPtr<MutPtr<dirent>> = env.mem.alloc(size).cast();
+    if output.is_null() {
+        for entry in tmp_vec {
+            env.mem.free(entry.cast());
+        }
+        set_errno(env, ENOMEM);
+        return -1;
+    }
+
+    for (index, entry) in tmp_vec.iter().copied().enumerate() {
+        env.mem.write(output + index as u32, entry);
+    }
+    env.mem.write(list, output);
     count
 }
 
