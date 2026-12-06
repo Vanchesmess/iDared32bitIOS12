@@ -1436,7 +1436,11 @@ pub(super) fn class_getInstanceMethod(
                 log!("class_getInstanceMethod: host method type encoding is too large");
                 return Ptr::null();
             };
-            let types_copy: MutPtr<u8> = env.mem.alloc(allocation_size as GuestUSize).cast();
+            let Ok(allocation_size) = GuestUSize::try_from(allocation_size) else {
+                log!("class_getInstanceMethod: host method type encoding exceeds guest addressable size");
+                return Ptr::null();
+            };
+            let types_copy: MutPtr<u8> = env.mem.alloc(allocation_size).cast();
             if types_copy.is_null() {
                 log!("class_getInstanceMethod: unable to allocate host method type encoding");
                 return Ptr::null();
