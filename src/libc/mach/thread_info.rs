@@ -19,6 +19,7 @@ use crate::Environment;
 // TODO: Move these common definitions into separate modules
 pub type kern_return_t = i32;
 pub const KERN_SUCCESS: kern_return_t = 0;
+pub const KERN_INVALID_ARGUMENT: kern_return_t = 4;
 
 pub type thread_inspect_t = mach_port_t;
 type thread_flavor_t = natural_t;
@@ -80,8 +81,12 @@ fn thread_info(
     thread_info_out: thread_info_t,
     thread_info_out_count: MutPtr<mach_msg_type_number_t>,
 ) -> kern_return_t {
-    assert!(target_act != MACH_PORT_NULL && target_act != MACH_PORT_DEAD);
-    let thread = env.threads.get((target_act - 1) as usize).unwrap();
+    if target_act == MACH_PORT_NULL || target_act == MACH_PORT_DEAD || thread_info_out_count.is_null() {
+        return KERN_INVALID_ARGUMENT;
+    }
+    let Some(thread) = env.threads.get((target_act - 1) as usize) else {
+        return KERN_INVALID_ARGUMENT;
+    };
 
     let out_size_available = env.mem.read(thread_info_out_count);
 
@@ -89,7 +94,9 @@ fn thread_info(
         THREAD_BASIC_INFO => {
             let out_size_expected =
                 guest_size_of::<thread_basic_info>() / guest_size_of::<integer_t>();
-            assert!(out_size_expected <= out_size_available);
+            if thread_info_out.is_null() || out_size_expected > out_size_available {
+                return KERN_INVALID_ARGUMENT;
+            }
             env.mem.write(
                 thread_info_out.cast(),
                 thread_basic_info {
@@ -144,7 +151,7 @@ fn thread_info(
             );
             env.mem.write(thread_info_out_count, out_size_expected);
         }
-        _ => unimplemented!("TODO: flavor {:?}", flavor),
+        _ => return KERN_INVALID_ARGUMENT,
     }
 
     KERN_SUCCESS
