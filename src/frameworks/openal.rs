@@ -613,7 +613,7 @@ fn alListener3i(env: &mut Environment, param: ALenum, value1: ALint, value2: ALi
     unsafe { context.Listener3i(param, value1, value2, value3) };
 }
 fn alListeneriv(env: &mut Environment, param: ALenum, values: ConstPtr<ALint>) {
-    let values = read_guest_array(&env.mem, values, 6);
+    let values = read_guest_array(&env.mem, values, listener_value_count(param));
     try_get_context!(env, context);
     unsafe { context.Listeneriv(param, values.as_ptr()) };
 }
@@ -640,7 +640,7 @@ fn alGetListener3f(
     env.mem.write(value3, values[2]);
 }
 fn alGetListenerfv(env: &mut Environment, param: ALenum, values: MutPtr<ALfloat>) {
-    let mut host_values = read_guest_array(&env.mem, values, 6);
+    let mut host_values = read_guest_array(&env.mem, values, listener_value_count(param));
     try_get_context!(env, context);
     unsafe { context.GetListenerfv(param, host_values.as_mut_ptr()) };
     write_guest_array(&mut env.mem, values, &host_values);
@@ -667,7 +667,7 @@ fn alGetListener3i(
     env.mem.write(value3, values[2]);
 }
 fn alGetListeneriv(env: &mut Environment, param: ALenum, values: MutPtr<ALint>) {
-    let mut host_values = read_guest_array(&env.mem, values, 6);
+    let mut host_values = read_guest_array(&env.mem, values, listener_value_count(param));
     try_get_context!(env, context);
     unsafe { context.GetListeneriv(param, host_values.as_mut_ptr()) };
     write_guest_array(&mut env.mem, values, &host_values);
@@ -723,7 +723,7 @@ fn alSource3i(
     unsafe { context.Source3i(source, param, value1, value2, value3) };
 }
 fn alSourceiv(env: &mut Environment, source: ALuint, param: ALenum, values: ConstPtr<ALint>) {
-    let host_values = read_guest_array(&env.mem, values, 3);
+    let host_values = read_guest_array(&env.mem, values, source_value_count(param));
     try_get_context!(env, context);
     unsafe { context.Sourceiv(source, param, host_values.as_ptr()) };
 }
@@ -758,7 +758,7 @@ fn alGetSource3f(
     env.mem.write(value3, values[2]);
 }
 fn alGetSourcefv(env: &mut Environment, source: ALuint, param: ALenum, values: MutPtr<ALfloat>) {
-    let mut host_values = read_guest_array(&env.mem, values, 3);
+    let mut host_values = read_guest_array(&env.mem, values, source_value_count(param));
     try_get_context!(env, context);
     unsafe { context.GetSourcefv(source, param, host_values.as_mut_ptr()) };
     write_guest_array(&mut env.mem, values, &host_values);
@@ -793,7 +793,7 @@ fn alGetSource3i(
     env.mem.write(value3, values[2]);
 }
 fn alGetSourceiv(env: &mut Environment, source: ALuint, param: ALenum, values: MutPtr<ALint>) {
-    let mut host_values = read_guest_array(&env.mem, values, 3);
+    let mut host_values = read_guest_array(&env.mem, values, source_value_count(param));
     try_get_context!(env, context);
     unsafe { context.GetSourceiv(source, param, host_values.as_mut_ptr()) };
     write_guest_array(&mut env.mem, values, &host_values);
