@@ -9,7 +9,7 @@ use crate::abi::GuestFunction;
 use crate::dyld::FunctionExports;
 use crate::fs::{FsNodeType, GuestPath};
 use crate::libc::errno::set_errno;
-use crate::mem::{guest_size_of, ConstPtr, MutPtr, Ptr, SafeRead};
+use crate::mem::{guest_size_of, ConstPtr, MutPtr, Ptr, SafeRead, SafeWrite};
 use crate::{export_c_func, impl_GuestRet_for_large_struct, Environment};
 use std::collections::HashMap;
 
@@ -17,10 +17,13 @@ use std::collections::HashMap;
 /// corresponds the Apple's one
 /// TODO: match struct sizes
 #[allow(clippy::upper_case_acronyms)]
+#[repr(C, packed)]
 pub(super) struct DIR {
-    idx: usize,
+    // Guest ABI is 32-bit even when the host is 64-bit.
+    idx: u32,
 }
 unsafe impl SafeRead for DIR {}
+unsafe impl SafeWrite for DIR {}
 
 // While early iOS is 32-bit system, underling file system uses 64-bit inodes!
 pub const MAXPATHLEN: usize = 1024;
@@ -41,6 +44,7 @@ pub(super) struct dirent {
     pub(super) d_name: [u8; MAXPATHLEN],
 }
 unsafe impl SafeRead for dirent {}
+unsafe impl SafeWrite for dirent {}
 impl_GuestRet_for_large_struct!(dirent);
 
 #[derive(Default)]
@@ -88,10 +92,10 @@ pub(super) fn readdir(env: &mut Environment, dirp: MutPtr<DIR>) -> MutPtr<dirent
         "readdir: dirp {:?}, idx {}, entry '{:?}'",
         dirp,
         dir.idx,
-        vec.get(dir.idx)
+        vec.get(dir.idx as usize)
     );
     if let Some((str, type_)) = vec.get(dir.idx) {
-        dir.idx += 1;
+        dir.idx = dir.idx.saturating_add(1);
         env.mem.write(dirp, dir);
 
         let len = str.len();
@@ -189,3 +193,17 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(closedir(_)),
     export_c_func!(scandir(_, _, _, _)),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn guest_directory_records_use_fixed_width_safe_layouts() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<DIR>();
+        assert_safe_write::<dirent>();
+        assert_eq!(std::mem::size_of::<DIR>(), 4);
+        assert_eq!(std::mem::size_of::<dirent>(), 8 + 8 + 2 + 2 + 1 + MAXPATHLEN);
+    }
+}
