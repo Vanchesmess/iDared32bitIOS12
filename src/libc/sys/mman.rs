@@ -8,7 +8,7 @@ use crate::abi::DotDotDot;
 use crate::dyld::FunctionExports;
 use crate::environment::Environment;
 use crate::export_c_func;
-use crate::libc::errno::{set_errno, EINVAL, ENOTSUP};
+use crate::libc::errno::{set_errno, EINVAL, ENOMEM, ENOTSUP};
 use crate::libc::posix_io;
 use crate::libc::posix_io::{off_t, FileDescriptor, SEEK_SET};
 use crate::mem::VMAllocError;
@@ -50,20 +50,35 @@ fn mmap(
         offset
     );
 
-    assert_eq!(offset, 0);
-    let ptr = if addr.is_null() {
-        env.mem.vm_alloc(None, len).unwrap()
+    if len == 0 || offset != 0 {
+        set_errno(env, EINVAL);
+        return MutVoidPtr::null();
+    }
+
+    let allocation = if addr.is_null() {
+        env.mem.vm_alloc(None, len)
     } else {
         match env.mem.vm_alloc(Some(addr.to_bits()), len) {
             // The hint may also be free but too small for len.
             Err(VMAllocError::AddressUnavailable | VMAllocError::NoSpace)
                 if flags & MAP_FIXED == 0 =>
             {
-                let ptr = env.mem.vm_alloc(None, len).unwrap();
-                log!("Warning: mmap could not allocate at hint {addr:?}, allocated at {ptr:?}",);
-                ptr
+                let result = env.mem.vm_alloc(None, len);
+                if let Ok(ptr) = result {
+                    log!("Warning: mmap could not allocate at hint {addr:?}, allocated at {ptr:?}",);
+                    Ok(ptr)
+                } else {
+                    result
+                }
             }
-            result => result.unwrap(),
+            result => result,
+        }
+    };
+    let ptr = match allocation {
+        Ok(ptr) => ptr,
+        Err(_) => {
+            set_errno(env, if flags & MAP_FIXED != 0 { EINVAL } else { ENOMEM });
+            return MutVoidPtr::null();
         }
     };
 
