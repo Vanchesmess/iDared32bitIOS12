@@ -624,3 +624,6 @@ device validation.
 
 - `uikit/ui_nib.rs`: nib-format detection now copies only the bounded
   ten-byte magic prefix from NSData instead of borrowing a guest slice.
+
+- `core_animation/composition.rs`: CGContext-backed CALayer texture updates
+  now stage the pixel buffer into a host-owned vector before GLES upload.
