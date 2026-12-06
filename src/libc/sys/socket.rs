@@ -37,7 +37,7 @@ use crate::libc::posix_io::{
 };
 use crate::libc::time::timeval;
 use crate::mem::{
-    guest_size_of, ConstPtr, ConstVoidPtr, GuestUSize, MutPtr, MutVoidPtr, Ptr, SafeRead,
+    guest_size_of, ConstPtr, ConstVoidPtr, GuestUSize, MutPtr, MutVoidPtr, Ptr, SafeRead, SafeWrite,
 };
 use crate::Environment;
 
@@ -149,6 +149,7 @@ pub struct fd_set {
     fds_bits: [i32; 32],
 }
 unsafe impl SafeRead for fd_set {}
+unsafe impl SafeWrite for fd_set {}
 
 struct SocketHostObject {
     /// Type of the socket, [SOCK_STREAM] for TCP or [SOCK_DGRAM] for UDP
@@ -1455,5 +1456,16 @@ mod tests {
             .alloc_and_write(sockaddr::from_ipv4_parts([127, 0, 0, 1], port));
         let tcp = socket(&mut env, AF_INET, SOCK_STREAM, 0);
         assert_eq!(connect(&mut env, tcp, local.cast_const(), addr_len), 0);
+    }
+}
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_fd_set_is_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<fd_set>();
     }
 }
