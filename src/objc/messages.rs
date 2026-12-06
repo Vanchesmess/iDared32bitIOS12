@@ -36,76 +36,94 @@ pub(super) struct ThreadInitializer {
 }
 
 pub fn maybe_initialize_class(env: &mut Environment, receiver: id) {
-    let class_host_object = env.objc.get_host_object(receiver).unwrap();
-    let Some(&super::ClassHostObject {
-        superclass,
-        is_metaclass,
-        is_initialized,
-        ..
-    }) = class_host_object.as_any().downcast_ref()
-    else {
-        // If it's here, there's one of two cases:
-        //
-        // 1: The receiver is an instance. The class should then have already
-        // called +initialize since you need to call +alloc to create an
-        // instance (this also needs to be upheld for instances created with
-        // class_createInstance(), whenever we implement that)
-        //
-        // 2: The reciever is a fake/unimplemented class. There's no reason to
-        // send +initialize to those, so we don't bother.
+    let Some(class_host_object) = env.objc.get_host_object(receiver) else {
         return;
     };
+    let Some(class_info) = class_host_object
+        .as_any()
+        .downcast_ref::<super::ClassHostObject>()
+    else {
+        // Instances and fake/unimplemented classes do not need +initialize
+        // here. Real instances have already initialized their class on alloc.
+        return;
+    };
+    let (superclass, is_metaclass, mut is_initialized) = (
+        class_info.superclass,
+        class_info.is_metaclass,
+        class_info.is_initialized,
+    );
 
     if is_metaclass || is_initialized == InitializationStatus::Initialized {
-        // On the offchance that this is a metaclass, we don't need to send
-        // +initialize to it. We also don't need to send it if the class is
-        // already initialized.
         return;
     }
 
-    // This class is not initialized, but there might be classes above it in the
-    // hierarchy that also need to be checked, so check those first.
+    // Initialize superclasses first. Re-read this class's state afterwards,
+    // since initialization can re-enter the runtime.
     if !superclass.is_null() {
         maybe_initialize_class(env, superclass);
     }
+    let Some(class_host_object) = env.objc.get_host_object(receiver) else {
+        return;
+    };
+    let Some(class_info) = class_host_object
+        .as_any()
+        .downcast_ref::<super::ClassHostObject>()
+    else {
+        return;
+    };
+    is_initialized = class_info.is_initialized;
+
+    if is_initialized == InitializationStatus::Initialized {
+        return;
+    }
 
     if is_initialized == InitializationStatus::Initializing {
-        env.objc
-            .initializer_threads
-            .get_mut(&receiver)
-            .unwrap()
-            .waiters += 1;
-        let ThreadInitializer {
-            mutex, cond, tid, ..
-        } = *env.objc.initializer_threads.get(&receiver).unwrap();
+        let Some(initializer) = env.objc.initializer_threads.get_mut(&receiver) else {
+            log!("Missing initializer state for class {:?}", receiver);
+            return;
+        };
 
-        // The current thread is already initializing, so let it call other
-        // messages while it does so.
-        if tid == env.current_thread {
+        // The initializing thread may recursively send messages to the class.
+        // It must not be counted as a waiter.
+        if initializer.tid == env.current_thread {
             return;
         }
 
-        // We are waiting for another thread to initialize, wait for it to
-        // broadcast that it has finished.
-        pthread_mutex_lock(env, mutex);
+        initializer.waiters = initializer.waiters.saturating_add(1);
+        let (mutex, cond) = (initializer.mutex, initializer.cond);
+        if pthread_mutex_lock(env, mutex) != 0 {
+            if let Some(initializer) = env.objc.initializer_threads.get_mut(&receiver) {
+                initializer.waiters = initializer.waiters.saturating_sub(1);
+            }
+            return;
+        }
+
+        let mut wait_succeeded = true;
         loop {
-            let class_host_object = env.objc.get_host_object(receiver).unwrap();
-            let &super::ClassHostObject { is_initialized, .. } =
-                class_host_object.as_any().downcast_ref().unwrap();
-            if is_initialized == InitializationStatus::Initialized {
+            let initialized = env
+                .objc
+                .get_host_object(receiver)
+                .and_then(|object| object.as_any().downcast_ref::<super::ClassHostObject>())
+                .map(|class| class.is_initialized == InitializationStatus::Initialized)
+                .unwrap_or(false);
+            if initialized {
                 break;
             }
-            pthread_cond_wait(env, cond, mutex);
+            if pthread_cond_wait(env, cond, mutex) != 0 {
+                wait_succeeded = false;
+                break;
+            }
         }
-        pthread_mutex_unlock(env, mutex);
+        let _ = pthread_mutex_unlock(env, mutex);
 
-        let ThreadInitializer {
-            ref mut waiters, ..
-        } = *env.objc.initializer_threads.get_mut(&receiver).unwrap();
-        *waiters -= 1;
-        if *waiters == 0 {
-            // We're the last waiter for this initialize, so clean up state on
-            // the way out.
+        let mut should_cleanup = false;
+        if let Some(initializer) = env.objc.initializer_threads.get_mut(&receiver) {
+            initializer.waiters = initializer.waiters.saturating_sub(1);
+            // On a wait error, leave cleanup to the initializing thread. It
+            // owns the state and will remove it after +initialize completes.
+            should_cleanup = wait_succeeded && initializer.waiters == 0;
+        }
+        if should_cleanup {
             pthread_cond_destroy(env, cond);
             pthread_mutex_destroy(env, mutex);
             env.objc.initializer_threads.remove(&receiver);
@@ -116,12 +134,38 @@ pub fn maybe_initialize_class(env: &mut Environment, receiver: id) {
             env.objc.try_get_class_name(receiver),
             env.current_thread
         );
-        let regs = *env.cpu.regs();
+
+        // Reserve the bookkeeping entry before allocating guest synchronization
+        // objects so a host allocation failure cannot leave the class marked
+        // as initializing without a corresponding state record.
+        if env.objc.initializer_threads.try_reserve(1).is_err() {
+            log!("Could not reserve class initializer state for {:?}", receiver);
+            return;
+        }
 
         let mutex = env.mem.alloc(guest_size_of::<pthread_mutex_t>()).cast();
+        if mutex.is_null() {
+            return;
+        }
         let cond = env.mem.alloc(guest_size_of::<pthread_cond_t>()).cast();
-        pthread_mutex_init(env, mutex, ConstPtr::null());
-        pthread_cond_init(env, cond, ConstPtr::null());
+        if cond.is_null() {
+            env.mem.free(mutex.cast());
+            return;
+        }
+
+        if pthread_mutex_init(env, mutex, ConstPtr::null()) != 0 {
+            env.mem.free(cond.cast());
+            env.mem.free(mutex.cast());
+            return;
+        }
+        if pthread_cond_init(env, cond, ConstPtr::null()) != 0 {
+            pthread_mutex_destroy(env, mutex);
+            env.mem.free(cond.cast());
+            env.mem.free(mutex.cast());
+            return;
+        }
+
+        let regs = *env.cpu.regs();
         env.objc.initializer_threads.insert(
             receiver,
             ThreadInitializer {
@@ -143,14 +187,18 @@ pub fn maybe_initialize_class(env: &mut Environment, receiver: id) {
             env.objc.try_get_class_name(receiver),
             env.current_thread
         );
-        if env.objc.initializer_threads.get(&receiver).unwrap().waiters == 0 {
-            // Nobody ended up waiting for this initializer, so we can just
-            // destroy it.
+
+        let waiter_count = env
+            .objc
+            .initializer_threads
+            .get(&receiver)
+            .map(|initializer| initializer.waiters)
+            .unwrap_or(0);
+        if waiter_count == 0 {
             pthread_cond_destroy(env, cond);
             pthread_mutex_destroy(env, mutex);
             env.objc.initializer_threads.remove(&receiver);
-        } else {
-            pthread_mutex_lock(env, mutex);
+        } else if pthread_mutex_lock(env, mutex) == 0 {
             pthread_cond_broadcast(env, cond);
             pthread_mutex_unlock(env, mutex);
         }
