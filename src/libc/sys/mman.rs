@@ -8,7 +8,7 @@ use crate::abi::DotDotDot;
 use crate::dyld::FunctionExports;
 use crate::environment::Environment;
 use crate::export_c_func;
-use crate::libc::errno::{get_errno, set_errno, EBADF, EIO, EINVAL, ENOMEM, ENOTSUP};
+use crate::libc::errno::{get_errno, set_errno, EBADF, EFAULT, EIO, EINVAL, ENOMEM, ENOTSUP};
 use crate::libc::posix_io;
 use crate::libc::posix_io::{off_t, FileDescriptor, SEEK_SET};
 use crate::mem::VMAllocError;
@@ -50,8 +50,16 @@ fn mmap(
         offset
     );
 
-    if len == 0 || offset != 0 {
+    if len == 0 || offset != 0 || (flags & MAP_ANON != 0 && fd != -1) {
         set_errno(env, EINVAL);
+        return MutVoidPtr::null();
+    }
+    if flags & MAP_FIXED != 0 && addr.is_null() {
+        set_errno(env, EINVAL);
+        return MutVoidPtr::null();
+    }
+    if env.libc_state.mman.mmap_allocations.try_reserve(1).is_err() {
+        set_errno(env, ENOMEM);
         return MutVoidPtr::null();
     }
 
@@ -90,25 +98,15 @@ fn mmap(
         }
     };
 
-    assert!(ptr.to_bits() & PAGE_SIZE_ALIGN_MASK == 0);
+    if ptr.to_bits() & PAGE_SIZE_ALIGN_MASK != 0 {
+        log!("mmap allocator returned an unaligned address: {ptr:?}");
+        env.mem.vm_free(ptr, mapped_len);
+        set_errno(env, EIO);
+        return MutVoidPtr::null();
+    }
 
-    if (flags & MAP_ANON) != 0 {
-        if fd != -1 {
-            env.mem.vm_free(ptr, mapped_len);
-            set_errno(env, EINVAL);
-            return MutVoidPtr::null();
-        }
-    } else {
-        let new_offset = posix_io::lseek(env, fd, offset, SEEK_SET);
-        if new_offset < 0 {
-            env.mem.vm_free(ptr, mapped_len);
-            if get_errno(env) == 0 {
-                set_errno(env, EBADF);
-            }
-            return MutVoidPtr::null();
-        }
-
-        let read = posix_io::read(env, fd, ptr, len);
+    if (flags & MAP_ANON) == 0 {
+        let read = posix_io::pread(env, fd, ptr, len, offset);
         if read < 0 {
             let read_errno = get_errno(env);
             env.mem.vm_free(ptr, mapped_len);
@@ -120,7 +118,11 @@ fn mmap(
         // vm_alloc zeroes the full page-rounded mapping, so a short read
         // naturally leaves the remainder zero-filled.
     }
-    assert!(!env.libc_state.mman.mmap_allocations.contains_key(&ptr));
+    if env.libc_state.mman.mmap_allocations.contains_key(&ptr) {
+        log!("mmap allocator returned an address that is already registered: {ptr:?}");
+        set_errno(env, EIO);
+        return MutVoidPtr::null();
+    }
     env.libc_state.mman.mmap_allocations.insert(ptr, mapped_len);
 
     ptr
@@ -179,17 +181,26 @@ fn munmap(env: &mut Environment, addr: MutVoidPtr, len: GuestUSize) -> i32 {
         cursor = next;
     }
 
-    let affected: Vec<(MutVoidPtr, GuestUSize)> = env
-        .libc_state
-        .mman
-        .mmap_allocations
-        .iter()
-        .filter_map(|(base, size)| {
-            let mapping_start = u64::from(base.to_bits());
-            let mapping_end = mapping_start + u64::from(*size);
-            (mapping_start < end && start < mapping_end).then_some((*base, *size))
-        })
-        .collect();
+    let mut affected: Vec<(MutVoidPtr, GuestUSize)> = Vec::new();
+    if affected
+        .try_reserve_exact(env.libc_state.mman.mmap_allocations.len())
+        .is_err()
+    {
+        set_errno(env, ENOMEM);
+        return -1;
+    }
+    for (base, size) in &env.libc_state.mman.mmap_allocations {
+        let mapping_start = u64::from(base.to_bits());
+        let mapping_end = mapping_start + u64::from(*size);
+        if mapping_start < end && start < mapping_end {
+            affected.push((*base, *size));
+        }
+    }
+    // At most the first and last affected mappings can be split into two.
+    if env.libc_state.mman.mmap_allocations.try_reserve(2).is_err() {
+        set_errno(env, ENOMEM);
+        return -1;
+    }
 
     for (base, size) in affected {
         let mapping_start = u64::from(base.to_bits());
@@ -222,10 +233,15 @@ fn madvise(env: &mut Environment, addr: MutVoidPtr, len: GuestUSize, advice: i32
 }
 
 fn shm_open(env: &mut Environment, name: ConstPtr<u8>, oflag: i32, _dots: DotDotDot) -> i32 {
+    let name_string = env.mem.try_cstr_at_utf8_owned(name);
+    if name_string.is_none() {
+        set_errno(env, EFAULT);
+        return -1;
+    }
     log!(
         "TODO: shm_open({:?} '{:?}', {}, ...) -> -1",
         name,
-        env.mem.cstr_at_utf8_owned(name),
+        name_string,
         oflag
     );
     set_errno(env, EINVAL);
