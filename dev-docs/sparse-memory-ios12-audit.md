@@ -1036,3 +1036,13 @@ The semaphore registry check validates ownership by the emulated semaphore subsy
 - Mach port stubs no longer assert on an unexpected task. `mach_port_allocate` also validates its output pointer and returns `KERN_INVALID_ARGUMENT` because port-right allocation is not implemented; it no longer reports success while leaving the guest output name unwritten. Deallocate and insert-right validate task and reject null/dead port names.
 
 This deliberately exposes the current limitation rather than fabricating port-right state. Applications that require functioning Mach IPC/exception ports will still need a real emulated port namespace and message queue. Non-null guest pointers are not yet validated against mapped guest ranges by these stubs. No compilation, tests, or device build has been run.
+
+
+### Fallible guest-range validation for Mach output buffers
+
+- Added `Mem::is_valid_guest_range`, which rejects ranges overlapping the protected null segment and ranges whose exclusive end exceeds the 32-bit guest address space. Its contract is intentionally limited: it checks address arithmetic and guest backing bounds, not page permissions or allocation ownership.
+- Added `Mem::try_read` and `Mem::try_write` for typed guest access. Existing `read`/`write` keep their panic-on-invalid-access behavior for internal callsites, while guest-facing Mach handlers can now return `KERN_INVALID_ARGUMENT`.
+- Applied the fallible accessors and complete-range checks to ARM `thread_get_state`, `task_threads`, `host_page_size`, `host_statistics`, and `mach_timebase_info`. Their output buffers and count pointers are validated before reading or writing, and guest-controlled invalid addresses no longer reach the panic-based typed accessors in these paths.
+- Added sparse-memory regression coverage for null-segment rejection, the final guest byte, address-space wraparound, and fallible typed reads/writes.
+
+The check does not emulate Mach VM page protections or prove that a range belongs to a specific VM allocation. Production memory remains contiguous, so every non-null in-range address has backing storage; sparse mode treats unallocated pages as zero-backed memory. Multi-output calls still rely on the validated backing writes succeeding after preflight; this is not a general transactional multi-range write API. No Rust compiler, unit-test runner, or device build was available, so these changes and tests are source-reviewed but uncompiled and unexecuted.
