@@ -94,7 +94,8 @@ pub const CLASSES: ClassExports = objc_classes! {
 
     let length: NSUInteger = msg![env; data length];
     let bytes: ConstVoidPtr = msg![env; data bytes];
-    let slice = env.mem.bytes_at(bytes.cast(), length);
+    let mut slice = vec![0; length as usize];
+    env.mem.copy_from_guest(bytes, &mut slice).unwrap();
 
     let host_obj = env.objc.borrow_mut::<NSKeyedUnarchiverHostObject>(this);
     assert!(host_obj.already_unarchived.is_empty());
@@ -225,8 +226,8 @@ pub const CLASSES: ClassExports = objc_classes! {
         .temporary_buffers
         .push(guest_bytes);
     env.mem
-        .bytes_at_mut(guest_bytes.cast(), len)
-        .copy_from_slice(data.as_slice());
+        .copy_to_guest(guest_bytes, data.as_slice())
+        .unwrap();
     env.mem.write(length, len);
     guest_bytes.cast().cast_const()
 }
@@ -431,8 +432,8 @@ pub fn decode_current_data(env: &mut Environment, unarchiver: id, is_mutable: bo
     let len: GuestUSize = bytes.len().try_into().unwrap();
     let guest_bytes: MutVoidPtr = env.mem.alloc(len);
     env.mem
-        .bytes_at_mut(guest_bytes.cast(), len)
-        .copy_from_slice(bytes.as_slice());
+        .copy_to_guest(guest_bytes, bytes.as_slice())
+        .unwrap();
 
     assert!(is_mutable); // TODO
     let data: id = msg_class![env; NSMutableData alloc];
@@ -462,8 +463,8 @@ pub fn decode_current_string(env: &mut Environment, unarchiver: id) -> id {
     let len: GuestUSize = bytes.len().try_into().unwrap();
     let guest_bytes: ConstPtr<u8> = env.mem.alloc(len).cast().cast_const();
     env.mem
-        .bytes_at_mut(guest_bytes.cast_mut(), len)
-        .copy_from_slice(bytes.as_slice());
+        .copy_to_guest(guest_bytes.cast_mut().cast(), bytes.as_slice())
+        .unwrap();
 
     let str: id = msg_class![env; NSString alloc];
     // TODO: use initWithBytesNoCopy: once implemented
