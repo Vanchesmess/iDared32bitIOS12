@@ -963,15 +963,7 @@ impl Mem {
     }
 
     pub fn wcstr_at<const MUT: bool>(&self, ptr: Ptr<wchar_t, MUT>) -> String {
-        let mut len = 0;
-        while self.read(ptr + len) != wchar_t::default() {
-            len += 1;
-        }
-        let iter = self
-            .bytes_at(ptr.cast(), len * guest_size_of::<wchar_t>())
-            .chunks(4)
-            .map(|chunk| char::from_u32(u32::from_le_bytes(chunk.try_into().unwrap())).unwrap());
-        String::from_iter(iter)
+        self.wcstr_at_owned(ptr)
     }
 
     /// Permanently mark a region of address space as being unusable to the
