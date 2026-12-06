@@ -9,25 +9,8 @@
 
 #include "wrapper.h"
 
-/* ARMStep fetches through memory.activeRegion unconditionally -- there is no
- * callback path for instruction fetch, and a NULL region would dereference
- * NULL. touchHLE maps the whole 4GiB guest address space contiguously, so
- * that mapping *is* the active region, and the mask is the identity. */
-static void set_fetch_region(struct ARMCore *cpu, void *guest_memory_base) {
-  cpu->memory.activeRegion = (const uint32_t *)guest_memory_base;
-  cpu->memory.activeMask = 0xFFFFFFFF;
-}
-
-/* ARMReset prefetches, so something readable has to be in place before the
- * caller has handed us the guest mapping. A zero mask sends every fetch to
- * this one word. */
-static const uint32_t fetch_placeholder[2];
-
-static void set_placeholder_fetch_region(struct ARMCore *cpu) {
-  cpu->memory.activeRegion = fetch_placeholder;
-  cpu->memory.activeMask = 0;
-}
-
+/* mGBA needs a readable instruction-fetch region during reset. Guest
+ * instruction fetch itself is routed through touchHLE's memory callbacks. */
 static void halt(struct ARMCore *cpu, int32_t result) {
   struct touchHLE_MgbaWrapper *w = wrapper_of(cpu);
   w->result = result;
@@ -66,37 +49,8 @@ static uint16_t fetch_instruction16(struct ARMCore *cpu, uint32_t address) {
   return error ? (uint16_t)fault(cpu) : value;
 }
 
-/* Data accesses outside the null page go straight to the guest mapping when
- * touchHLE allows direct memory access, which it does unless asked not to
- * (--disable-direct-memory-access). The whole 4GiB is mapped read-write in
- * one piece, so that is exactly what the callbacks below would do once they
- * had checked the address; skipping them saves a call into Rust and its
- * unwind guard on every load and store. Anything the callbacks would reject
- * -- an access starting in the null page, or one running off the top of the
- * address space -- still goes to them, so it is reported the same way. */
-static inline uint8_t *direct_data(const struct touchHLE_MgbaWrapper *w,
-                                   uint32_t address, uint32_t size) {
-  if (w->data_base && address >= w->data_floor &&
-      address <= UINT32_MAX - (size - 1)) {
-    return w->data_base + address;
-  }
-  return NULL;
-}
-
-/* Word and halfword accesses go to the address as given, not to the aligned
- * address. ARMv4T rotated an unaligned word read and mGBA's GBA memory map
- * implements that, but ARMv6 does a true unaligned access whenever CP15 c1's
- * U bit is set, which is how Darwin configures it -- so that is what a guest
- * built for iPhone OS expects. touchHLE's callbacks
- * read and write unaligned natively. */
 static uint32_t load32(struct ARMCore *cpu, uint32_t address, int *cycles) {
   UNUSED(cycles);
-  const uint8_t *direct = direct_data(wrapper_of(cpu), address, 4);
-  if (direct) {
-    uint32_t value;
-    memcpy(&value, direct, sizeof(value));
-    return value;
-  }
   bool error = false;
   uint32_t value = touchHLE_cpu_read_u32(wrapper_of(cpu)->mem, address, &error);
   if (error) {
@@ -107,12 +61,6 @@ static uint32_t load32(struct ARMCore *cpu, uint32_t address, int *cycles) {
 
 static uint32_t load16(struct ARMCore *cpu, uint32_t address, int *cycles) {
   UNUSED(cycles);
-  const uint8_t *direct = direct_data(wrapper_of(cpu), address, 2);
-  if (direct) {
-    uint16_t value;
-    memcpy(&value, direct, sizeof(value));
-    return value;
-  }
   bool error = false;
   uint32_t value = touchHLE_cpu_read_u16(wrapper_of(cpu)->mem, address, &error);
   if (error) {
@@ -123,12 +71,6 @@ static uint32_t load16(struct ARMCore *cpu, uint32_t address, int *cycles) {
 
 static uint32_t load8(struct ARMCore *cpu, uint32_t address, int *cycles) {
   UNUSED(cycles);
-  const uint8_t *direct = direct_data(wrapper_of(cpu), address, 1);
-  if (direct) {
-    uint8_t value;
-    memcpy(&value, direct, sizeof(value));
-    return value;
-  }
   bool error = false;
   uint32_t value = touchHLE_cpu_read_u8(wrapper_of(cpu)->mem, address, &error);
   if (error) {
@@ -140,12 +82,6 @@ static uint32_t load8(struct ARMCore *cpu, uint32_t address, int *cycles) {
 static void store32(struct ARMCore *cpu, uint32_t address, int32_t value,
                     int *cycles) {
   UNUSED(cycles);
-  uint8_t *direct = direct_data(wrapper_of(cpu), address, 4);
-  if (direct) {
-    uint32_t v = (uint32_t)value;
-    memcpy(direct, &v, sizeof(v));
-    return;
-  }
   if (touchHLE_cpu_write_u32(wrapper_of(cpu)->mem, address, (uint32_t)value)) {
     halt(cpu, RESULT_MEMORY_ERROR);
   }
@@ -154,12 +90,6 @@ static void store32(struct ARMCore *cpu, uint32_t address, int32_t value,
 static void store16(struct ARMCore *cpu, uint32_t address, int16_t value,
                     int *cycles) {
   UNUSED(cycles);
-  uint8_t *direct = direct_data(wrapper_of(cpu), address, 2);
-  if (direct) {
-    uint16_t v = (uint16_t)value;
-    memcpy(direct, &v, sizeof(v));
-    return;
-  }
   if (touchHLE_cpu_write_u16(wrapper_of(cpu)->mem, address, (uint16_t)value)) {
     halt(cpu, RESULT_MEMORY_ERROR);
   }
@@ -168,12 +98,6 @@ static void store16(struct ARMCore *cpu, uint32_t address, int16_t value,
 static void store8(struct ARMCore *cpu, uint32_t address, int8_t value,
                    int *cycles) {
   UNUSED(cycles);
-  uint8_t *direct = direct_data(wrapper_of(cpu), address, 1);
-  if (direct) {
-    uint8_t v = (uint8_t)value;
-    memcpy(direct, &v, sizeof(v));
-    return;
-  }
   if (touchHLE_cpu_write_u8(wrapper_of(cpu)->mem, address, (uint8_t)value)) {
     halt(cpu, RESULT_MEMORY_ERROR);
   }
@@ -255,8 +179,7 @@ static uint32_t storeMultiple(struct ARMCore *cpu, uint32_t baseAddress,
 static void setActiveRegion(struct ARMCore *cpu, uint32_t address) {
   UNUSED(address);
   UNUSED(cpu);
-  /* The whole guest address space is one region, so there is nothing to
-   * switch; touchHLE_MgbaWrapper_set_fetch_region established it. */
+  /* Instruction fetch uses the callback-backed placeholder region. */
 }
 
 static int32_t stall(struct ARMCore *cpu, int32_t wait) {
@@ -333,21 +256,10 @@ static void sync_out(struct touchHLE_MgbaWrapper *w) {
 }
 
 struct touchHLE_MgbaWrapper *
-touchHLE_MgbaWrapper_new(void *direct_memory_access_ptr,
-                         size_t null_page_count) {
+touchHLE_MgbaWrapper_new(void) {
   struct touchHLE_MgbaWrapper *w = calloc(1, sizeof(*w));
   if (!w) {
     return NULL;
-  }
-
-  /* With direct memory access, data outside the null page bypasses the
-   * callbacks; see direct_data. The null page is set up when the executable
-   * is loaded, before the Cpu is created, and never changes. */
-  if (direct_memory_access_ptr) {
-    w->data_base = direct_memory_access_ptr;
-    w->data_floor = null_page_count >= (1u << 20)
-                        ? UINT32_MAX
-                        : (uint32_t)null_page_count * 0x1000u;
   }
 
   w->cpu.memory.load32 = load32;
@@ -360,11 +272,7 @@ touchHLE_MgbaWrapper_new(void *direct_memory_access_ptr,
   w->cpu.memory.storeMultiple = storeMultiple;
   w->cpu.memory.setActiveRegion = setActiveRegion;
   w->cpu.memory.stall = stall;
-  if (direct_memory_access_ptr) {
-    set_fetch_region(&w->cpu, direct_memory_access_ptr);
-  } else {
-    set_placeholder_fetch_region(&w->cpu);
-  }
+  set_placeholder_fetch_region(&w->cpu);
 
   w->cpu.irqh.reset = nop_core;
   w->cpu.irqh.processEvents = processEvents;
@@ -436,17 +344,6 @@ touchHLE_MgbaWrapper_take_unknown_cp15(struct touchHLE_MgbaWrapper *w) {
   uint32_t opcode = w->unknown_cp15_opcode;
   w->unknown_cp15_opcode = 0;
   return opcode;
-}
-
-/* Point instruction fetch at the guest's memory. This is separate from the
- * caller's "direct memory access" setting, which is about whether *data*
- * accesses may bypass the touchHLE_cpu_read/write_* callbacks: mGBA fetches
- * instructions straight through the mapping either way, and has no callback
- * path that could replace it. touchHLE can also build a Cpu with no Mem at
- * all, so this cannot be settled at construction. */
-void touchHLE_MgbaWrapper_set_fetch_region(struct touchHLE_MgbaWrapper *w,
-                                           void *guest_memory_base) {
-  set_fetch_region(&w->cpu, guest_memory_base);
 }
 
 /* Exchange the whole guest-visible CPU state with the caller's, which is how
