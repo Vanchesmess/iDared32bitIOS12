@@ -936,6 +936,44 @@ impl Mem {
         }
     }
 
+    /// Fallibly copy a null-terminated guest C string into host-owned storage.
+    /// Returns None for an invalid guest range, an unterminated address-space tail,
+    /// or host allocation failure.
+    pub fn try_cstr_at_owned<const MUT: bool>(&self, ptr: Ptr<u8, MUT>) -> Option<Vec<u8>> {
+        const CHUNK_SIZE: usize = 256;
+        if ptr.is_null() {
+            return None;
+        }
+        let mut result = Vec::new();
+        let mut cursor = ptr.to_bits();
+        let mut chunk = [0u8; CHUNK_SIZE];
+
+        loop {
+            let remaining = (u32::MAX as u64 + 1 - u64::from(cursor)) as usize;
+            if remaining == 0 {
+                return None;
+            }
+            let count = remaining.min(CHUNK_SIZE);
+            self.copy_from_guest(Ptr::from_bits(cursor).cast(), &mut chunk[..count])?;
+            if let Some(end) = chunk[..count].iter().position(|byte| *byte == 0) {
+                result.try_reserve(end).ok()?;
+                result.extend_from_slice(&chunk[..end]);
+                return Some(result);
+            }
+            result.try_reserve(count).ok()?;
+            result.extend_from_slice(&chunk[..count]);
+            cursor = cursor.checked_add(count as GuestUSize)?;
+        }
+    }
+
+    /// Fallibly copy and decode a null-terminated guest C string as UTF-8.
+    pub fn try_cstr_at_utf8_owned<const MUT: bool>(
+        &self,
+        ptr: Ptr<u8, MUT>,
+    ) -> Option<String> {
+        String::from_utf8(self.try_cstr_at_owned(ptr)?).ok()
+    }
+
     /// Decode an owned guest C string as UTF-8, retaining invalid bytes on
     /// failure just like the borrowed UTF-8 accessor.
     pub fn cstr_at_utf8_owned<const MUT: bool>(
