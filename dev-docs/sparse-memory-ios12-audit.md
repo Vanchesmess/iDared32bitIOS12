@@ -1345,3 +1345,11 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - `class_copyMethodList()` writes `out_count` only after the array and its NULL terminator have been created successfully; it remains zero on failure.
 - Host IMP encodings remain limited by the existing `HostIMP::types_string()` implementation: aggregate types and ABI frame offsets are not yet generated. The parser does not make those host encodings ABI-complete.
 - Static source review only. Rust compilation, tests, Codemagic, and on-device behavior have not been verified.
+
+
+## Objective-C IMP cache coherence
+
+- `method_setImplementation()` now invalidates cached guest trampolines for the selector after updating the public `Method` record and internal dispatch table. This also clears subclass entries that may have inherited the old implementation.
+- `class_replaceMethod()` performs the same selector-wide cache invalidation and refreshes an already-issued `Method` handle immediately, including when the replacement is a host IMP and requires a trampoline.
+- Failure to refresh a cached Method record is logged; the internal class method table remains the source of truth for subsequent dispatch.
+- Static source review only; no compiler or runtime validation has been performed.

@@ -796,5 +796,12 @@ pub(super) fn method_setImplementation(
 
     let previous = current.imp;
     method_entry.imp = IMP::Guest(imp);
+
+    // A cached host trampoline may still represent the previous IMP. Clear
+    // every class/selector entry, including subclasses that inherited it.
+    env.objc
+        .cached_guest_functions
+        .retain(|&(_, cached_selector), _| cached_selector != selector);
+
     previous
 }

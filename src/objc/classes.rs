@@ -1338,6 +1338,31 @@ pub(super) fn class_replaceMethod(
     if let Some(types_copy) = unused_types_copy {
         env.mem.free(types_copy.cast().cast_mut());
     }
+
+    // Replacing a method invalidates cached trampolines for this selector,
+    // including entries cached by subclasses that inherited the old method.
+    env.objc
+        .cached_guest_functions
+        .retain(|&(_, cached_selector), _| cached_selector != name);
+
+    // Keep any previously returned Method handle synchronized immediately.
+    if let Some(&method_handle) = env.objc.method_handles.get(&(cls, name)) {
+        let guest_imp = ObjC::class_get_method_guest_function(env, cls, name);
+        if let Some(mut method_record) = env.mem.try_read(method_handle) {
+            method_record.imp = guest_imp;
+            if env.mem.try_write(method_handle, method_record).is_none() {
+                log!(
+                    "class_replaceMethod: unable to update cached Method record for {:?}",
+                    cls
+                );
+            }
+        } else {
+            log!(
+                "class_replaceMethod: cached Method record for {:?} is invalid",
+                cls
+            );
+        }
+    }
     result
 }
 
