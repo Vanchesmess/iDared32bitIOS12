@@ -74,43 +74,72 @@ fn getaddrinfo(
         return EAI_FAIL;
     }
 
-    assert!(node_name.is_null()); // TODO
+    if !node_name.is_null()
+        || res.is_null()
+        || !env.mem.is_valid_guest_range(
+            res.cast_const().cast_void(),
+            guest_size_of::<MutPtr<addrinfo>>(),
+        )
+    {
+        return EAI_FAIL;
+    }
 
-    let hint = env.mem.read(hints);
+    let Some(hint) = env.mem.try_read(hints) else {
+        return EAI_FAIL;
+    };
     let ai_flags = hint.ai_flags;
-    assert_eq!(ai_flags, AI_PASSIVE);
-    let ai_family = hint.ai_family;
-    assert_eq!(ai_family, AF_INET);
-    assert!(hint.ai_socktype == SOCK_STREAM || hint.ai_socktype == SOCK_DGRAM);
-    assert!(
-        hint.ai_protocol == IPPROTO_TCP || hint.ai_protocol == IPPROTO_UDP || hint.ai_protocol == 0
-    );
-    let ai_addrlen = hint.ai_addrlen;
-    assert_eq!(ai_addrlen, 0);
-    assert!(hint.ai_canonname.is_null());
-    assert!(hint.ai_addr.is_null());
-    assert!(hint.ai_next.is_null());
+    if ai_flags != AI_PASSIVE || hint.ai_family != AF_INET
+        || (hint.ai_socktype != SOCK_STREAM && hint.ai_socktype != SOCK_DGRAM)
+        || (hint.ai_protocol != IPPROTO_TCP && hint.ai_protocol != IPPROTO_UDP && hint.ai_protocol != 0)
+        || hint.ai_addrlen != 0
+        || !hint.ai_canonname.is_null()
+        || !hint.ai_addr.is_null()
+        || !hint.ai_next.is_null()
+    {
+        return EAI_FAIL;
+    }
 
-    let mut addr_info = hint;
-    let port: u16 = env.mem.cstr_at_utf8_owned(serv_name).unwrap().parse().unwrap();
+    let Some(service) = env.mem.cstr_at_utf8_owned(serv_name) else {
+        return EAI_FAIL;
+    };
+    let Ok(port) = service.parse::<u16>() else {
+        return EAI_FAIL;
+    };
     log_dbg!("getaddrinfo: port {}", port);
     let addr = sockaddr::from_ipv4_parts([0; 4], port);
 
     let tmp_addr = env.mem.alloc_and_write(addr);
+    if tmp_addr.is_null() {
+        return EAI_FAIL;
+    }
+    let mut addr_info = hint;
     addr_info.ai_addr = tmp_addr;
     addr_info.ai_addrlen = guest_size_of::<sockaddr>();
 
     let tmp_addr_info = env.mem.alloc_and_write(addr_info);
-    env.mem.write(res, tmp_addr_info);
+    if tmp_addr_info.is_null() {
+        env.mem.free(tmp_addr.cast());
+        return EAI_FAIL;
+    }
+    if env.mem.try_write(res, tmp_addr_info).is_none() {
+        env.mem.free(tmp_addr_info.cast());
+        env.mem.free(tmp_addr.cast());
+        return EAI_FAIL;
+    }
 
     0 // Success
 }
 
 fn freeaddrinfo(env: &mut Environment, addrinfo: MutPtr<addrinfo>) {
-    let addrinfo_val = env.mem.read(addrinfo);
-    assert!(addrinfo_val.ai_next.is_null()); // TODO
-    let ai_addrlen = addrinfo_val.ai_addrlen;
-    assert_eq!(ai_addrlen, guest_size_of::<sockaddr>());
+    let Some(addrinfo_val) = env.mem.try_read(addrinfo) else {
+        return;
+    };
+    if !addrinfo_val.ai_next.is_null()
+        || addrinfo_val.ai_addrlen != guest_size_of::<sockaddr>()
+        || addrinfo_val.ai_addr.is_null()
+    {
+        return;
+    }
     env.mem.free(addrinfo_val.ai_addr.cast());
     env.mem.free(addrinfo.cast());
 }
