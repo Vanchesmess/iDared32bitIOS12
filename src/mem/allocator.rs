@@ -31,7 +31,8 @@ impl Chunk {
 
     fn merge(self, other: Chunk) -> Chunk {
         assert!(
-            self.last_byte() + 1 == other.base || other.last_byte() + 1 == self.base,
+            self.last_byte().checked_add(1) == Some(other.base)
+                || other.last_byte().checked_add(1) == Some(self.base),
             "Chunks must be adjacent to merge"
         );
         Chunk::new(
@@ -197,7 +198,7 @@ mod collections {
         pub fn remove_with_end(&mut self, end: VAddr) -> Option<Chunk> {
             let (&base, &size) = self.chunks.range(..end).next_back()?;
             let chunk = Chunk { base, size };
-            if chunk.last_byte() + 1 != end {
+            if chunk.last_byte().checked_add(1) != Some(end) {
                 return None;
             }
             Some(self.remove_with_base(chunk.base).unwrap())
@@ -212,7 +213,9 @@ mod collections {
                 .chunks
                 .range(..=chunk.base)
                 .next_back()
-                .filter(|(&base, &size)| chunk.base < base + size.get())
+                .filter(|(&base, &size)| {
+                    u64::from(chunk.base) < u64::from(base) + u64::from(size.get())
+                })
                 .map(|(&base, _)| base)
                 .unwrap_or(chunk.base);
 
@@ -516,7 +519,7 @@ impl HeapAllocator {
 
         if let Some(adjacent) = self
             .unused_chunks
-            .remove_with_base(freed.last_byte() + 1)
+            .remove_with_base(freed.last_byte().checked_add(1).unwrap_or(0))
             .or_else(|| self.unused_chunks.remove_with_end(freed.base))
         {
             let combined = adjacent.merge(freed);
@@ -603,7 +606,10 @@ impl VMAllocator {
         self.used_chunks.remove_range(freed);
         self.unused_chunks.remove_range(freed);
 
-        let left_adjacent = self.unused_chunks.remove_with_base(freed.last_byte() + 1);
+        let left_adjacent = freed
+            .last_byte()
+            .checked_add(1)
+            .and_then(|end| self.unused_chunks.remove_with_base(end));
         let right_adjacent = self.unused_chunks.remove_with_end(freed.base);
 
         let mut combined = freed;
