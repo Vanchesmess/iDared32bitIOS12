@@ -218,20 +218,31 @@ unsafe impl SafeRead for f32 {}
 unsafe impl SafeRead for f64 {}
 unsafe impl<T, const MUT: bool> SafeRead for Ptr<T, MUT> {}
 
-/// Marker trait for types that can be written to guest memory.
+/// Marker trait for types whose complete object representation can be
+/// copied into guest memory without reading uninitialized padding.
 ///
-/// Unlike for [SafeRead], there is no (Rust) safety consideration here; it's
-/// just a way to catch accidental use of types unintended for guest use.
-/// This was added after discovering that `()` is "[Sized]" and therefore a
-/// single stray semicolon can wreak havoc...
-///
-/// Especially for structs, be careful that the type matches the expected ABI.
-/// At minimum you should have `#[repr(C, packed)]` and appropriate padding
-/// members.
-///
-/// See also [SafeRead] and [crate::abi].
-pub trait SafeWrite: Sized {}
-impl<T: SafeRead> SafeWrite for T {}
+/// # Safety
+/// Implementations must have no uninitialized padding bytes and must have a
+/// representation suitable for the guest ABI. In particular, do not implement
+/// this trait for ordinary structs unless every byte, including explicit
+/// padding, is initialized before writing.
+pub unsafe trait SafeWrite: Sized {}
+
+// These scalar types and guest pointers have fully initialized object
+// representations. Keep this list explicit: SafeRead alone does not imply
+// that a type has no padding and is therefore safe to copy out byte-for-byte.
+unsafe impl SafeWrite for bool {}
+unsafe impl SafeWrite for i8 {}
+unsafe impl SafeWrite for u8 {}
+unsafe impl SafeWrite for i16 {}
+unsafe impl SafeWrite for u16 {}
+unsafe impl SafeWrite for i32 {}
+unsafe impl SafeWrite for u32 {}
+unsafe impl SafeWrite for i64 {}
+unsafe impl SafeWrite for u64 {}
+unsafe impl SafeWrite for f32 {}
+unsafe impl SafeWrite for f64 {}
+unsafe impl<T, const MUT: bool> SafeWrite for Ptr<T, MUT> {}
 
 type Bytes = [u8; 1 << 32];
 
@@ -607,8 +618,8 @@ impl Mem {
     {
         let size = guest_size_of::<T>();
         assert!(size > 0);
-        // SafeWrite is currently implemented only for the scalar and pointer
-        // types covered by SafeRead; these have no uninitialized padding bytes.
+        // SafeWrite's contract guarantees that the complete object
+        // representation is initialized and can be copied byte-for-byte.
         let input = unsafe {
             std::slice::from_raw_parts((&value as *const T).cast::<u8>(), size as usize)
         };
