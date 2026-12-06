@@ -99,7 +99,13 @@ pub(super) fn opendir(env: &mut Environment, filename: ConstPtr<u8>) -> MutPtr<D
             set_errno(env, ENOMEM);
             return Ptr::null();
         }
-        entries.push((name.to_owned(), type_));
+        let mut owned_name = String::new();
+        if owned_name.try_reserve(name.len()).is_err() {
+            set_errno(env, ENOMEM);
+            return Ptr::null();
+        }
+        owned_name.push_str(name);
+        entries.push((owned_name, type_));
     }
 
     let dir = env.mem.alloc(guest_size_of::<DIR>()).cast::<DIR>();
