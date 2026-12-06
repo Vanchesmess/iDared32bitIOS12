@@ -537,3 +537,7 @@ unreviewed callers still block activation of sparse backing.
 
 These changes are source-level only. Compilation, unit tests, crypto test
 vectors, libc behavior, and iOS device runtime remain unverified.
+
+- `stdlib/qsort.rs`: element swaps no longer borrow the entire guest array as
+  a mutable host slice. Each swap stages one element, shifts the other with
+  `Mem::memmove`, and writes the staged element back with `copy_to_guest`.
