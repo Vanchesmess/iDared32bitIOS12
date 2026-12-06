@@ -9,7 +9,7 @@ use crate::dyld::{export_c_func, FunctionExports};
 use crate::libc::mach::core_types::natural_t;
 use crate::libc::mach::init::MACH_TASK_SELF;
 use crate::libc::mach::port::mach_port_t;
-use crate::libc::mach::thread_info::{kern_return_t, thread_state_flavor_t, KERN_SUCCESS};
+use crate::libc::mach::thread_info::{kern_return_t, thread_state_flavor_t, KERN_INVALID_ARGUMENT, KERN_SUCCESS};
 use crate::libc::mach::vm_map::vm_allocate;
 use crate::mem::{guest_size_of, GuestUSize, MutPtr};
 use crate::Environment;
