@@ -27,7 +27,8 @@ fn mach_timebase_info(
     env: &mut Environment,
     info: MutPtr<struct_mach_timebase_info>,
 ) -> kern_return_t {
-    if !env.mem.is_valid_guest_range(
+    if info.is_null()
+        || !env.mem.is_valid_guest_range(
         info.cast_const().cast_void(),
         guest_size_of::<struct_mach_timebase_info>(),
     ) {
