@@ -7,7 +7,7 @@
 
 use crate::dyld::FunctionExports;
 use crate::libc::time::time_t;
-use crate::mem::{MutPtr, SafeRead};
+use crate::mem::{MutPtr, SafeRead, SafeWrite};
 use crate::{export_c_func, Environment};
 use std::time::SystemTime;
 
@@ -25,6 +25,7 @@ struct timeb {
     dstflag: i16,
 }
 unsafe impl SafeRead for timeb {}
+unsafe impl SafeWrite for timeb {}
 
 fn ftime(env: &mut Environment, tb: MutPtr<timeb>) -> i32 {
     let epoch_duration = SystemTime::now()
@@ -47,3 +48,14 @@ fn ftime(env: &mut Environment, tb: MutPtr<timeb>) -> i32 {
 }
 
 pub const FUNCTIONS: FunctionExports = &[export_c_func!(ftime(_))];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_timeb_is_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<timeb>();
+    }
+}
