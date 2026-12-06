@@ -170,11 +170,20 @@ fn CGFontCopyTableForTag(env: &mut Environment, font: CGFontRef, tag: u32) -> CF
     let font = &env.objc.borrow::<CGFontHostObject>(font).font;
     let table_data = font.table_data(tag).unwrap();
 
-    let len = table_data.len() as GuestUSize;
+    let Ok(len) = GuestUSize::try_from(table_data.len()) else {
+        log!("CGFontCopyTableForTag: font table is too large for guest memory");
+        return nil;
+    };
     let guest_bytes = env.mem.alloc(len);
-    env.mem
-        .bytes_at_mut(guest_bytes.cast(), len)
-        .copy_from_slice(table_data);
+    if len != 0 && guest_bytes.is_null() {
+        log!("CGFontCopyTableForTag: unable to allocate guest font table");
+        return nil;
+    }
+    if !table_data.is_empty() && env.mem.copy_to_guest(guest_bytes, table_data).is_none() {
+        env.mem.free(guest_bytes);
+        log!("CGFontCopyTableForTag: unable to copy font table into guest memory");
+        return nil;
+    }
     let new: id = msg_class![env; NSData alloc];
     msg![env; new initWithBytesNoCopy:guest_bytes length:len]
 }

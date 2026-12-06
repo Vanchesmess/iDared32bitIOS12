@@ -1414,3 +1414,10 @@ This is defensive handling of the existing cooperative pthread synchronization d
 
 
 - Adjusted `objc_getClass()` to return nil for a valid but unregistered class name, matching runtime lookup behavior instead of panicking. Invalid guest strings also return nil.
+
+
+## Sparse-memory host integration migration
+
+- Migrated `CGFontCopyTableForTag()` away from `Mem::bytes_at_mut()` to the sparse-compatible `copy_to_guest()` interface.
+- The guest allocation size conversion, allocation result, and copy operation are checked; a failed copy releases the partial guest allocation and returns nil.
+- This removes one remaining direct borrowed-slice dependency from a Core Graphics host integration. A full repository-wide call-site audit is still required before enabling sparse backing in production.
