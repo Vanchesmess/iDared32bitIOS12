@@ -627,3 +627,26 @@ device validation.
 
 - `core_animation/composition.rs`: CGContext-backed CALayer texture updates
   now stage the pixel buffer into a host-owned vector before GLES upload.
+
+### Additional late-stage borrowed-string and slice migrations
+
+- `system_configuration/sc_network_reachability.rs`: hostname matching and
+  diagnostics now use one owned UTF-8 copy.
+- `environment.rs`: environment-variable values are copied into owned
+  strings before assembling the host `envp` list.
+- `environment/airplay_sdk.rs`: SDK string comparisons use owned strings;
+  the code section used for the game-specific hash is copied before hashing.
+- `objc/selectors.rs`: selector names are now owned strings, including the
+  `SEL` display helper, binary selector registration, and `sel_registerName`.
+  The Objective-C method diagnostic caller was adjusted for the owned result.
+- `libc/posix_io/stat.rs` and `statvfs.rs`: path diagnostics and `mkdir`
+  path handling use owned UTF-8 strings.
+
+These changes reduce borrowed guest-string use in runtime, loader,
+environment, and POSIX diagnostics. The central `Mem` backing is still
+contiguous: `copy_from_guest`, `copy_to_guest`, and `fill_guest` still
+delegate to the 4 GiB array, while `bytes_at*`, `ptr_at*`, and
+`get_bytes_fallible*` remain legacy contiguous-memory interfaces. Do not
+switch `Mem` to `SparsePageStore` until every remaining caller of those
+interfaces is either migrated or deliberately supported by a separate
+staging/pinning design.
