@@ -144,7 +144,8 @@ fn glob(
             let Some(name_len) = GuestUSize::try_from(name_bytes.len()).ok() else {
                 set_errno(env, EOVERFLOW); read_error = EOVERFLOW; break;
             };
-            let Some(path_size) = dir_len.checked_add(1).and_then(|v| v.checked_add(name_len)).and_then(|v| v.checked_add(1)) else {
+            let separator_len: GuestUSize = if directory == "/" { 0 } else { 1 };
+            let Some(path_size) = dir_len.checked_add(separator_len).and_then(|v| v.checked_add(name_len)).and_then(|v| v.checked_add(1)) else {
                 set_errno(env, EOVERFLOW); read_error = EOVERFLOW; break;
             };
             let path = env.mem.alloc(path_size).cast::<u8>();
@@ -157,7 +158,7 @@ fn glob(
                 env.mem.free(path.cast()); set_errno(env, ENOMEM); read_error = ENOMEM; break;
             }
             path_bytes.extend_from_slice(directory.as_bytes());
-            path_bytes.push(b'/');
+            if directory != "/" { path_bytes.push(b'/'); }
             path_bytes.extend_from_slice(&name_bytes);
             if env.mem.copy_to_guest(path.cast(), &path_bytes).is_none()
                 || env.mem.try_write(path + (path_size - 1), 0u8).is_none()
