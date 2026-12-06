@@ -145,10 +145,12 @@ fn freeaddrinfo(env: &mut Environment, addrinfo: MutPtr<addrinfo>) {
 }
 
 fn gethostbyname(env: &mut Environment, name: ConstPtr<u8>) -> MutPtr<hostent> {
-    let name_str = env.mem.cstr_at_utf8_owned(name).unwrap();
+    let Some(name_str) = env.mem.cstr_at_utf8_owned(name) else {
+        return Ptr::null();
+    };
     // A numeric address needs no lookup, so it works even in airplane mode.
     let Ok(ip) = name_str.parse::<std::net::Ipv4Addr>() else {
-        log!("TODO: gethostbyname({:?} \"{}\") => NULL", name, name_str);
+        log!("TODO: gethostbyname({:?} {:?}) => NULL", name, name_str);
         // TODO: set h_errno
         return Ptr::null();
     };
@@ -157,21 +159,29 @@ fn gethostbyname(env: &mut Environment, name: ConstPtr<u8>) -> MutPtr<hostent> {
     // The hostent, then: aliases (just NULL), addresses (one, then NULL),
     // the address, and the name (at most 16 bytes).
     const SIZE: u32 = 20 + 4 + 8 + 4 + 16;
-    let base = *env
-        .libc_state
-        .netdb
-        .hostent_tmp
-        .get_or_insert_with(|| env.mem.alloc(SIZE).cast());
+    let base = if let Some(base) = env.libc_state.netdb.hostent_tmp {
+        base
+    } else {
+        let base = env.mem.alloc(SIZE).cast::<u8>();
+        if base.is_null() {
+            return Ptr::null();
+        }
+        env.libc_state.netdb.hostent_tmp = Some(base);
+        base
+    };
     let aliases: MutPtr<MutPtr<u8>> = (base + 20).cast();
     let addr_list: MutPtr<MutPtr<u8>> = (base + 24).cast();
     let addr = base + 32;
     let h_name = base + 36;
-    env.mem.write(aliases, Ptr::null());
-    env.mem.write(addr_list, addr);
-    env.mem.write(addr_list + 1, Ptr::null());
-    env.mem.copy_to_guest(addr.cast_void(), &ip.octets()).unwrap();
-    env.mem.fill_guest(h_name.cast(), 16, 0).unwrap();
-    env.mem.copy_to_guest(h_name.cast_void(), name_str.as_bytes()).unwrap();
+    if env.mem.try_write(aliases, Ptr::null()).is_none()
+        || env.mem.try_write(addr_list, addr).is_none()
+        || env.mem.try_write(addr_list + 1, Ptr::null()).is_none()
+        || env.mem.copy_to_guest(addr.cast_void(), &ip.octets()).is_none()
+        || env.mem.fill_guest(h_name.cast(), 16, 0).is_none()
+        || env.mem.copy_to_guest(h_name.cast_void(), name_str.as_bytes()).is_none()
+    {
+        return Ptr::null();
+    }
     let entry = hostent {
         h_name,
         h_aliases: aliases,
@@ -180,7 +190,9 @@ fn gethostbyname(env: &mut Environment, name: ConstPtr<u8>) -> MutPtr<hostent> {
         h_addr_list: addr_list,
     };
     let entry_ptr: MutPtr<hostent> = base.cast();
-    env.mem.write(entry_ptr, entry);
+    if env.mem.try_write(entry_ptr, entry).is_none() {
+        return Ptr::null();
+    }
     entry_ptr
 }
 
