@@ -63,12 +63,12 @@ fn mmap(
             Err(VMAllocError::AddressUnavailable | VMAllocError::NoSpace)
                 if flags & MAP_FIXED == 0 =>
             {
-                let result = env.mem.vm_alloc(None, len);
-                if let Ok(ptr) = result {
-                    log!("Warning: mmap could not allocate at hint {addr:?}, allocated at {ptr:?}",);
-                    Ok(ptr)
-                } else {
-                    result
+                match env.mem.vm_alloc(None, len) {
+                    Ok(ptr) => {
+                        log!("Warning: mmap could not allocate at hint {addr:?}, allocated at {ptr:?}",);
+                        Ok(ptr)
+                    }
+                    Err(error) => Err(error),
                 }
             }
             result => result,
