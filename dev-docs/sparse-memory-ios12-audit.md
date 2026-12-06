@@ -507,3 +507,33 @@ A source-level recheck found no remaining borrowed guest slice/string accessor c
 - `CGBitmapContextDrawer` now works on a host-owned pixel vector and writes it back through `copy_to_guest` on drop. Empty pixel buffers skip writeback. This preserves the previous scoped mutable-borrow lifetime while avoiding a borrowed host slice into guest storage.
 - `CGLayerCreateWithContext` clears its guest pixel allocation through `fill_guest`.
 - The reviewed Core Graphics files no longer need `bytes_at` / `bytes_at_mut` for these pixel operations. These changes have not been compiled or runtime-tested; the Drop-based bitmap writeback in particular needs compiler and rendering validation.
+
+### Additional libc owned-buffer migrations
+
+A further source audit found remaining borrowed guest-memory access in several
+libc helpers. These call sites now use owned guest copies:
+
+- `time.rs`: `strptime`, `strftime` diagnostics use owned UTF-8 strings;
+  `strftime` builds its output including the NUL terminator in a host vector
+  and commits it with `copy_to_guest`.
+- `glob.rs`: the pattern is decoded into an owned UTF-8 string, matched
+  directory-entry names are copied with `cstr_at_owned`, and assembled path
+  buffers are written with `copy_to_guest`.
+- `sysctl.rs`, `semaphore.rs`, `fnmatch.rs`, `errno.rs`, and `clocale.rs`:
+  guest C strings are decoded/copied into owned host strings or byte vectors
+  before lookup, matching, logging, or locale updates.
+- `crypto.rs`: CommonCrypto digest, HMAC, SHA-256 update, and AES paths stage
+  guest input in host-owned vectors and commit digest/ciphertext output with
+  `copy_to_guest`. The public ABI and digest/cipher behavior are intended to
+  remain unchanged.
+
+A follow-up scan of these migrated files found no remaining direct calls to
+`bytes_at`, `bytes_at_mut`, `cstr_at`, or `cstr_at_utf8`. Selected UIKit entry
+points and the top-level Foundation/Core Foundation/UIKit framework files
+were also scanned and showed no direct calls to those legacy accessors. This
+is a targeted source audit, not proof that all 329 Rust source files are free
+of legacy accessors. The remaining `Mem` compatibility APIs and their
+unreviewed callers still block activation of sparse backing.
+
+These changes are source-level only. Compilation, unit tests, crypto test
+vectors, libc behavior, and iOS device runtime remain unverified.
