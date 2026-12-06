@@ -443,8 +443,40 @@ pub(super) fn objc_msgSendSuper2(
 ) {
     let objc_super { receiver, class } = env.mem.read(super_ptr);
 
-    // Rewrite first argument to match the normal ABI.
+    // Rewrite first argument to match the normal non-stret ABI.
     crate::abi::write_next_arg(&mut 0, env.cpu.regs_mut(), &mut env.mem, receiver);
+
+    objc_msgSend_inner(
+        env,
+        receiver,
+        selector,
+        /* super2: */ Some(class),
+        /* tolerate_type_mismatch: */ false,
+        /* skip_initialize: */ false,
+    )
+}
+
+/// Structure-return variant of objc_msgSendSuper2. The hidden result pointer
+/// occupies r0, so the receiver must replace the super pointer in r1 while
+/// preserving the result pointer for the guest IMP.
+#[allow(non_snake_case)]
+pub(super) fn objc_msgSendSuper2_stret(
+    env: &mut Environment,
+    _stret: MutVoidPtr,
+    super_ptr: ConstPtr<objc_super>,
+    selector: SEL,
+) {
+    let objc_super { receiver, class } = env.mem.read(super_ptr);
+
+    // Preserve r0 (the structure-result pointer); rewrite the super pointer
+    // in r1 to the receiver expected by the method implementation.
+    let mut reg_offset = 1;
+    crate::abi::write_next_arg(
+        &mut reg_offset,
+        env.cpu.regs_mut(),
+        &mut env.mem,
+        receiver,
+    );
 
     objc_msgSend_inner(
         env,
@@ -550,7 +582,9 @@ where
     // Provide type info for dynamic type checking.
     env.objc.message_type_info = Some(<(R, P) as MsgSendSuperSignature>::WithoutSuper::type_info());
     if R::SIZE_IN_MEM.is_some() {
-        todo!() // no stret yet
+        (objc_msgSendSuper2_stret
+            as fn(&mut Environment, MutVoidPtr, ConstPtr<objc_super>, SEL))
+            .call_from_host(env, args)
     } else {
         (objc_msgSendSuper2 as fn(&mut Environment, ConstPtr<objc_super>, SEL))
             .call_from_host(env, args)
