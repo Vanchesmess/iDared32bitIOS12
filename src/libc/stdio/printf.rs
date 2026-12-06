@@ -618,7 +618,7 @@ fn vprintf(env: &mut Environment, format: ConstPtr<u8>, arg: VaList) -> i32 {
         env.mem.cstr_at_utf8_owned(format)
     );
 
-    let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), arg);
+    let res = printf_inner::<false, _>(env, |mem, idx| mem.try_read(format + idx).unwrap_or(0), arg);
     // TODO: I/O error handling
     let _ = std::io::stdout().write_all(&res);
     res.len().try_into().unwrap()
@@ -641,7 +641,7 @@ fn vsnprintf(
         env.mem.cstr_at_utf8_owned(format)
     );
 
-    let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), arg);
+    let res = printf_inner::<false, _>(env, |mem, idx| mem.try_read(format + idx).unwrap_or(0), arg);
     if n == 0 {
         return res.len().try_into().unwrap();
     }
@@ -673,7 +673,7 @@ fn vsprintf(env: &mut Environment, dest: MutPtr<u8>, format: ConstPtr<u8>, arg: 
         env.mem.cstr_at_utf8_owned(format)
     );
 
-    let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), arg);
+    let res = printf_inner::<false, _>(env, |mem, idx| mem.try_read(format + idx).unwrap_or(0), arg);
 
     let output: Vec<u8> = res.iter().copied().chain(b"\0".iter().copied()).collect();
     if !env.mem.is_valid_guest_range(dest.cast(), output.len() as GuestUSize)
@@ -695,7 +695,8 @@ fn __sprintf_chk(
     args: DotDotDot,
 ) -> i32 {
     if strlen == 0 {
-        panic!();
+        set_errno(env, EFAULT);
+        return -1;
     }
     // TODO: respect flags level
     // TODO: full overflow check
@@ -713,7 +714,7 @@ fn sprintf(env: &mut Environment, dest: MutPtr<u8>, format: ConstPtr<u8>, args: 
         env.mem.cstr_at_utf8_owned(format)
     );
 
-    let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), args.start());
+    let res = printf_inner::<false, _>(env, |mem, idx| mem.try_read(format + idx).unwrap_or(0), args.start());
 
     let output: Vec<u8> = res.iter().copied().chain(b"\0".iter().copied()).collect();
     if !env.mem.is_valid_guest_range(dest.cast(), output.len() as GuestUSize)
@@ -817,7 +818,7 @@ fn printf(env: &mut Environment, format: ConstPtr<u8>, args: DotDotDot) -> i32 {
         env.mem.cstr_at_utf8_owned(format)
     );
 
-    let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), args.start());
+    let res = printf_inner::<false, _>(env, |mem, idx| mem.try_read(format + idx).unwrap_or(0), args.start());
     // TODO: I/O error handling
     let _ = std::io::stdout().write_all(&res);
     res.len().try_into().unwrap()
@@ -1159,7 +1160,7 @@ where
                     src_char_idx -= 1;
                 }
                 if matched {
-                    env.mem.write(dst_ptr, b'\0');
+                    if env.mem.try_write(dst_ptr, b'\0').is_none() { set_errno(env, EFAULT); return -1; }
                     matched_args += 1;
                 } else {
                     break 'outer;
@@ -1197,7 +1198,7 @@ where
                 if !matched {
                     break 'outer;
                 }
-                env.mem.write(dst_ptr, b'\0');
+                if env.mem.try_write(dst_ptr, b'\0').is_none() { set_errno(env, EFAULT); return -1; }
                 matched_args += 1;
                 log_dbg!(
                     "sscanf_common_generic read %s '{:?}'",
@@ -1348,7 +1349,7 @@ fn vfprintf(env: &mut Environment, stream: MutPtr<FILE>, format: ConstPtr<u8>, a
         env.mem.cstr_at_utf8_owned(format)
     );
 
-    let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), arg);
+    let res = printf_inner::<false, _>(env, |mem, idx| mem.try_read(format + idx).unwrap_or(0), arg);
     // TODO: I/O error handling
     match env.mem.read(stream).fd {
         STDIN_FILENO => panic!("Unexpected file descriptor"),
