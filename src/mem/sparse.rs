@@ -81,16 +81,6 @@ impl SparsePageStore {
         self.ensure_page_numbers(&required_pages)
     }
 
-    fn page_mut(&mut self, page_number: GuestUSize) -> Option<&mut [u8]> {
-        if !self.pages.contains_key(&page_number) {
-            self.pages.try_reserve(1).ok()?;
-            let mut page = Vec::new();
-            page.try_reserve_exact(PAGE_SIZE as usize).ok()?;
-            page.resize(PAGE_SIZE as usize, 0);
-            self.pages.insert(page_number, page);
-        }
-        self.pages.get_mut(&page_number).map(Vec::as_mut_slice)
-    }
 
     pub(super) fn allocated_page_count(&self) -> usize {
         self.pages.len()
@@ -250,6 +240,32 @@ impl SparsePageStore {
         let mut staged = Vec::new();
         staged.try_reserve_exact(CHUNK_SIZE).ok()?;
         staged.resize(CHUNK_SIZE, 0);
+
+        // Determine every destination page that may need storage before the
+        // first write. This preserves memmove's all-or-no-write behavior for
+        // allocation failures while retaining bounded staging memory.
+        let chunk_count = (u64::from(len) + CHUNK_SIZE as u64 - 1) / CHUNK_SIZE as u64;
+        let max_pages = usize::try_from(chunk_count.checked_mul(2)?).ok()?;
+        let mut required_pages = Vec::new();
+        required_pages.try_reserve_exact(max_pages).ok()?;
+        let mut scan_offset = 0u64;
+        while scan_offset < u64::from(len) {
+            let count = (u64::from(len) - scan_offset).min(CHUNK_SIZE as u64) as usize;
+            self.copy_from_guest((src_start + scan_offset) as GuestUSize, &mut staged[..count])?;
+            if staged[..count].iter().any(|byte| *byte != 0) {
+                let dest_chunk_start = dest_start + scan_offset;
+                let dest_chunk_end = dest_chunk_start + count as u64;
+                let first_page = dest_chunk_start / u64::from(PAGE_SIZE);
+                let last_page = (dest_chunk_end - 1) / u64::from(PAGE_SIZE);
+                for page in first_page..=last_page {
+                    required_pages.push(page as GuestUSize);
+                }
+            }
+            scan_offset += count as u64;
+        }
+        required_pages.sort_unstable();
+        required_pages.dedup();
+        self.ensure_page_numbers(&required_pages)?;
 
         let backwards = dest_start > src_start && dest_start < src_end;
         if backwards {
