@@ -29,7 +29,7 @@
 
 use crate::dyld::{export_c_func, FunctionExports};
 use crate::libc::errno::{
-    set_errno, EAGAIN, EBADF, ECONNREFUSED, ECONNRESET, EHOSTUNREACH, EINVAL, ENETUNREACH,
+    set_errno, EAGAIN, EBADF, ECONNREFUSED, ECONNRESET, EFAULT, EHOSTUNREACH, EINVAL, ENETUNREACH,
     ENOTCONN, ETIMEDOUT,
 };
 use crate::libc::posix_io::{
@@ -238,11 +238,30 @@ fn getsockopt(
     // TODO: support other options
     assert_eq!(option_name, SO_ERROR);
 
-    let option_len_val = env.mem.read(option_len);
-    assert_eq!(option_len_val, 4);
+    if !env.mem.is_valid_guest_range(
+        option_len.cast_const().cast_void(),
+        guest_size_of::<socklen_t>(),
+    ) || !env.mem.is_valid_guest_range(
+        option_value.cast(),
+        guest_size_of::<i32>(),
+    ) {
+        set_errno(env, EFAULT);
+        return -1;
+    }
+    let Some(option_len_val) = env.mem.try_read(option_len) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
+    if option_len_val < guest_size_of::<i32>() {
+        set_errno(env, EINVAL);
+        return -1;
+    }
 
     let option_value: MutPtr<i32> = option_value.cast();
-    env.mem.write(option_value, 0); // no errors
+    if env.mem.try_write(option_value, 0).is_none() {
+        set_errno(env, EFAULT);
+        return -1;
+    }
 
     0 // Success
 }
@@ -288,9 +307,18 @@ fn setsockopt(
     match (level, option_name) {
         // TODO: SO_REUSEADDR is not supported in std::net (and not so portable)
         (SOL_SOCKET, SO_REUSEADDR | SO_BROADCAST) => {
-            assert_eq!(option_len, guest_size_of::<i32>());
+            if option_len < guest_size_of::<i32>()
+                || !env.mem.is_valid_guest_range(option_value, guest_size_of::<i32>())
+            {
+                set_errno(env, EFAULT);
+                return -1;
+            }
             let tmp: ConstPtr<i32> = option_value.cast();
-            let enabled = env.mem.read(tmp) != 0;
+            let Some(enabled_value) = env.mem.try_read(tmp) else {
+                set_errno(env, EFAULT);
+                return -1;
+            };
+            let enabled = enabled_value != 0;
             let options = &mut State::get_mut(env)
                 .sockets
                 .get_mut(&socket)
@@ -340,18 +368,37 @@ fn write_sockaddr(
     address: MutPtr<sockaddr>,
     address_len: MutPtr<socklen_t>,
     value: sockaddr,
-) {
+) -> bool {
     let size = guest_size_of::<sockaddr>();
-    let buffer_size = env.mem.read(address_len);
+    if address.is_null()
+        || address_len.is_null()
+        || !env.mem.is_valid_guest_range(
+            address_len.cast_const().cast_void(),
+            guest_size_of::<socklen_t>(),
+        )
+    {
+        return false;
+    }
+    let Some(buffer_size) = env.mem.try_read(address_len) else {
+        return false;
+    };
+    let write_size = buffer_size.min(size);
+    if write_size != 0
+        && !env.mem.is_valid_guest_range(address.cast_const().cast_void(), write_size)
+    {
+        return false;
+    }
     if buffer_size >= size {
-        env.mem.write(address, value);
+        if env.mem.try_write(address, value).is_none() {
+            return false;
+        }
     } else {
         let bytes: [u8; 16] = unsafe { std::mem::transmute(value) };
-        env.mem
-            .copy_to_guest(address.cast_void(), &bytes[..buffer_size as usize])
-            .expect("sockaddr destination is outside guest memory");
+        if env.mem.copy_to_guest(address.cast_void(), &bytes[..write_size as usize]).is_none() {
+            return false;
+        }
     }
-    env.mem.write(address_len, size);
+    env.mem.try_write(address_len, size).is_some()
 }
 
 /// Check the length of an address an app passes in. Apps may pass a bigger
@@ -402,7 +449,10 @@ fn getsockname(
         Some(Err(error)) => panic!("getsockname: socket {socket} encountered IO error: {error}"),
     };
     let local_guest_addr = sockaddr::from_sockaddr_v4(&SocketAddr::V4(local_addr));
-    write_sockaddr(env, address, address_len, local_guest_addr);
+    if !write_sockaddr(env, address, address_len, local_guest_addr) {
+        set_errno(env, EFAULT);
+        return -1;
+    }
 
     0 // Success
 }
@@ -441,7 +491,10 @@ fn getpeername(
         }
     };
     let peer_guest_addr = sockaddr::from_sockaddr_v4(&peer_addr);
-    write_sockaddr(env, address, address_len, peer_guest_addr);
+    if !write_sockaddr(env, address, address_len, peer_guest_addr) {
+        set_errno(env, EFAULT);
+        return -1;
+    }
 
     0 // Success
 }
@@ -980,7 +1033,10 @@ fn accept(
         State::get_mut(env).sockets.insert(new_fd, host_object);
         assert!(!address.is_null());
         let peer_guest_addr = sockaddr::from_sockaddr_v4(&addr);
-        write_sockaddr(env, address, address_len, peer_guest_addr);
+        if !write_sockaddr(env, address, address_len, peer_guest_addr) {
+            set_errno(env, EFAULT);
+            return -1;
+        }
         return new_fd;
     }
 
@@ -1097,7 +1153,10 @@ fn recvfrom(
             };
             if !address.is_null() {
                 let guest_addr = sockaddr::from_sockaddr_v4(&addr);
-                write_sockaddr(env, address, address_len, guest_addr);
+                if !write_sockaddr(env, address, address_len, guest_addr) {
+                    set_errno(env, EFAULT);
+                    return -1;
+                }
             }
             (read, Ok(addr), buf)
         }
@@ -1141,8 +1200,10 @@ fn recvfrom(
         }
         _ => unreachable!(),
     };
-    env.mem.copy_to_guest(buffer.cast(), &received_bytes[..num_bytes_read])
-        .expect("recvfrom destination is outside guest memory");
+    if env.mem.copy_to_guest(buffer.cast(), &received_bytes[..num_bytes_read]).is_none() {
+        set_errno(env, EFAULT);
+        return -1;
+    }
     log_dbg!(
         "recvfrom: Socket {} received {} bytes from addr {:?}",
         socket,
@@ -1168,8 +1229,10 @@ fn send(
     assert_eq!(flags, 0); // TODO
 
     let mut guest_bytes = vec![0; length as usize];
-    env.mem.copy_from_guest(buffer.cast_const().cast(), &mut guest_bytes)
-        .expect("send source is outside guest memory");
+    if env.mem.copy_from_guest(buffer.cast_const().cast(), &mut guest_bytes).is_none() {
+        set_errno(env, EFAULT);
+        return -1;
+    }
 
     let num_bytes_written = match type_ {
         SOCK_STREAM => {
@@ -1253,8 +1316,10 @@ fn sendto(
     }
 
     let mut guest_bytes = vec![0; length as usize];
-    env.mem.copy_from_guest(buffer.cast_const().cast(), &mut guest_bytes)
-        .expect("sendto source is outside guest memory");
+    if env.mem.copy_from_guest(buffer.cast_const().cast(), &mut guest_bytes).is_none() {
+        set_errno(env, EFAULT);
+        return -1;
+    }
 
     let num_bytes_written = match type_ {
         SOCK_DGRAM => {
