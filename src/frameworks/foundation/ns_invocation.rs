@@ -62,7 +62,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     let mut argument_types: Vec<String> = Vec::with_capacity(num_of_args as usize);
     for i in 0..num_of_args {
         let type_ptr: ConstPtr<u8> = msg![env; sig getArgumentTypeAtIndex:i];
-        argument_types.push(env.mem.cstr_at_utf8(type_ptr).unwrap().to_string());
+        argument_types.push(env.mem.cstr_at_utf8_owned(type_ptr).unwrap());
     }
     let host_object = Box::new(NSInvocationHostObject {
         sig,
