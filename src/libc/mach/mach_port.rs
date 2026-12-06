@@ -18,7 +18,7 @@ use crate::dyld::{export_c_func, FunctionExports};
 use crate::libc::mach::core_types::natural_t;
 use crate::libc::mach::init::MACH_TASK_SELF;
 use crate::libc::mach::port::mach_port_t;
-use crate::libc::mach::thread_info::{kern_return_t, KERN_SUCCESS};
+use crate::libc::mach::thread_info::{kern_return_t, KERN_INVALID_ARGUMENT, KERN_SUCCESS};
 use crate::mem::MutPtr;
 use crate::Environment;
 
@@ -34,7 +34,11 @@ fn mach_port_allocate(
     right: mach_port_right_t,
     name: MutPtr<mach_port_name_t>,
 ) -> kern_return_t {
-    assert_eq!(task, MACH_TASK_SELF);
+    if task != MACH_TASK_SELF || name.is_null() {
+        return KERN_INVALID_ARGUMENT;
+    }
+    // Port-right allocation is not implemented; do not report success with an unwritten output name.
+    return KERN_INVALID_ARGUMENT;
     log!(
         "TODO: mach_port_allocate({:#x}, {}, {:?})",
         task,
@@ -49,7 +53,9 @@ fn mach_port_deallocate(
     task: ipc_space_t,
     name: mach_port_name_t,
 ) -> kern_return_t {
-    assert_eq!(task, MACH_TASK_SELF);
+    if task != MACH_TASK_SELF {
+        return KERN_INVALID_ARGUMENT;
+    }
     log_dbg!("TODO: mach_port_deallocate({:#x}, {})", task, name);
     KERN_SUCCESS
 }
@@ -61,7 +67,9 @@ fn mach_port_insert_right(
     poly: mach_port_t,               // called `right` in some docs
     poly_poly: mach_msg_type_name_t, // called `right_type` in some docs
 ) -> kern_return_t {
-    assert_eq!(task, MACH_TASK_SELF);
+    if task != MACH_TASK_SELF || name == 0 || name == u32::MAX || poly == 0 || poly == u32::MAX {
+        return KERN_INVALID_ARGUMENT;
+    }
     log!(
         "TODO: mach_port_insert_right({:#x}, {}, {}, {})",
         task,
