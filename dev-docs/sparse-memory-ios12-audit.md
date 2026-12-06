@@ -556,3 +556,7 @@ vectors, libc behavior, and iOS device runtime remain unverified.
 A follow-up source scan found no direct legacy slice or borrowed-string
 accessor calls in these four files. No build or parser/serialization runtime
 validation has been performed.
+
+- `ns_invocation.rs`, `ns_method_signature.rs`, and `ns_object.rs`:
+  Objective-C method type encodings used by invocation/signature setup and
+  diagnostics are now copied into owned UTF-8 strings.
