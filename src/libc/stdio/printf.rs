@@ -671,7 +671,12 @@ fn vsprintf(env: &mut Environment, dest: MutPtr<u8>, format: ConstPtr<u8>, arg: 
     let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), arg);
 
     let output: Vec<u8> = res.iter().copied().chain(b"\0".iter().copied()).collect();
-    env.mem.copy_to_guest(dest.cast(), &output).unwrap();
+    if !env.mem.is_valid_guest_range(dest.cast(), output.len() as GuestUSize)
+        || env.mem.copy_to_guest(dest.cast(), &output).is_none()
+    {
+        set_errno(env, EFAULT);
+        return -1;
+    }
 
     res.len().try_into().unwrap()
 }
@@ -706,7 +711,12 @@ fn sprintf(env: &mut Environment, dest: MutPtr<u8>, format: ConstPtr<u8>, args: 
     let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), args.start());
 
     let output: Vec<u8> = res.iter().copied().chain(b"\0".iter().copied()).collect();
-    env.mem.copy_to_guest(dest.cast(), &output).unwrap();
+    if !env.mem.is_valid_guest_range(dest.cast(), output.len() as GuestUSize)
+        || env.mem.copy_to_guest(dest.cast(), &output).is_none()
+    {
+        set_errno(env, EFAULT);
+        return -1;
+    }
 
     res.len().try_into().unwrap()
 }
