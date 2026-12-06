@@ -35,9 +35,8 @@ static uint32_t fault(struct ARMCore *cpu) {
   return 0;
 }
 
-/* Instruction fetch is routed through the guest-memory callbacks. This is
- * equivalent to the old direct mapping while Mem is contiguous, and is the
- * prerequisite for a sparse guest-memory backend. */
+/* Instruction fetch is routed through the guest-memory callbacks so it
+ * obeys the same guest-address validation as data loads and stores. */
 static uint32_t fetch_instruction32(struct ARMCore *cpu, uint32_t address) {
   struct touchHLE_MgbaWrapper *w = wrapper_of(cpu);
   if (!w->mem) {
@@ -188,7 +187,8 @@ static uint32_t storeMultiple(struct ARMCore *cpu, uint32_t baseAddress,
 static void setActiveRegion(struct ARMCore *cpu, uint32_t address) {
   UNUSED(address);
   UNUSED(cpu);
-  /* Instruction fetch uses the callback-backed placeholder region. */
+  /* The active region remains the reset placeholder; run_or_step installs
+   * fetch callbacks before executing guest instructions. */
 }
 
 static int32_t stall(struct ARMCore *cpu, int32_t wait) {
