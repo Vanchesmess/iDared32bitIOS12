@@ -7,9 +7,10 @@
 
 use crate::dyld::{export_c_func, FunctionExports};
 use crate::libc::clocale::{setlocale, LC_CTYPE};
+use crate::libc::errno::{set_errno, EFAULT, EINVAL, ENOMEM, EOVERFLOW};
 use crate::libc::stdlib::mbstowcs;
 use crate::libc::time::{strftime, tm};
-use crate::mem::{ConstPtr, GuestUSize, MutPtr, Ptr};
+use crate::mem::{guest_size_of, ConstPtr, GuestUSize, MutPtr, Ptr};
 use crate::Environment;
 
 use super::generic_char::GenericChar;
@@ -201,23 +202,92 @@ fn wcsftime(
     format: ConstPtr<wchar_t>,
     time_ptr: ConstPtr<tm>,
 ) -> GuestUSize {
-    // TODO: support other locales
+    set_errno(env, 0);
     let ctype_locale = setlocale(env, LC_CTYPE, Ptr::null());
-    assert_eq!(env.mem.read(ctype_locale), b'C');
-
-    let format_string = env.mem.wcstr_at_owned(format);
-    assert!(format_string.is_ascii()); // TODO
-
-    let c_string: MutPtr<u8> = env.mem.alloc(max_size).cast();
-    let c_format_string: ConstPtr<u8> = env
-        .mem
-        .alloc_and_write_cstr(format_string.as_bytes())
-        .cast_const();
-    let res = strftime(env, c_string, max_size, c_format_string, time_ptr);
-    env.mem.free(c_format_string.cast().cast_mut());
-    mbstowcs(env, wcs, c_string.cast_const(), max_size);
-    env.mem.free(c_string.cast());
-    res
+    if env.mem.try_read(ctype_locale) != Some(b'C') {
+        set_errno(env, EINVAL);
+        return 0;
+    }
+    let mut format_bytes = Vec::new();
+    let mut offset: GuestUSize = 0;
+    loop {
+        let Some(ch) = env.mem.try_read(format + offset) else {
+            set_errno(env, EFAULT);
+            return 0;
+        };
+        if ch == 0 {
+            break;
+        }
+        let Ok(byte) = u8::try_from(ch) else {
+            set_errno(env, EINVAL);
+            return 0;
+        };
+        if !byte.is_ascii() {
+            set_errno(env, EINVAL);
+            return 0;
+        }
+        if format_bytes.try_reserve(1).is_err() {
+            set_errno(env, ENOMEM);
+            return 0;
+        }
+        format_bytes.push(byte);
+        let Some(next) = offset.checked_add(1) else {
+            set_errno(env, EOVERFLOW);
+            return 0;
+        };
+        offset = next;
+    }
+    let Ok(format_len) = GuestUSize::try_from(format_bytes.len()) else {
+        set_errno(env, EOVERFLOW);
+        return 0;
+    };
+    let Some(format_size) = format_len.checked_add(1) else {
+        set_errno(env, EOVERFLOW);
+        return 0;
+    };
+    let Some(wide_bytes) = max_size.checked_mul(guest_size_of::<wchar_t>()) else {
+        set_errno(env, EOVERFLOW);
+        return 0;
+    };
+    if max_size > 0 && !env.mem.is_valid_guest_range(wcs.cast_const().cast_void(), wide_bytes) {
+        set_errno(env, EFAULT);
+        return 0;
+    }
+    if !time_ptr.is_null()
+        && !env.mem.is_valid_guest_range(time_ptr.cast_void(), guest_size_of::<tm>())
+    {
+        set_errno(env, EFAULT);
+        return 0;
+    }
+    let c_format = env.mem.alloc(format_size).cast::<u8>();
+    if c_format.is_null() {
+        set_errno(env, ENOMEM);
+        return 0;
+    }
+    if env.mem.copy_to_guest(c_format.cast_void(), &format_bytes).is_none()
+        || env.mem.try_write(c_format + format_len, 0u8).is_none()
+    {
+        env.mem.free(c_format.cast());
+        set_errno(env, EFAULT);
+        return 0;
+    }
+    let c_output = env.mem.alloc(max_size).cast::<u8>();
+    if max_size > 0 && c_output.is_null() {
+        env.mem.free(c_format.cast());
+        set_errno(env, ENOMEM);
+        return 0;
+    }
+    let result = strftime(env, c_output.cast_mut(), max_size, c_format.cast_const(), time_ptr);
+    env.mem.free(c_format.cast());
+    if result > 0 {
+        let converted = mbstowcs(env, wcs, c_output.cast_const(), max_size);
+        if converted == GuestUSize::MAX {
+            env.mem.free(c_output.cast());
+            return 0;
+        }
+    }
+    env.mem.free(c_output.cast());
+    result
 }
 
 pub const FUNCTIONS: FunctionExports = &[
