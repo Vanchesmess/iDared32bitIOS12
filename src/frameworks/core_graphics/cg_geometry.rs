@@ -12,7 +12,7 @@ use std::ops::{Add, Mul, Sub};
 use super::CGFloat;
 use crate::abi::{impl_GuestRet_for_large_struct, GuestArg};
 use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
-use crate::mem::SafeRead;
+use crate::mem::{SafeRead, SafeWrite};
 use crate::Environment;
 
 /// The strings are like "{1, 2}" or "{{1, 2}, {3, 4}}", but any spaces are
@@ -33,6 +33,7 @@ pub struct CGPoint {
     pub y: CGFloat,
 }
 unsafe impl SafeRead for CGPoint {}
+unsafe impl SafeWrite for CGPoint {}
 impl_GuestRet_for_large_struct!(CGPoint);
 impl GuestArg for CGPoint {
     const REG_COUNT: usize = 2;
@@ -109,6 +110,7 @@ pub struct CGSize {
     pub height: CGFloat,
 }
 unsafe impl SafeRead for CGSize {}
+unsafe impl SafeWrite for CGSize {}
 impl_GuestRet_for_large_struct!(CGSize);
 impl GuestArg for CGSize {
     const REG_COUNT: usize = 2;
@@ -191,6 +193,7 @@ pub struct CGRect {
     pub size: CGSize,
 }
 unsafe impl SafeRead for CGRect {}
+unsafe impl SafeWrite for CGRect {}
 impl_GuestRet_for_large_struct!(CGRect);
 impl GuestArg for CGRect {
     const REG_COUNT: usize = 4;
