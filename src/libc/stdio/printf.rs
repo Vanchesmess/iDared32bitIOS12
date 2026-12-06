@@ -1351,12 +1351,20 @@ fn vfprintf(env: &mut Environment, stream: MutPtr<FILE>, format: ConstPtr<u8>, a
 
     let res = printf_inner::<false, _>(env, |mem, idx| mem.try_read(format + idx).unwrap_or(0), arg);
     // TODO: I/O error handling
-    match env.mem.read(stream).fd {
+    let Some(stream_value) = env.mem.try_read(stream) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
+    match stream_value.fd {
         STDIN_FILENO => panic!("Unexpected file descriptor"),
         STDOUT_FILENO => _ = std::io::stdout().write_all(&res),
         STDERR_FILENO => _ = std::io::stderr().write_all(&res),
         _ => {
             let buf = env.mem.alloc_and_write_cstr(res.as_slice());
+            if buf.is_null() {
+                set_errno(env, EFAULT);
+                return -1;
+            }
             let result = fwrite(
                 env,
                 buf.cast_const().cast(),
@@ -1364,8 +1372,10 @@ fn vfprintf(env: &mut Environment, stream: MutPtr<FILE>, format: ConstPtr<u8>, a
                 res.len() as GuestUSize,
                 stream,
             );
-            assert_eq!(result, res.len() as GuestUSize);
             env.mem.free(buf.cast());
+            if result != res.len() as GuestUSize {
+                return -1;
+            }
         }
     }
     res.len().try_into().unwrap()
@@ -1393,7 +1403,9 @@ pub const FUNCTIONS: FunctionExports = &[
 // Helper function, not a part of printf family
 // TODO: write proper libc's isspace()
 pub fn isspace(env: &mut Environment, src: ConstPtr<u8>) -> bool {
-    let c = env.mem.read(src);
+    let Some(c) = env.mem.try_read(src) else {
+        return false;
+    };
     isspace_inner(c)
 }
 pub fn isspace_inner(c: u8) -> bool {
