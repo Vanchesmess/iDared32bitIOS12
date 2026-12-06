@@ -772,3 +772,9 @@ A focused source pass inspected the following branch-head files for calls to the
 No calls to those legacy accessor APIs were found in the inspected files. In NSData, guest byte movement uses copy_from_guest, copy_to_guest, and fill_guest at the inspected call sites. This is compatible with sparse storage for those transfers because the host-side data is staged or copied through the backing abstraction rather than exposed as a borrowed contiguous guest slice.
 
 This is a targeted name-based source audit, not a complete pointer-lifetime proof. It does not cover every UIKit/Foundation implementation, indirect helper paths, or retained pointers encoded through other APIs. No compile or runtime validation was performed. Production Mem::new() remains contiguous, and sparse backing must not be enabled on the basis of this pass alone.
+
+### Core Foundation data/string and serialization follow-up audit
+
+A further targeted pass checked Core Foundation CFData and CFString, Foundation NSCoder, NSInvocation, property-list serialization, keyed archiving/unarchiving, and UIKit nib loading for direct calls to the legacy borrowed-slice, borrowed-string, or raw-pointer Mem accessors. No matching calls were found in these eight files.
+
+This result is limited to the accessor names scanned and the listed files. It does not establish that every pointer passed through these frameworks has a safe retained lifetime, and it is not a substitute for reviewing indirect helpers or the full serialization call graph. No build or runtime tests were performed; production Mem::new() remains contiguous.
