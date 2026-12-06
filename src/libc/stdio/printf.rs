@@ -920,15 +920,15 @@ where
         }
 
         let mut max_width: u32 = 0;
-        while let c @ b'0'..=b'9' = env.mem.read(format + format_char_idx) {
+        while let c @ b'0'..=b'9' = env.mem.try_read(format + format_char_idx).unwrap_or(0) {
             max_width = max_width * 10 + (c - b'0') as u32;
             format_char_idx += 1;
         }
 
-        let length_modifier = match env.mem.read(format + format_char_idx) {
+        let length_modifier = match env.mem.try_read(format + format_char_idx).unwrap_or(0) {
             b'h' => {
                 format_char_idx += 1;
-                if env.mem.read(format + format_char_idx) == b'h' {
+                if env.mem.try_read(format + format_char_idx).unwrap_or(0) == b'h' {
                     format_char_idx += 1;
                     Some("hh")
                 } else {
@@ -937,7 +937,7 @@ where
             }
             b'l' => {
                 format_char_idx += 1;
-                if env.mem.read(format + format_char_idx) == b'l' {
+                if env.mem.try_read(format + format_char_idx).unwrap_or(0) == b'l' {
                     format_char_idx += 1;
                     Some("ll")
                 } else {
@@ -954,7 +954,7 @@ where
             _ => None,
         };
 
-        let specifier = env.mem.read(format + format_char_idx);
+        let specifier = env.mem.try_read(format + format_char_idx).unwrap_or(0);
         format_char_idx += 1;
 
         if !b"[cn".contains(&specifier) {
@@ -1101,21 +1101,22 @@ where
             b'[' => {
                 assert!(length_modifier.is_none());
                 // [set] case
-                assert_ne!(env.mem.read(format + format_char_idx), b']');
+                assert_ne!(env.mem.try_read(format + format_char_idx).unwrap_or(0), b']');
                 let mut c: u8;
-                let inverted = if env.mem.read(format + format_char_idx) == b'^' {
+                let inverted = if env.mem.try_read(format + format_char_idx).unwrap_or(0) == b'^' {
                     format_char_idx += 1;
-                    assert_ne!(env.mem.read(format + format_char_idx), b']');
+                    assert_ne!(env.mem.try_read(format + format_char_idx).unwrap_or(0), b']');
                     true
                 } else {
                     false
                 };
                 // Build set
                 let mut set: HashSet<u8> = HashSet::new();
-                c = env.mem.read(format + format_char_idx);
+                c = env.mem.try_read(format + format_char_idx).unwrap_or(0);
                 format_char_idx += 1;
-                while c != b']' {
-                    if env.mem.read(format + format_char_idx) == b'-' {
+                if c == 0 { break 'outer; }
+                while c != b']' && c != 0 {
+                    if env.mem.try_read(format + format_char_idx).unwrap_or(0) == b'-' {
                         assert_ne!(env.mem.try_read(format + format_char_idx + 1).unwrap_or(0), b']');
                         let cc = env.mem.try_read(format + format_char_idx + 1).unwrap_or(0);
                         for x in c..=cc {
