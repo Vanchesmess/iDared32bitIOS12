@@ -1503,6 +1503,17 @@ pub(super) fn class_getClassMethod(
     cls: Class,
     name: SEL,
 ) -> MutPtr<method_t> {
+    if cls == nil {
+        return Ptr::null();
+    }
+    let Some(host_object) = env.objc.get_host_object(cls) else {
+        log!("class_getClassMethod: class {:?} is not registered", cls);
+        return Ptr::null();
+    };
+    if !host_object.as_any().is::<ClassHostObject>() {
+        log!("class_getClassMethod: object {:?} is not a runtime class", cls);
+        return Ptr::null();
+    }
     let metaclass = object_getClass(env, cls);
     class_getInstanceMethod(env, metaclass, name)
 }
