@@ -736,22 +736,61 @@ fn wcstombs(
     pwcs: MutPtr<wchar_t>,
     n: GuestUSize,
 ) -> GuestUSize {
-    // TODO: support other locales
-    let ctype_locale = setlocale(env, LC_CTYPE, Ptr::null());
-    assert_eq!(env.mem.read(ctype_locale), b'C');
-
+    set_errno(env, 0);
     if n == 0 {
         return 0;
     }
-    let wcstr = env.mem.wcstr_at_owned(pwcs);
-    let len: GuestUSize = wcstr.len() as GuestUSize;
-    let len = len.min(n);
-    log_dbg!("wcstombs '{}', len {}, n {}", wcstr, len, n);
-    env.mem.copy_to_guest(s.cast_mut().cast_void(), wcstr.as_bytes()).unwrap();
-    if len < n {
-        env.mem.write((s + len).cast_mut(), b'\0');
+    let mut bytes = Vec::new();
+    let mut offset: GuestUSize = 0;
+    loop {
+        let Some(ch) = env.mem.try_read(pwcs + offset) else {
+            set_errno(env, EFAULT);
+            return GuestUSize::MAX;
+        };
+        if ch == 0 {
+            break;
+        }
+        let Ok(byte) = u8::try_from(ch) else {
+            set_errno(env, EINVAL);
+            return GuestUSize::MAX;
+        };
+        if !byte.is_ascii() {
+            set_errno(env, EINVAL);
+            return GuestUSize::MAX;
+        }
+        if bytes.try_reserve(1).is_err() {
+            set_errno(env, ENOMEM);
+            return GuestUSize::MAX;
+        }
+        bytes.push(byte);
+        let Some(next) = offset.checked_add(1) else {
+            set_errno(env, EOVERFLOW);
+            return GuestUSize::MAX;
+        };
+        offset = next;
     }
-    len
+    let Ok(len) = GuestUSize::try_from(bytes.len()) else {
+        set_errno(env, EOVERFLOW);
+        return GuestUSize::MAX;
+    };
+    let written = len.min(n);
+    let Some(required) = written.checked_add(if written < n { 1 } else { 0 }) else {
+        set_errno(env, EOVERFLOW);
+        return GuestUSize::MAX;
+    };
+    if required > 0 && !env.mem.is_valid_guest_range(s.cast_mut().cast_void(), required) {
+        set_errno(env, EFAULT);
+        return GuestUSize::MAX;
+    }
+    if env.mem.copy_to_guest(s.cast_mut().cast_void(), &bytes[..written as usize]).is_none() {
+        set_errno(env, EFAULT);
+        return GuestUSize::MAX;
+    }
+    if written < n && env.mem.try_write((s + written).cast_mut(), b'\\0').is_none() {
+        set_errno(env, EFAULT);
+        return GuestUSize::MAX;
+    }
+    written
 }
 
 fn system(env: &mut Environment, cmd: ConstPtr<u8>) -> i32 {
