@@ -77,7 +77,7 @@ fn method_signature(env: &mut Environment, class: Class, sel: SEL) -> id {
     log_dbg!(
         "method signature: '{}' -> {:?}",
         sel.as_str(&env.mem),
-        env.mem.cstr_at_utf8(sig)
+        env.mem.cstr_at_utf8_owned(sig)
     );
     msg_class![env; NSMethodSignature signatureWithObjCTypes:sig]
 }
