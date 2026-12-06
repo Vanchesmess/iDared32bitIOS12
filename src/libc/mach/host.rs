@@ -11,7 +11,7 @@ use crate::dyld::FunctionExports;
 use crate::libc::mach::arm::vm_types::vm_size_t;
 use crate::libc::mach::core_types::natural_t;
 use crate::libc::mach::port::mach_port_t;
-use crate::libc::mach::thread_info::{kern_return_t, mach_msg_type_number_t, KERN_SUCCESS};
+use crate::libc::mach::thread_info::{kern_return_t, mach_msg_type_number_t, KERN_INVALID_ARGUMENT, KERN_SUCCESS};
 use crate::mem::{guest_size_of, MutPtr, SafeRead, SafeWrite, PAGE_SIZE};
 use crate::{export_c_func, Environment};
 
@@ -67,7 +67,9 @@ fn host_page_size(
     host: host_t,
     out_page_size: MutPtr<vm_size_t>,
 ) -> kern_return_t {
-    assert_eq!(host, MACH_HOST_SELF);
+    if host != MACH_HOST_SELF || out_page_size.is_null() {
+        return KERN_INVALID_ARGUMENT;
+    }
     env.mem.write(out_page_size, PAGE_SIZE);
     KERN_SUCCESS
 }
@@ -79,11 +81,18 @@ fn host_statistics(
     host_info_out: host_info_t,
     host_info_out_count: MutPtr<mach_msg_type_number_t>,
 ) -> kern_return_t {
-    assert_eq!(host, MACH_HOST_SELF);
-    assert_eq!(flavor, HOST_VM_INFO);
+    if host != MACH_HOST_SELF
+        || flavor != HOST_VM_INFO
+        || host_info_out.is_null()
+        || host_info_out_count.is_null()
+    {
+        return KERN_INVALID_ARGUMENT;
+    }
     let out_size_available = env.mem.read(host_info_out_count);
     let out_size_expected = guest_size_of::<vm_statistics>() / guest_size_of::<natural_t>();
-    assert_eq!(out_size_expected, out_size_available);
+    if out_size_expected > out_size_available {
+        return KERN_INVALID_ARGUMENT;
+    }
     // Below values corresponds to a run of an iPod Touch 4 running iOS 6.1.
     // As touchHLE doesn't have a paging system (yet? never?),
     // those numbers are (mostly) meaningless.
