@@ -983,9 +983,10 @@ The typed guest-memory access layer in `src/mem.rs` currently has a deliberately
 
 - Signed and unsigned fixed-width integers, `f32`, `f64`, and guest `Ptr<T, MUT>` use the default byte-copy decoder. These types accept every bit pattern; guest pointers are represented by a 32-bit address rather than host pointers.
 - `bool` has a custom decoder that maps zero to `false` and every nonzero guest byte to `true`, avoiding construction of an invalid Rust `bool`.
-- There are no enum, `NonZero*`, `char`, host-sized integer, or arbitrary struct decoders in the `mem.rs` implementation list. Such types must not be added with the default decoder unless every possible guest bit pattern is valid for the Rust type.
+- Additional explicit decoders exist for `GuestFunction` in `src/abi.rs` and the packed Core Audio ABI records `AudioStreamBasicDescription`, `SMPTETime`, and `AudioTimeStamp` in `src/frameworks/core_audio_types.rs`. Their fields are fixed-width integers, floats, and guest pointers; the Core Audio records use packed C layout.
+- No enum, `NonZero*`, `char`, or host-sized integer decoder was found in the inspected implementations. Such types must not be added with the default decoder unless every possible guest bit pattern is valid for the Rust type.
 - `SafeWrite` previously had a blanket safe implementation for every `SafeRead` type. That was too broad: a valid-to-read type can still contain uninitialized padding, and `Mem::write` copies the complete object representation as bytes.
-- `SafeWrite` is now an unsafe trait with an explicit implementation list for the scalar and guest-pointer types whose complete representations are initialized. Adding a padded struct requires a deliberate ABI layout and explicit initialization of every byte, including padding.
+- `SafeWrite` is now an unsafe trait with explicit implementations for scalar and guest-pointer types, the transparent `GuestFunction` wrapper, and the packed Core Audio records. The Core Audio layouts have no padding bytes. Adding another struct requires a deliberate ABI layout and explicit initialization of every byte, including padding.
 
 Tests now cover all 256 possible guest `bool` bytes, all-ones integer and floating-point bit patterns, the maximum 32-bit guest pointer value, and the fixed 4-byte guest pointer representation. These tests are added but have not been compiled or executed.
 
