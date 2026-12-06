@@ -1427,3 +1427,6 @@ This is defensive handling of the existing cooperative pthread synchronization d
 
 
 - Marked packed `method_t` as `SafeWrite`: its representation is exactly three 32-bit guest pointers with no padding, so method reflection and swizzling can safely publish complete records through the checked guest-memory writer.
+
+
+- Removed the nonstandard trailing `?` marker from host variadic method encodings. Variadicness is not represented as an extra Objective-C method argument, so reflection now reports only the fixed arguments (including self and _cmd).

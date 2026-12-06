@@ -124,7 +124,6 @@ macro_rules! impl_HostIMP {
                     TYPE_ID,
                     TYPE_SEL,
                     $(type_char(TypeId::of::<$P>()),)*
-                    '?', // TODO: Varargs
                 ])
             }
         }
