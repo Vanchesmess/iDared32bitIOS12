@@ -448,7 +448,7 @@ impl HeapAllocator {
 
     pub fn alloc(&mut self, vm: &mut VMAllocator, size: GuestUSize) -> Option<Chunk> {
         let size = size.max(MIN_CHUNK_SIZE);
-        let size = Self::align(size, MIN_CHUNK_SIZE);
+        let size = Self::align(size, MIN_CHUNK_SIZE)?;
 
         let alloc = if size > Self::HEAP_ALLOCATION_THRESHOLD {
             let alloc = vm.allocate(None, size).ok()?;
@@ -469,18 +469,24 @@ impl HeapAllocator {
     /// Special case for valloc().
     /// This does not respect [Self::HEAP_ALLOCATION_THRESHOLD]!
     pub fn valloc(&mut self, vm: &mut VMAllocator, size: GuestUSize) -> Option<Chunk> {
-        assert!(size > 0); // TODO
-        let size = size.next_multiple_of(PAGE_SIZE);
+        if size == 0 {
+            return None;
+        }
+        let size = Self::align(size, PAGE_SIZE)?;
         let alloc = vm.allocate(None, size).ok()?;
         self.external_chunks.insert(alloc);
         Some(alloc)
     }
 
-    fn align(size: GuestUSize, align: GuestUSize) -> GuestUSize {
-        if !size.is_multiple_of(align) {
-            size + align - (size % align)
+    fn align(size: GuestUSize, align: GuestUSize) -> Option<GuestUSize> {
+        if align == 0 {
+            return None;
+        }
+        let remainder = size % align;
+        if remainder == 0 {
+            Some(size)
         } else {
-            size
+            size.checked_add(align - remainder)
         }
     }
 
@@ -570,7 +576,13 @@ impl VMAllocator {
         address: Option<VAddr>,
         size: GuestUSize,
     ) -> Result<Chunk, VMAllocError> {
-        let size = size.next_multiple_of(PAGE_SIZE);
+        if size == 0 {
+            return Err(VMAllocError::NoSpace);
+        }
+        let size = size
+            .checked_add(PAGE_SIZE - 1)
+            .map(|rounded| rounded & !(PAGE_SIZE - 1))
+            .ok_or(VMAllocError::NoSpace)?;
         match address {
             Some(address) => {
                 let address = address & !(PAGE_SIZE - 1);
