@@ -142,6 +142,26 @@ mod chunk_tests {
     }
 
     #[test]
+    fn merge_chunks_at_top_of_guest_address_space() {
+        let lower = Chunk::new(u32::MAX - 0x1fff, 0x1000);
+        let upper = Chunk::new(u32::MAX - 0x0fff, 0x1000);
+        assert_eq!(lower.merge(upper), Chunk::new(u32::MAX - 0x1fff, 0x2000));
+        assert_eq!(upper.merge(lower), Chunk::new(u32::MAX - 0x1fff, 0x2000));
+    }
+
+    #[test]
+    fn deallocate_final_guest_page_without_wrapping_adjacency() {
+        let mut vm = super::VMAllocator::new(u32::MAX - 0xffff, 0x10000);
+        let final_page = u32::MAX - 0x0fff;
+        let allocated = vm.allocate(Some(final_page), 0x1000).unwrap();
+        assert_eq!(allocated.base, final_page);
+        let freed = vm.deallocate(final_page, 0x1000);
+        assert_eq!(freed.base, final_page);
+        assert_eq!(freed.size.get(), 0x1000);
+        assert_eq!(vm.allocate(Some(final_page), 0x1000).unwrap().base, final_page);
+    }
+
+    #[test]
     fn difference() {
         let test_chunk = Chunk::new(10, 10);
         assert_eq!(
