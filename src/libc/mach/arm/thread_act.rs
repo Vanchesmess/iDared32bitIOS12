@@ -78,8 +78,8 @@ fn thread_get_state(
     };
 
     let state_size = guest_size_of::<arm_thread_state>();
-    if !env.mem.is_valid_guest_range(old_state.cast(), state_size)
-        || !env.mem.is_valid_guest_range(old_state_count.cast(), guest_size_of::<mach_msg_type_number_t>())
+    if !env.mem.is_valid_guest_range(old_state.cast_const().cast_void(), state_size)
+        || !env.mem.is_valid_guest_range(old_state_count.cast_const().cast_void(), guest_size_of::<mach_msg_type_number_t>())
     {
         return KERN_INVALID_ARGUMENT;
     }
