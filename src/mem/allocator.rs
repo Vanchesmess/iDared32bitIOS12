@@ -454,11 +454,10 @@ impl HeapAllocator {
         let mut backing_chunks = Vec::new();
 
         if size > 0 {
-            let base_chunk = vm
-                .allocate(None, size)
-                .expect("Failed to allocate heap space");
-            backing_chunks.push(base_chunk);
-            unused_chunks.insert(base_chunk);
+            if let Ok(base_chunk) = vm.allocate(None, size) {
+                backing_chunks.push(base_chunk);
+                unused_chunks.insert(base_chunk);
+            }
         }
 
         HeapAllocator {
@@ -479,8 +478,11 @@ impl HeapAllocator {
             alloc
         } else {
             let alloc = self.unused_chunks.allocate(size).or_else(|| {
-                self.grow(vm);
-                self.unused_chunks.allocate(size)
+                if self.grow(vm) {
+                    self.unused_chunks.allocate(size)
+                } else {
+                    None
+                }
             })?;
             self.used_chunks.insert(alloc);
             alloc
@@ -558,14 +560,16 @@ impl HeapAllocator {
         self.external_chunks.into_iter().chain(self.backing_chunks)
     }
 
-    fn grow(&mut self, vm: &mut VMAllocator) {
+    fn grow(&mut self, vm: &mut VMAllocator) -> bool {
         log!("Attempting to grow heap.");
-        let chunk = vm
-            .allocate(None, Self::HEAP_CHUNK_SIZE)
-            .expect("Failed to allocate memory for heap.");
+        let Ok(chunk) = vm.allocate(None, Self::HEAP_CHUNK_SIZE) else {
+            log!("Unable to grow heap: guest VM space exhausted.");
+            return false;
+        };
 
         self.backing_chunks.push(chunk);
         self.unused_chunks.insert(chunk);
+        true
     }
 }
 
