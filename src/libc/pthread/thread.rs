@@ -8,7 +8,7 @@
 use crate::abi::GuestFunction;
 use crate::dyld::{export_c_func, FunctionExports};
 use crate::libc::errno::{EDEADLK, EINVAL, ESRCH};
-use crate::mem::{self, ConstPtr, GuestUSize, MutPtr, MutVoidPtr, Ptr, SafeRead, PAGE_SIZE};
+use crate::mem::{self, ConstPtr, GuestUSize, MutPtr, MutVoidPtr, Ptr, SafeRead, SafeWrite, PAGE_SIZE};
 use crate::{Environment, ThreadId};
 use std::collections::HashMap;
 
@@ -37,6 +37,7 @@ pub struct pthread_attr_t {
     _unused: [u32; 5],
 }
 unsafe impl SafeRead for pthread_attr_t {}
+unsafe impl SafeWrite for pthread_attr_t {}
 
 #[derive(Copy, Clone, Debug, Default)]
 #[repr(C, packed)]
@@ -44,6 +45,7 @@ pub struct sched_param {
     pub sched_priority: i32,
 }
 unsafe impl SafeRead for sched_param {}
+unsafe impl SafeWrite for sched_param {}
 
 const DEFAULT_ATTR: pthread_attr_t = pthread_attr_t {
     magic: MAGIC_ATTR,
@@ -62,6 +64,7 @@ pub struct OpaqueThread {
     magic: u32,
 }
 unsafe impl SafeRead for OpaqueThread {}
+unsafe impl SafeWrite for OpaqueThread {}
 
 #[allow(non_camel_case_types)]
 pub type pthread_t = MutPtr<OpaqueThread>;
