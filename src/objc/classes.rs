@@ -1205,27 +1205,49 @@ pub(super) fn class_copyPropertyList(
     cls: Class,
     out_count: MutPtr<u32>,
 ) -> MutPtr<objc_property_t> {
-    let properties = if cls == nil {
-        Vec::new()
+    let properties: &[objc_property_t] = if cls == nil {
+        &[]
     } else {
-        env.objc.borrow::<ClassHostObject>(cls).properties.clone()
+        &env.objc.borrow::<ClassHostObject>(cls).properties
     };
-    let count: GuestUSize = properties.len().try_into().unwrap();
-    if !out_count.is_null() {
-        env.mem.write(out_count, count);
+    let Some(count) = GuestUSize::try_from(properties.len()).ok() else {
+        return Ptr::null();
+    };
+    if !out_count.is_null() && env.mem.try_write(out_count, count).is_none() {
+        return Ptr::null();
     }
     if count == 0 {
         return Ptr::null();
     }
+
     // NULL-terminated, and freed by the caller with free().
-    let list: MutPtr<objc_property_t> = env
-        .mem
-        .alloc((count + 1) * guest_size_of::<objc_property_t>())
-        .cast();
-    for (i, property) in properties.into_iter().enumerate() {
-        env.mem.write(list + i.try_into().unwrap(), property);
+    let Some(element_count) = count.checked_add(1) else {
+        return Ptr::null();
+    };
+    let Some(allocation_size) =
+        element_count.checked_mul(guest_size_of::<objc_property_t>())
+    else {
+        return Ptr::null();
+    };
+    let list: MutPtr<objc_property_t> = env.mem.alloc(allocation_size).cast();
+    if list.is_null() {
+        return Ptr::null();
     }
-    env.mem.write(list + count, Ptr::null());
+
+    for (index, &property) in properties.iter().enumerate() {
+        let Ok(index) = GuestUSize::try_from(index) else {
+            env.mem.free(list.cast());
+            return Ptr::null();
+        };
+        if env.mem.try_write(list + index, property).is_none() {
+            env.mem.free(list.cast());
+            return Ptr::null();
+        }
+    }
+    if env.mem.try_write(list + count, Ptr::null()).is_none() {
+        env.mem.free(list.cast());
+        return Ptr::null();
+    }
     list
 }
 
