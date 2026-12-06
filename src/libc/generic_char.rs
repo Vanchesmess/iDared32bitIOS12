@@ -6,6 +6,7 @@
 //! Generic versions of string functions for use by [super::string] and
 //! [super::wchar].
 
+use crate::libc::errno::{set_errno, EFAULT, EOVERFLOW};
 use crate::mem::{guest_size_of, ConstPtr, GuestUSize, MutPtr, Ptr, SafeRead};
 use crate::Environment;
 use std::cmp::Ordering;
@@ -32,8 +33,19 @@ impl<T: Copy + Default + Eq + Ord + SafeRead + Debug> GenericChar<T> {
         if count > dest_count {
             panic!("buffer overflow!");
         }
+        let Some(bytes) = count.checked_mul(guest_size_of::<T>()) else {
+            set_errno(env, EOVERFLOW);
+            return Ptr::null();
+        };
+        if bytes > 0 && !env.mem.is_valid_guest_range(dest.cast_const().cast_void(), bytes) {
+            set_errno(env, EFAULT);
+            return Ptr::null();
+        }
         for i in 0..count {
-            env.mem.write(dest + i, ch);
+            if env.mem.try_write(dest + i, ch).is_none() {
+                set_errno(env, EFAULT);
+                return Ptr::null();
+            }
         }
         dest
     }
@@ -48,8 +60,18 @@ impl<T: Copy + Default + Eq + Ord + SafeRead + Debug> GenericChar<T> {
         if size > dest_size {
             panic!("buffer overflow!");
         }
-        env.mem
-            .memmove(dest.cast(), src.cast(), size * guest_size_of::<T>());
+        let Some(bytes) = size.checked_mul(guest_size_of::<T>()) else {
+            set_errno(env, EOVERFLOW);
+            return Ptr::null();
+        };
+        if bytes > 0
+            && (!env.mem.is_valid_guest_range(dest.cast_const().cast_void(), bytes)
+                || !env.mem.is_valid_guest_range(src.cast_void(), bytes))
+        {
+            set_errno(env, EFAULT);
+            return Ptr::null();
+        }
+        env.mem.memmove(dest.cast(), src.cast(), bytes);
         dest
     }
 
@@ -63,8 +85,18 @@ impl<T: Copy + Default + Eq + Ord + SafeRead + Debug> GenericChar<T> {
         if size > dest_size {
             panic!("buffer overflow!");
         }
-        env.mem
-            .memmove(dest.cast(), src.cast(), size * guest_size_of::<T>());
+        let Some(bytes) = size.checked_mul(guest_size_of::<T>()) else {
+            set_errno(env, EOVERFLOW);
+            return Ptr::null();
+        };
+        if bytes > 0
+            && (!env.mem.is_valid_guest_range(dest.cast_const().cast_void(), bytes)
+                || !env.mem.is_valid_guest_range(src.cast_void(), bytes))
+        {
+            set_errno(env, EFAULT);
+            return Ptr::null();
+        }
+        env.mem.memmove(dest.cast(), src.cast(), bytes);
         dest
     }
 
@@ -74,20 +106,28 @@ impl<T: Copy + Default + Eq + Ord + SafeRead + Debug> GenericChar<T> {
         b: ConstPtr<T>,
         n: GuestUSize,
     ) -> i32 {
-        let mut offset = 0;
-        while offset < n {
-            let char_a = env.mem.read(a + offset);
-            let char_b = env.mem.read(b + offset);
-            offset += 1;
-
-            // TODO: While the C standard only requires this value to be
-            // non-zero and have the right sign, the man pages for iOS say this
-            // value should have a magnitude corresponding to the difference
-            // between the first differing bytes. Maybe some app relies on that?
+        if n == 0 { return 0; }
+        let Some(bytes) = n.checked_mul(guest_size_of::<T>()) else {
+            set_errno(env, EOVERFLOW);
+            return 0;
+        };
+        if !env.mem.is_valid_guest_range(a.cast_void(), bytes)
+            || !env.mem.is_valid_guest_range(b.cast_void(), bytes)
+        {
+            set_errno(env, EFAULT);
+            return 0;
+        }
+        for offset in 0..n {
+            let (Some(char_a), Some(char_b)) =
+                (env.mem.try_read(a + offset), env.mem.try_read(b + offset))
+            else {
+                set_errno(env, EFAULT);
+                return 0;
+            };
             match char_a.cmp(&char_b) {
                 Ordering::Less => return -1,
                 Ordering::Greater => return 1,
-                Ordering::Equal => continue,
+                Ordering::Equal => {}
             }
         }
         0
@@ -99,10 +139,20 @@ impl<T: Copy + Default + Eq + Ord + SafeRead + Debug> GenericChar<T> {
         c: T,
         size: GuestUSize,
     ) -> ConstPtr<T> {
+        let Some(bytes) = size.checked_mul(guest_size_of::<T>()) else {
+            set_errno(env, EOVERFLOW);
+            return Ptr::null();
+        };
+        if bytes > 0 && !env.mem.is_valid_guest_range(string.cast_void(), bytes) {
+            set_errno(env, EFAULT);
+            return Ptr::null();
+        }
         for i in 0..size {
-            if env.mem.read(string + i) == c {
-                return string + i;
-            }
+            let Some(value) = env.mem.try_read(string + i) else {
+                set_errno(env, EFAULT);
+                return Ptr::null();
+            };
+            if value == c { return string + i; }
         }
         Ptr::null()
     }
