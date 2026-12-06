@@ -1138,3 +1138,13 @@ Remaining: generic comparison/search/span routines and `glob` still need review.
 - `wcstol` and `wcstoul` now validate locale, wide-string input, end-pointer range, base, temporary allocation, and output pointer updates.
 
 Remaining work: `fcvt` / `ecvt` style formatting paths still contain assertions and direct guest writes; `system`, `realpath` allocation paths, and filesystem directory enumeration deserve a follow-up review. `glob` deliberately returns `EINVAL` for unsupported wildcard syntax and unsupported flags rather than panicking. Checked-buffer overflow panic behavior in generic fortified string helpers remains unchanged. No Rust compilation, unit tests, Codemagic build, or iPad runtime test was performed.
+
+
+## Follow-up: numeric formatting and directory enumeration
+
+- `fcvt` validates both required output pointers, rejects unsupported precision and non-finite input with errno instead of asserting, checks its fixed result-buffer capacity, and handles allocation and guest writes fallibly. The per-environment result buffer is allocated only after validation and a successful allocation.
+- `basename` now reads guest paths through the fallible C-string API, checks its fixed output capacity, handles buffer-allocation failure, and uses fallible guest copies/termination writes.
+- `opendir` now validates the guest path, distinguishes missing paths from non-directories, handles filesystem enumeration errors, reserves host-side directory-entry storage fallibly, checks guest allocation/writes, and reserves both directory registries before publishing the handle.
+- Directory entry name copies now reserve host string storage fallibly before copying.
+
+Remaining: `system()` is intentionally unsupported and still has a TODO path for non-null commands; it should be made an explicit unsupported-operation result rather than invoking a host shell. Other libc formatting/conversion and filesystem APIs still need review. These source changes have not been compiled, unit-tested, run through Codemagic, or exercised on the iPad.
