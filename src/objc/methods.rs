@@ -723,6 +723,125 @@ pub(super) fn method_getImplementation(
         .unwrap_or(GuestFunction::from_addr_with_thumb_bit(0))
 }
 
+/// Exchanges the implementations represented by two runtime-managed Method handles.
+pub(super) fn method_exchangeImplementations(
+    env: &mut Environment,
+    first: MutPtr<method_t>,
+    second: MutPtr<method_t>,
+) {
+    if first == second {
+        return;
+    }
+    let Some(first_record) = env.mem.try_read(first) else {
+        log!("method_exchangeImplementations: invalid first Method pointer");
+        return;
+    };
+    let Some(second_record) = env.mem.try_read(second) else {
+        log!("method_exchangeImplementations: invalid second Method pointer");
+        return;
+    };
+
+    let find_method = |handle| {
+        env.objc
+            .method_handles
+            .iter()
+            .find_map(|(&(class, selector), &known)| (known == handle).then_some((class, selector)))
+    };
+    let Some((first_class, first_selector)) = find_method(first) else {
+        log!("method_exchangeImplementations: first Method is not runtime-managed");
+        return;
+    };
+    let Some((second_class, second_selector)) = find_method(second) else {
+        log!("method_exchangeImplementations: second Method is not runtime-managed");
+        return;
+    };
+
+    let Some(first_host) = env.objc.get_host_object(first_class) else {
+        return;
+    };
+    let Some(second_host) = env.objc.get_host_object(second_class) else {
+        return;
+    };
+    if !first_host.as_any().is::<ClassHostObject>()
+        || !second_host.as_any().is::<ClassHostObject>()
+    {
+        log!("method_exchangeImplementations: Method owner is not a runtime class");
+        return;
+    }
+
+    let Some(first_imp) = env
+        .objc
+        .borrow::<ClassHostObject>(first_class)
+        .methods
+        .get(&first_selector)
+        .map(|method| method.imp.clone())
+    else {
+        log!("method_exchangeImplementations: first selector is missing");
+        return;
+    };
+    let Some(second_imp) = env
+        .objc
+        .borrow::<ClassHostObject>(second_class)
+        .methods
+        .get(&second_selector)
+        .map(|method| method.imp.clone())
+    else {
+        log!("method_exchangeImplementations: second selector is missing");
+        return;
+    };
+
+    let new_first_record = method_t {
+        name: first_record.name,
+        types: first_record.types,
+        imp: second_record.imp,
+    };
+    let new_second_record = method_t {
+        name: second_record.name,
+        types: second_record.types,
+        imp: first_record.imp,
+    };
+    if env.mem.try_write(first, new_first_record).is_none() {
+        log!("method_exchangeImplementations: unable to update first Method");
+        return;
+    }
+    if env.mem.try_write(second, new_second_record).is_none() {
+        let _ = env.mem.try_write(first, first_record);
+        log!("method_exchangeImplementations: unable to update second Method");
+        return;
+    }
+
+    if first_class == second_class {
+        let mut class = env.objc.borrow_mut::<ClassHostObject>(first_class);
+        if let Some(method) = class.methods.get_mut(&first_selector) {
+            method.imp = second_imp.clone();
+        }
+        if let Some(method) = class.methods.get_mut(&second_selector) {
+            method.imp = first_imp.clone();
+        }
+    } else {
+        if let Some(method) = env
+            .objc
+            .borrow_mut::<ClassHostObject>(first_class)
+            .methods
+            .get_mut(&first_selector)
+        {
+            method.imp = second_imp;
+        }
+        if let Some(method) = env
+            .objc
+            .borrow_mut::<ClassHostObject>(second_class)
+            .methods
+            .get_mut(&second_selector)
+        {
+            method.imp = first_imp;
+        }
+    }
+
+    env.objc.cached_guest_functions.retain(|&(_, selector), _| {
+        selector != first_selector && selector != second_selector
+    });
+}
+
 /// Replaces the implementation represented by a Method returned from
 /// class_getInstanceMethod(). The public Method record and the internal
 /// dispatch table must change together, otherwise objc_msgSend would continue

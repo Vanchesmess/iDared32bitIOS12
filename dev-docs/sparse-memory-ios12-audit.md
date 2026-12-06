@@ -1369,3 +1369,11 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - It resolves the class object's metaclass and reuses the hardened `class_getInstanceMethod()` superclass traversal, so inherited class methods are found through the metaclass chain.
 - Nil classes naturally return NULL through `object_getClass()` and the existing instance-method lookup.
 - Static source review only; compilation and device behavior remain unverified.
+
+
+## Objective-C method swizzling
+
+- Added and exported `method_exchangeImplementations()`.
+- It validates both Method pointers and their runtime ownership, swaps the guest-facing IMP fields and host-side dispatch implementations, and invalidates cached trampolines for both selectors.
+- If writing the second Method record fails, the first guest record is restored before returning.
+- Static source review only; compilation and runtime behavior remain unverified.
