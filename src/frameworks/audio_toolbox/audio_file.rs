@@ -15,7 +15,7 @@ use crate::frameworks::core_audio_types::{
 };
 use crate::frameworks::core_foundation::cf_url::CFURLRef;
 use crate::frameworks::foundation::ns_url::to_rust_path;
-use crate::mem::{guest_size_of, GuestUSize, MutPtr, MutVoidPtr, SafeRead};
+use crate::mem::{guest_size_of, GuestUSize, MutPtr, MutVoidPtr, SafeRead, SafeWrite};
 use crate::Environment;
 use std::collections::HashMap;
 
@@ -38,6 +38,7 @@ pub struct OpaqueAudioFileID {
     _filler: u8,
 }
 unsafe impl SafeRead for OpaqueAudioFileID {}
+unsafe impl SafeWrite for OpaqueAudioFileID {}
 
 pub type AudioFileID = MutPtr<OpaqueAudioFileID>;
 
@@ -48,6 +49,7 @@ struct AudioFilePacketTableInfo {
     remainder_frames: i32,
 }
 unsafe impl SafeRead for AudioFilePacketTableInfo {}
+unsafe impl SafeWrite for AudioFilePacketTableInfo {}
 
 #[allow(dead_code)]
 const kAudioFileFileNotFoundError: OSStatus = -43;
@@ -405,6 +407,7 @@ pub(super) struct AudioStreamPacketDescription {
     pub(super) data_byte_size: u32,
 }
 unsafe impl SafeRead for AudioStreamPacketDescription {}
+unsafe impl SafeWrite for AudioStreamPacketDescription {}
 
 /// Read packets of a file decoded from a compressed format (see
 /// [audio::CompressedFormat]), which apps see as variable-size.
@@ -626,4 +629,17 @@ pub(crate) fn guest_audio_file_read_from_vec(
         .insert(guest_audio_file, host_object);
 
     Ok(guest_audio_file)
+}
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_audio_file_records_are_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<OpaqueAudioFileID>();
+        assert_safe_write::<AudioFilePacketTableInfo>();
+        assert_safe_write::<AudioStreamPacketDescription>();
+    }
 }
