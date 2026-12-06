@@ -713,4 +713,22 @@ mod allocation_size_tests {
             Err(VMAllocError::NoSpace)
         ));
     }
+
+    #[test]
+    fn heap_growth_returns_none_when_guest_vm_space_is_exhausted() {
+        let mut vm = VMAllocator::new(0, PAGE_SIZE);
+        let mut heap = HeapAllocator::new(&mut vm, PAGE_SIZE);
+
+        assert!(heap.alloc(&mut vm, 16).is_some());
+        assert!(heap.alloc(&mut vm, 16).is_none());
+    }
+
+    #[test]
+    fn heap_creation_and_growth_survive_unavailable_initial_chunk() {
+        let mut vm = VMAllocator::new(0, PAGE_SIZE);
+        let _reservation = vm.allocate(None, PAGE_SIZE).unwrap();
+        let mut heap = HeapAllocator::new(&mut vm, PAGE_SIZE);
+
+        assert!(heap.alloc(&mut vm, 16).is_none());
+    }
 }
