@@ -621,3 +621,6 @@ device validation.
 
 - `avfoundation/av_audio_player.rs`: `AVAudioPlayer initWithData:` now
   stages NSData contents into an owned byte vector before audio-file parsing.
+
+- `uikit/ui_nib.rs`: nib-format detection now copies only the bounded
+  ten-byte magic prefix from NSData instead of borrowing a guest slice.
