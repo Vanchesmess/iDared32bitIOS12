@@ -736,3 +736,9 @@ The next source pass inspected these branch-head files for direct legacy `Mem` a
 - UIKit table-view and text-view implementations, windows, base view controllers, navigation controllers, and tab-bar controllers.
 
 No direct calls to the legacy accessor names were found in these files. A secondary textual scan of the larger animation, table/text view, and controller files also found no `GuestUSize`/`GuestPtr`, raw-pointer conversion, `from_raw_parts`, or `transmute` references. This narrows the likely guest-memory exposure in these wrappers, but it is not a proof of pointer safety: Objective-C object state and indirect helper calls still require a full call-graph and retained-lifetime review. Production backing remains contiguous.
+
+### mGBA direct-pointer bypass removal
+
+The CPU wrapper previously retained an optional C-side fast path for guest data accesses (`data_base`, `data_floor`, and `direct_data`). The current Rust constructor always passed a null pointer, so the path was dormant, but it remained an unnecessary way to bypass guest-memory callbacks. The path has now been removed from `lib.c` and `wrapper.h`; all mGBA data loads/stores use `touchHLE_cpu_read_*` / `touchHLE_cpu_write_*` callbacks. The CPU constructor and Rust FFI no longer accept the obsolete direct-memory pointer or null-page count, and the unused fetch-region setter has been removed. Instruction fetch continues to use the callbacks installed for each `run_or_step`; a static placeholder remains only for mGBA's reset-time prefetch.
+
+The former `direct_data_access` CPU test is now named `callback_data_access`; its existing assertions exercise unaligned callback reads/writes and invalid-address reporting. This is a source-level change only: no C/Rust compilation or runtime test has been performed in this environment. The contiguous production `Mem` backend is unchanged, so this does not yet fix the iOS 12 4 GiB reservation failure or enable sparse backing.
