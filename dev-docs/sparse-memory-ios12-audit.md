@@ -713,3 +713,16 @@ No live direct calls to those legacy accessor APIs were found in these inspected
 - Added a sparse-page test that writes a full non-zero page, zeroes only an interior range, verifies that bytes on both sides remain unchanged, and confirms the backing page is retained.
 - The same test then zeroes the complete page and verifies that the sparse backing releases it.
 - This covers the partial-free/partial-zero behavior needed when `vm_free` or heap cleanup touches only part of a materialized sparse page. The test has not been compiled or run.
+
+### Networking, motion, notifications, and WebView follow-up audit
+
+A further branch-head pass inspected the following files for direct uses of the legacy contiguous-memory accessors listed above:
+
+- CFNetwork HTTP message support.
+- Core Location and Core Motion.
+- Foundation notification objects and notification-center delivery.
+- UIKit accelerometer and local-notification support.
+- UIKit WebView and its HTML bridge, URL cache, URL connection, and Foundation/Core Foundation stream implementations.
+- UIKit event and touch implementations.
+
+No matching live direct accessor calls were found in these files. This pass is still a name-based, targeted source audit: it does not prove that no guest pointer is retained through another API shape, nor does it replace a complete repository-wide inventory and lifetime analysis. Production `Mem::new()` therefore remains on contiguous backing.
