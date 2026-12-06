@@ -244,7 +244,7 @@ pub struct Mem {
     /// rather than through [Mem::read]/[Mem::write]: always for instruction
     /// fetch, and, unless direct access is disabled, for data outside the
     /// null page.
-    bytes: *mut Bytes,
+    backing: MemoryBacking,
 
     /// The size of the __PAGE_ZERO segment, where pointer accesses are trapped
     /// to prevent null pointer derefrences.
@@ -264,14 +264,24 @@ pub struct Mem {
     pub(super) zero_memory_on_free: bool,
 }
 
+enum MemoryBacking {
+    /// Existing contiguous mapping, retained while legacy pointer/slice APIs
+    /// are still needed by some host integrations.
+    Contiguous(*mut Bytes),
+    /// Lazily allocated 4 KiB guest pages. No contiguous 4 GiB mapping.
+    Sparse(SparsePageStore),
+}
+
 impl Drop for Mem {
     fn drop(&mut self) {
-        unsafe {
-            crate::mem::host::free_memory(
-                self.bytes.cast(),
-                std::mem::size_of::<Bytes>() + HOST_SLACK_SIZE,
-            )
-            .unwrap();
+        if let MemoryBacking::Contiguous(bytes) = self.backing {
+            unsafe {
+                crate::mem::host::free_memory(
+                    bytes.cast(),
+                    std::mem::size_of::<Bytes>() + HOST_SLACK_SIZE,
+                )
+                .unwrap();
+            }
         }
     }
 }
@@ -355,14 +365,42 @@ impl Mem {
     /// of [Mem]. You must not use it while a `&mut` is held on some region of
     /// guest memory.
     pub unsafe fn direct_memory_access_ptr(&mut self) -> *mut std::ffi::c_void {
-        self.bytes.cast()
+        match self.backing {
+            MemoryBacking::Contiguous(bytes) => bytes.cast(),
+            MemoryBacking::Sparse(_) => {
+                panic!("Direct host pointer access is unavailable for sparse guest memory")
+            }
+        }
     }
 
     fn bytes(&self) -> &Bytes {
-        unsafe { &*self.bytes }
+        match self.backing {
+            MemoryBacking::Contiguous(bytes) => unsafe { &*bytes },
+            MemoryBacking::Sparse(_) => {
+                panic!("Contiguous guest slice requested from sparse guest memory")
+            }
+        }
     }
     fn bytes_mut(&mut self) -> &mut Bytes {
-        unsafe { &mut *self.bytes }
+        match self.backing {
+            MemoryBacking::Contiguous(bytes) => unsafe { &mut *bytes },
+            MemoryBacking::Sparse(_) => {
+                panic!("Contiguous mutable guest slice requested from sparse guest memory")
+            }
+        }
+    }
+
+    /// Construct sparse-backed guest memory for focused unit tests while the
+    /// default runtime remains on the contiguous backend during migration.
+    #[cfg(test)]
+    fn new_sparse_for_tests() -> Mem {
+        Mem {
+            backing: MemoryBacking::Sparse(SparsePageStore::new()),
+            null_segment_size: 0,
+            vm_allocator: VMAllocator::new(0, Self::MAIN_THREAD_STACK_LOW_END),
+            heap_allocator: None,
+            zero_memory_on_free: true,
+        }
     }
 
     // the performance characteristics of this hasn't been profiled, but it
@@ -381,11 +419,16 @@ impl Mem {
         if addr.to_bits() < self.null_segment_size {
             return None;
         }
-        let start = addr.to_bits() as usize;
-        let end = start.checked_add(dest.len())?;
-        let source = self.bytes().get(start..end)?;
-        dest.copy_from_slice(source);
-        Some(())
+        match &self.backing {
+            MemoryBacking::Contiguous(_) => {
+                let start = addr.to_bits() as usize;
+                let end = start.checked_add(dest.len())?;
+                let source = self.bytes().get(start..end)?;
+                dest.copy_from_slice(source);
+                Some(())
+            }
+            MemoryBacking::Sparse(store) => store.copy_from_guest(addr.to_bits(), dest),
+        }
     }
 
     /// Copy bytes from a host buffer into guest memory.
@@ -396,11 +439,16 @@ impl Mem {
         if addr.to_bits() < self.null_segment_size {
             return None;
         }
-        let start = addr.to_bits() as usize;
-        let end = start.checked_add(source.len())?;
-        let dest = self.bytes_mut().get_mut(start..end)?;
-        dest.copy_from_slice(source);
-        Some(())
+        match &mut self.backing {
+            MemoryBacking::Contiguous(_) => {
+                let start = addr.to_bits() as usize;
+                let end = start.checked_add(source.len())?;
+                let dest = self.bytes_mut().get_mut(start..end)?;
+                dest.copy_from_slice(source);
+                Some(())
+            }
+            MemoryBacking::Sparse(store) => store.copy_to_guest(addr.to_bits(), source),
+        }
     }
 
     /// Fill a guest-memory range without exposing a borrowed guest slice.
@@ -408,10 +456,15 @@ impl Mem {
         if addr.to_bits() < self.null_segment_size {
             return None;
         }
-        let start = addr.to_bits() as usize;
-        let end = start.checked_add(count as usize)?;
-        self.bytes_mut().get_mut(start..end)?.fill(value);
-        Some(())
+        match &mut self.backing {
+            MemoryBacking::Contiguous(_) => {
+                let start = addr.to_bits() as usize;
+                let end = start.checked_add(count as usize)?;
+                self.bytes_mut().get_mut(start..end)?.fill(value);
+                Some(())
+            }
+            MemoryBacking::Sparse(store) => store.fill_guest(addr.to_bits(), count, value),
+        }
     }
 
     /// Special version of [Self::bytes_at] that returns [None] rather than
@@ -959,5 +1012,74 @@ impl Mem {
         });
 
         (vm, heap)
+    }
+}
+
+#[cfg(test)]
+mod sparse_backing_tests {
+    use super::*;
+
+    #[test]
+    fn sparse_mem_reads_and_writes_unaligned_scalars_across_pages() {
+        let mut mem = Mem::new_sparse_for_tests();
+        let ptr: MutPtr<u32> = Ptr::from_bits(PAGE_SIZE - 2);
+
+        mem.write(ptr, 0x1234_abcd);
+        assert_eq!(mem.read(ptr), 0x1234_abcd);
+
+        let mut bytes = [0; 4];
+        mem.copy_from_guest(ptr.cast_const().cast(), &mut bytes).unwrap();
+        assert_eq!(bytes, 0x1234_abcd_u32.to_ne_bytes());
+    }
+
+    #[test]
+    fn sparse_mem_preserves_null_segment_checks() {
+        let mut mem = Mem::new_sparse_for_tests();
+        mem.set_null_segment_size(PAGE_SIZE);
+
+        assert!(mem
+            .copy_from_guest(ConstVoidPtr::from_bits(0), &mut [0; 1])
+            .is_none());
+        assert!(mem
+            .copy_to_guest(MutVoidPtr::from_bits(PAGE_SIZE - 1), &[1, 2])
+            .is_none());
+        assert!(mem
+            .copy_to_guest(MutVoidPtr::from_bits(PAGE_SIZE), &[1, 2])
+            .is_some());
+    }
+
+    #[test]
+    fn sparse_mem_c_strings_can_cross_page_boundaries() {
+        let mut mem = Mem::new_sparse_for_tests();
+        let ptr: MutPtr<u8> = Ptr::from_bits(PAGE_SIZE - 2);
+        mem.copy_to_guest(ptr.cast(), b"hello\\0").unwrap();
+
+        assert_eq!(mem.cstr_at_owned(ptr), b"hello");
+        assert_eq!(mem.cstr_at_utf8_owned(ptr).unwrap(), "hello");
+    }
+
+    #[test]
+    fn sparse_memmove_and_heap_zeroing_use_sparse_pages() {
+        let mut mem = Mem::new_sparse_for_tests();
+        let source: MutVoidPtr = Ptr::from_bits(0x2000);
+        mem.copy_to_guest(source, &[1, 2, 3, 4, 5, 6]).unwrap();
+        mem.memmove(
+            MutVoidPtr::from_bits(0x2002),
+            ConstVoidPtr::from_bits(0x2000),
+            4,
+        );
+
+        let mut moved = [0; 6];
+        mem.copy_from_guest(ConstVoidPtr::from_bits(0x2000), &mut moved)
+            .unwrap();
+        assert_eq!(moved, [1, 2, 1, 2, 3, 4]);
+
+        let allocation = mem.alloc(32);
+        mem.copy_to_guest(allocation, &[0xaa; 32]).unwrap();
+        mem.free(allocation);
+        let mut cleared = [0xff; 32];
+        mem.copy_from_guest(allocation.cast_const(), &mut cleared)
+            .unwrap();
+        assert_eq!(cleared, [0; 32]);
     }
 }
