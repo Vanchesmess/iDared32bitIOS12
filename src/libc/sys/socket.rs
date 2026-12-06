@@ -1469,5 +1469,7 @@ mod safe_write_tests {
         fn assert_safe_write<T: crate::mem::SafeWrite>() {}
         assert_safe_write::<fd_set>();
         assert_safe_write::<sockaddr>();
+        assert_eq!(std::mem::size_of::<sockaddr>(), 16);
+        assert_eq!(std::mem::size_of::<fd_set>(), 128);
     }
 }
