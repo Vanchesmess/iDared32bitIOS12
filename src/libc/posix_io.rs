@@ -580,10 +580,12 @@ pub fn lseek(env: &mut Environment, fd: FileDescriptor, offset: off_t, whence: i
         SEEK_END => match file.file.stream_len() {
             Ok(len) => len,
             Err(seek_error) => {
-                match seek_error.kind() {
-                    std::io::ErrorKind::IsADirectory => set_errno(env, EISDIR),
-                    _ => unimplemented!("Unexpected seek error {:?}", seek_error),
-                }
+                set_errno(env, match seek_error.kind() {
+                    std::io::ErrorKind::IsADirectory => EISDIR,
+                    std::io::ErrorKind::InvalidInput => EINVAL,
+                    std::io::ErrorKind::Interrupted => EINTR,
+                    _ => EIO,
+                });
                 return -1;
             }
         },
@@ -850,14 +852,7 @@ fn fcntl(
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    if fd >= NORMAL_FILENO_BASE
-        && env
-            .libc_state
-            .posix_io
-            .files
-            .get(fd_to_file_idx(fd))
-            .is_none()
-    {
+    if fd < NORMAL_FILENO_BASE || !env.libc_state.posix_io.is_fd_open(fd) {
         set_errno(env, EBADF);
         return -1;
     }
@@ -876,7 +871,10 @@ fn fcntl(
 
             // TODO: When exec* is added implement CLOEXEC functionality
             let flags: i32 = args.start().next(env);
-            assert!(matches!(flags, FD_CLOEXEC | 0));
+            if !matches!(flags, FD_CLOEXEC | 0) {
+                set_errno(env, EINVAL);
+                return -1;
+            }
             if flags & FD_CLOEXEC == FD_CLOEXEC {
                 log!(
                     "TODO: fcntl({}, F_SETFD, {}) called. CLOEXEC currently not supported.",
@@ -956,7 +954,10 @@ fn fcntl(
         F_NOCACHE => {
             let mut args = args.start();
             let arg: i32 = args.next(env);
-            assert_eq!(arg, 1);
+            if arg != 1 {
+                set_errno(env, EINVAL);
+                return -1;
+            }
             log!(
                 "TODO: Ignoring enabling F_NOCACHE for file descriptor {}",
                 fd
@@ -965,7 +966,10 @@ fn fcntl(
         F_RDADVISE => {
             log_dbg!("TODO: Ignoring F_RDADVISE for file descriptor {}", fd);
         }
-        _ => unimplemented!(),
+        _ => {
+            set_errno(env, EINVAL);
+            return -1;
+        }
     }
     0 // success
 }
@@ -1101,21 +1105,30 @@ pub const FUNCTIONS: FunctionExports = &[
 
 /// Helper function, not part of API
 fn find_or_create_fd(env: &mut Environment, host_object: PosixFileHostObject) -> FileDescriptor {
-    let idx = if let Some(free_idx) = env
-        .libc_state
-        .posix_io
-        .files
-        .iter()
-        .position(|f| f.is_none())
-    {
-        env.libc_state.posix_io.files[free_idx] = Some(host_object);
+    let files = &mut env.libc_state.posix_io.files;
+    let idx = if let Some(free_idx) = files.iter().position(Option::is_none) {
+        files[free_idx] = Some(host_object);
         free_idx
     } else {
-        let idx = env.libc_state.posix_io.files.len();
-        env.libc_state.posix_io.files.push(Some(host_object));
+        if files.try_reserve(1).is_err() {
+            set_errno(env, ENOMEM);
+            return -1;
+        }
+        let idx = files.len();
+        files.push(Some(host_object));
         idx
     };
-    file_idx_to_fd(idx)
+    match FileDescriptor::try_from(idx)
+        .ok()
+        .and_then(|index| index.checked_add(NORMAL_FILENO_BASE))
+    {
+        Some(fd) => fd,
+        None => {
+            files[idx] = None;
+            set_errno(env, EOVERFLOW);
+            -1
+        }
+    }
 }
 
 fn pipe(env: &mut Environment, fds: MutPtr<FileDescriptor>) -> i32 {
@@ -1136,10 +1149,20 @@ fn pipe(env: &mut Environment, fds: MutPtr<FileDescriptor>) -> i32 {
         status_flags,
     };
     let read_fd = find_or_create_fd(env, host_object(GuestFile::Pipe(read_end), O_RDONLY));
+    if read_fd == -1 {
+        return -1;
+    }
     let write_fd = find_or_create_fd(env, host_object(GuestFile::Pipe(write_end), O_WRONLY));
+    if write_fd == -1 {
+        close(env, read_fd);
+        set_errno(env, ENOMEM);
+        return -1;
+    }
     if env.mem.try_write(fds, read_fd).is_none()
         || env.mem.try_write(fds + 1, write_fd).is_none()
     {
+        close(env, read_fd);
+        close(env, write_fd);
         set_errno(env, EFAULT);
         return -1;
     }
@@ -1154,13 +1177,20 @@ fn read_pipe(
     buffer: MutVoidPtr,
     size: GuestUSize,
 ) -> GuestISize {
+    let Some(mut buffer_copy) = try_zeroed_buffer(size) else {
+        set_errno(env, ENOMEM);
+        return -1;
+    };
     loop {
-        let mut buffer_copy = vec![0; size as usize];
         let result = {
-            let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
+            let Some(file) = env.libc_state.posix_io.file_for_fd(fd) else {
+                set_errno(env, EBADF);
+                return -1;
+            };
             let nonblocking = file.status_flags & O_NONBLOCK != 0;
             let GuestFile::Pipe(pipe) = &mut file.file else {
-                unreachable!();
+                set_errno(env, EINVAL);
+                return -1;
             };
             (nonblocking, pipe.read(&mut buffer_copy))
         };
@@ -1170,14 +1200,24 @@ fn read_pipe(
                     set_errno(env, EFAULT);
                     return -1;
                 }
-                return count.try_into().unwrap();
+                return match count.try_into() {
+                    Ok(count) => count,
+                    Err(_) => {
+                        set_errno(env, EOVERFLOW);
+                        -1
+                    }
+                };
             }
             (true, Err(e)) if e.kind() == ErrorKind::WouldBlock => {
                 set_errno(env, EAGAIN);
                 return -1;
             }
             (false, Err(e)) if e.kind() == ErrorKind::WouldBlock => env.sleep(Duration::from_millis(1)),
-            (_, Err(e)) => panic!("read() from pipe {fd} failed: {e}"),
+            (_, Err(error)) => {
+                log!("read() from pipe {fd} failed: {error}");
+                set_errno(env, EIO);
+                return -1;
+            }
         }
     }
 }
@@ -1190,17 +1230,24 @@ fn write_pipe(
     buffer: ConstVoidPtr,
     size: GuestUSize,
 ) -> GuestISize {
-    let mut input_copy = vec![0; size as usize];
+    let Some(mut input_copy) = try_zeroed_buffer(size) else {
+        set_errno(env, ENOMEM);
+        return -1;
+    };
     if env.mem.copy_from_guest(buffer.cast(), &mut input_copy).is_none() {
         set_errno(env, EFAULT);
         return -1;
     }
     let mut written = 0;
     loop {
-        let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
+        let Some(file) = env.libc_state.posix_io.file_for_fd(fd) else {
+            set_errno(env, EBADF);
+            return -1;
+        };
         let nonblocking = file.status_flags & O_NONBLOCK != 0;
         let GuestFile::Pipe(pipe) = &mut file.file else {
-            unreachable!();
+            set_errno(env, EINVAL);
+            return -1;
         };
         let bytes = &input_copy[written..];
         let remaining = bytes.len();
@@ -1208,11 +1255,23 @@ fn write_pipe(
             Ok(count) => {
                 written += count;
                 if count == remaining || nonblocking {
-                    return written.try_into().unwrap();
+                    return match written.try_into() {
+                        Ok(count) => count,
+                        Err(_) => {
+                            set_errno(env, EOVERFLOW);
+                            -1
+                        }
+                    };
                 }
             }
             Err(e) if e.kind() == ErrorKind::WouldBlock && written > 0 && nonblocking => {
-                return written.try_into().unwrap();
+                return match written.try_into() {
+                    Ok(count) => count,
+                    Err(_) => {
+                        set_errno(env, EOVERFLOW);
+                        -1
+                    }
+                };
             }
             Err(e) if e.kind() == ErrorKind::WouldBlock && nonblocking => {
                 set_errno(env, EAGAIN);
@@ -1225,7 +1284,11 @@ fn write_pipe(
                 set_errno(env, EPIPE);
                 return -1;
             }
-            Err(e) => panic!("write() to pipe {fd} failed: {e}"),
+            Err(error) => {
+                log!("write() to pipe {fd} failed: {error}");
+                set_errno(env, EIO);
+                return -1;
+            }
         }
     }
 }
@@ -1279,14 +1342,26 @@ fn validate_lock(env: &mut Environment, fd: FileDescriptor, lock: &flock) -> Res
     let lock_start = match whence {
         SEEK_SET => lock.start,
         SEEK_CUR => {
-            let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
-            let file_position = file.file.stream_position().unwrap();
-            file_position as i64 + lock.start
+            let Some(file) = env.libc_state.posix_io.file_for_fd(fd) else {
+                return Err(EBADF);
+            };
+            let file_position = file.file.stream_position().map_err(|error| match error.kind() {
+                std::io::ErrorKind::Interrupted => EINTR,
+                _ => EIO,
+            })?;
+            let file_position = i64::try_from(file_position).map_err(|_| EOVERFLOW)?;
+            file_position.checked_add(lock.start).ok_or(EOVERFLOW)?
         }
         SEEK_END => {
-            let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
-            let size: i64 = file.file.stream_len().unwrap().try_into().unwrap();
-            size + lock.start
+            let Some(file) = env.libc_state.posix_io.file_for_fd(fd) else {
+                return Err(EBADF);
+            };
+            let size = file.file.stream_len().map_err(|error| match error.kind() {
+                std::io::ErrorKind::Interrupted => EINTR,
+                _ => EIO,
+            })?;
+            let size = i64::try_from(size).map_err(|_| EOVERFLOW)?;
+            size.checked_add(lock.start).ok_or(EOVERFLOW)?
         }
         _ => {
             return Err(EINVAL);
