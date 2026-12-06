@@ -55,11 +55,11 @@ pub(super) fn fnmatch(
     string: ConstPtr<u8>,
     flags: i32,
 ) -> i32 {
-    let pattern_str = env.mem.cstr_at_utf8(pattern).unwrap();
+    let pattern_str = env.mem.cstr_at_utf8_owned(pattern).unwrap();
     log_dbg!(
         "fnmatch({}, {:?}, {})",
         pattern_str,
-        env.mem.cstr_at_utf8(string),
+        env.mem.cstr_at_utf8_owned(string),
         flags
     );
 
@@ -67,8 +67,8 @@ pub(super) fn fnmatch(
     assert!(!pattern_str.contains('?') && !pattern_str.contains('[')); // TODO
 
     assert_eq!(flags, 0); // TODO
-    let a = env.mem.cstr_at(string);
-    let b = env.mem.cstr_at(pattern);
+    let a = env.mem.cstr_at_owned(string);
+    let b = env.mem.cstr_at_owned(pattern);
 
     let mut mem = HashMap::new();
     if fnmatch_inner(a, a.len(), b, b.len(), &mut mem) {
