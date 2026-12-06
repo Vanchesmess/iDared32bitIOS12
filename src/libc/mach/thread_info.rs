@@ -13,7 +13,7 @@ use crate::dyld::{export_c_func, FunctionExports};
 use crate::environment::ThreadBlock;
 use crate::libc::mach::core_types::{boolean_t, integer_t, natural_t};
 use crate::libc::mach::port::{mach_port_t, MACH_PORT_DEAD, MACH_PORT_NULL};
-use crate::mem::{guest_size_of, MutPtr, SafeRead};
+use crate::mem::{guest_size_of, MutPtr, SafeRead, SafeWrite};
 use crate::Environment;
 
 // TODO: Move these common definitions into separate modules
@@ -39,6 +39,7 @@ struct time_value_t {
     microseconds: integer_t,
 }
 unsafe impl SafeRead for time_value_t {}
+unsafe impl SafeWrite for time_value_t {}
 
 #[repr(C, packed)]
 struct thread_basic_info {
@@ -52,6 +53,7 @@ struct thread_basic_info {
     sleep_time: integer_t,
 }
 unsafe impl SafeRead for thread_basic_info {}
+unsafe impl SafeWrite for thread_basic_info {}
 
 #[repr(C, packed)]
 struct policy_timeshare_info {
@@ -62,6 +64,7 @@ struct policy_timeshare_info {
     depress_priority: integer_t,
 }
 unsafe impl SafeRead for policy_timeshare_info {}
+unsafe impl SafeWrite for policy_timeshare_info {}
 
 const TH_STATE_RUNNING: integer_t = 1;
 const TH_STATE_STOPPED: integer_t = 2;
@@ -173,3 +176,16 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(thread_info(_, _, _, _)),
     export_c_func!(thread_policy_set(_, _, _, _)),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_thread_info_records_are_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<time_value_t>();
+        assert_safe_write::<thread_basic_info>();
+        assert_safe_write::<policy_timeshare_info>();
+    }
+}
