@@ -1254,6 +1254,10 @@ pub(super) fn class_copyPropertyList(
         env.mem.free(list.cast());
         return Ptr::null();
     }
+    if !out_count.is_null() && env.mem.try_write(out_count, count_u32).is_none() {
+        env.mem.free(list.cast());
+        return Ptr::null();
+    }
     list
 }
 
@@ -1535,9 +1539,6 @@ pub(super) fn class_copyMethodList(
         log!("class_copyMethodList: method count exceeds guest addressable size");
         return Ptr::null();
     };
-    if !out_count.is_null() && env.mem.try_write(out_count, count_u32).is_none() {
-        return Ptr::null();
-    }
     if count == 0 {
         return Ptr::null();
     }
