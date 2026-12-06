@@ -281,19 +281,38 @@ impl<T: Copy + Default + Eq + Ord + SafeRead + Debug> GenericChar<T> {
     }
 
     pub(super) fn strncpy(
-        env: &mut Environment, dest: MutPtr<T>, src: ConstPtr<T>, size: GuestUSize, dest_size: GuestUSize,
+        env: &mut Environment,
+        dest: MutPtr<T>,
+        src: ConstPtr<T>,
+        size: GuestUSize,
+        dest_size: GuestUSize,
     ) -> MutPtr<T> {
-        if dest_size < size { panic!("Buffer overflow"); }
-        let Some(source) = Self::read_c_string(env, src) else { set_errno(env, EFAULT); return Ptr::null(); };
-        let Ok(count) = usize::try_from(size) else { set_errno(env, EOVERFLOW); return Ptr::null(); };
-        let Some(bytes) = size.checked_mul(guest_size_of::<T>()) else { set_errno(env, EOVERFLOW); return Ptr::null(); };
-        if bytes > 0 && !env.mem.is_valid_guest_range(dest.cast_const().cast_void(), bytes) {
-            set_errno(env, EFAULT); return Ptr::null();
+        if dest_size < size {
+            panic!("Buffer overflow");
         }
-        for i in 0..count {
-            let value = source.get(i).copied().unwrap_or_else(Self::null);
-            if env.mem.try_write(dest + i as GuestUSize, value).is_none() {
-                set_errno(env, EFAULT); return Ptr::null();
+        let Some(bytes) = size.checked_mul(guest_size_of::<T>()) else {
+            set_errno(env, EOVERFLOW);
+            return Ptr::null();
+        };
+        if bytes > 0 && !env.mem.is_valid_guest_range(dest.cast_const().cast_void(), bytes) {
+            set_errno(env, EFAULT);
+            return Ptr::null();
+        }
+        let mut ended = false;
+        for i in 0..size {
+            let value = if ended {
+                Self::null()
+            } else {
+                let Some(ch) = env.mem.try_read(src + i) else {
+                    set_errno(env, EFAULT);
+                    return Ptr::null();
+                };
+                if ch == Self::null() { ended = true; }
+                ch
+            };
+            if env.mem.try_write(dest + i, value).is_none() {
+                set_errno(env, EFAULT);
+                return Ptr::null();
             }
         }
         dest
