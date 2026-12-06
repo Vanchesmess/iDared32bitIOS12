@@ -5,7 +5,7 @@
  */
 //! `mach/semaphore.h`
 //!
-//! Implemented as a wrapper around libc semaphore
+//! Implemented as a wrapper around libc semaphore.
 
 #![allow(non_camel_case_types)]
 
@@ -14,64 +14,94 @@ use crate::environment::Environment;
 use crate::export_c_func;
 use crate::libc::mach::arm::task::task_t;
 use crate::libc::mach::init::MACH_TASK_SELF;
-use crate::libc::mach::thread_info::{kern_return_t, KERN_SUCCESS};
+use crate::libc::mach::thread_info::{
+    kern_return_t, KERN_INVALID_ARGUMENT, KERN_SUCCESS,
+};
 use crate::libc::semaphore::{sem_destroy, sem_init, sem_post, sem_t, sem_wait};
 use crate::mem::MutPtr;
 
-// Opaque type. Reusing sem_t for convenience
-// TODO: `semaphore_t` should be `mach_port_t`
+// Opaque type. Reusing sem_t for convenience.
+// TODO: semaphore_t should be mach_port_t.
 type semaphore = sem_t;
 type semaphore_t = MutPtr<semaphore>;
+
+fn is_open_semaphore(env: &Environment, semaphore: semaphore_t) -> bool {
+    !semaphore.is_null()
+        && env
+            .libc_state
+            .semaphore
+            .open_semaphores
+            .contains_key(&semaphore)
+}
 
 fn semaphore_create(
     env: &mut Environment,
     task: task_t,
-    semaphore: MutPtr<semaphore_t>,
+    semaphore_out: MutPtr<semaphore_t>,
     policy: i32,
     value: i32,
 ) -> kern_return_t {
-    assert_eq!(task, MACH_TASK_SELF);
-    assert_eq!(policy, 0);
+    if task != MACH_TASK_SELF
+        || semaphore_out.is_null()
+        || policy != 0
+        || value < 0
+    {
+        return KERN_INVALID_ARGUMENT;
+    }
 
-    let open_semaphore: semaphore_t = env.mem.alloc_and_write(0);
-    let res = sem_init(env, open_semaphore, 0, value.try_into().unwrap());
-    assert_eq!(res, 0);
+    let semaphore: semaphore_t = env.mem.alloc(4).cast();
+    if semaphore.is_null() {
+        return KERN_RESOURCE_SHORTAGE;
+    }
+    env.mem.write(semaphore, 0);
+    if sem_init(env, semaphore, 0, value as u32) != 0 {
+        env.mem.free(semaphore.cast());
+        return KERN_INVALID_ARGUMENT;
+    }
 
-    env.mem.write(semaphore, open_semaphore);
-    let result = KERN_SUCCESS;
+    env.mem.write(semaphore_out, semaphore);
     log_dbg!(
         "semaphore_create({:?}, {:?}, {:?}, {:?}) -> {:?}",
         task,
-        semaphore,
+        semaphore_out,
         policy,
         value,
-        result
+        KERN_SUCCESS
     );
-    result
+    KERN_SUCCESS
 }
 
 fn semaphore_signal(env: &mut Environment, semaphore: semaphore_t) -> kern_return_t {
-    assert_eq!(sem_post(env, semaphore), 0);
-    let result = KERN_SUCCESS;
-    log_dbg!("semaphore_signal({:?}) -> {:?}", semaphore, result);
-    result
+    if !is_open_semaphore(env, semaphore) || sem_post(env, semaphore) != 0 {
+        return KERN_INVALID_ARGUMENT;
+    }
+    log_dbg!("semaphore_signal({:?}) -> {:?}", semaphore, KERN_SUCCESS);
+    KERN_SUCCESS
 }
 
 fn semaphore_wait(env: &mut Environment, semaphore: semaphore_t) -> kern_return_t {
-    assert_eq!(sem_wait(env, semaphore), 0);
-    let result = KERN_SUCCESS;
-    log_dbg!("semaphore_wait({:?}) -> {:?}", semaphore, result);
-    result
+    if !is_open_semaphore(env, semaphore) || sem_wait(env, semaphore) != 0 {
+        return KERN_INVALID_ARGUMENT;
+    }
+    log_dbg!("semaphore_wait({:?}) -> {:?}", semaphore, KERN_SUCCESS);
+    KERN_SUCCESS
 }
 
-fn semaphore_destroy(env: &mut Environment, task: task_t, semaphore: semaphore_t) -> kern_return_t {
-    assert_eq!(task, MACH_TASK_SELF);
+fn semaphore_destroy(
+    env: &mut Environment,
+    task: task_t,
+    semaphore: semaphore_t,
+) -> kern_return_t {
+    if task != MACH_TASK_SELF || !is_open_semaphore(env, semaphore) {
+        return KERN_INVALID_ARGUMENT;
+    }
 
-    sem_destroy(env, semaphore);
+    if sem_destroy(env, semaphore) != 0 {
+        return KERN_INVALID_ARGUMENT;
+    }
     env.mem.free(semaphore.cast());
-    let result = KERN_SUCCESS;
-    log_dbg!("semaphore_destroy({:?}) -> {:?}", semaphore, result);
-    result
+    log_dbg!("semaphore_destroy({:?}) -> {:?}", semaphore, KERN_SUCCESS);
+    KERN_SUCCESS
 }
 
 pub const FUNCTIONS: FunctionExports = &[
@@ -80,3 +110,6 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(semaphore_wait(_)),
     export_c_func!(semaphore_destroy(_, _)),
 ];
+
+// Mach error returned when the kernel cannot allocate the requested resource.
+const KERN_RESOURCE_SHORTAGE: kern_return_t = 3;
