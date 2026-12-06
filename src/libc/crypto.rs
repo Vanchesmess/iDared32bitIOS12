@@ -50,8 +50,10 @@ fn CC_MD5_Update(
     len: u32,
 ) -> i32 {
     log_once!("Warning: CC_MD5_Update doesn't update side effects! (internal changes to CC_MD5_CTX are not done)");
+    let mut input = vec![0; len as usize];
+    env.mem.copy_from_guest(data, &mut input).unwrap();
     let hasher = env.libc_state.crypto.md5_contexts.get_mut(&ctx).unwrap();
-    hasher.update(env.mem.bytes_at(data.cast(), len));
+    hasher.update(&input);
     1 // success
 }
 
@@ -59,7 +61,7 @@ fn CC_MD5_Final(env: &mut Environment, md: MutPtr<u8>, ctx: MutPtr<CC_MD5_CTX>) 
     log_once!("Warning: CC_MD5_Final doesn't update side effects! (internal changes to CC_MD5_CTX are not done)");
     let hasher = State::get_mut(env).md5_contexts.remove(&ctx).unwrap();
     let digest = hasher.finalize();
-    env.mem.bytes_at_mut(md, 16).copy_from_slice(&digest[..]);
+    env.mem.copy_to_guest(md.cast_void(), &digest[..]).unwrap();
     1 // success
 }
 
@@ -88,26 +90,32 @@ pub const kCCAlignmentError: CCCryptorStatus = -4303;
 pub const kCCDecodeError: CCCryptorStatus = -4304;
 
 fn CC_MD5(env: &mut Environment, data: ConstVoidPtr, len: u32, md: MutPtr<u8>) -> MutPtr<u8> {
+    let mut input = vec![0; len as usize];
+    env.mem.copy_from_guest(data, &mut input).unwrap();
     let mut hasher = Md5::new();
-    hasher.update(env.mem.bytes_at(data.cast(), len));
+    hasher.update(&input);
     let digest = hasher.finalize();
-    env.mem.bytes_at_mut(md, 16).copy_from_slice(&digest[..]);
+    env.mem.copy_to_guest(md.cast_void(), &digest[..]).unwrap();
     md
 }
 
 fn CC_SHA1(env: &mut Environment, data: ConstVoidPtr, len: u32, md: MutPtr<u8>) -> MutPtr<u8> {
+    let mut input = vec![0; len as usize];
+    env.mem.copy_from_guest(data, &mut input).unwrap();
     let mut hasher = Sha1::new();
-    hasher.update(env.mem.bytes_at(data.cast(), len));
+    hasher.update(&input);
     let digest = hasher.finalize();
-    env.mem.bytes_at_mut(md, 20).copy_from_slice(&digest[..]);
+    env.mem.copy_to_guest(md.cast_void(), &digest[..]).unwrap();
     md
 }
 
 fn CC_SHA256(env: &mut Environment, data: ConstVoidPtr, len: u32, md: MutPtr<u8>) -> MutPtr<u8> {
+    let mut input = vec![0; len as usize];
+    env.mem.copy_from_guest(data, &mut input).unwrap();
     let mut hasher = Sha256::new();
-    hasher.update(env.mem.bytes_at(data.cast(), len));
+    hasher.update(&input);
     let digest = hasher.finalize();
-    env.mem.bytes_at_mut(md, 32).copy_from_slice(&digest[..]);
+    env.mem.copy_to_guest(md.cast_void(), &digest[..]).unwrap();
     md
 }
 
@@ -184,15 +192,17 @@ fn CC_SHA256_Update(
     data: ConstVoidPtr,
     len: u32,
 ) -> i32 {
+    let mut input = vec![0; len as usize];
+    env.mem.copy_from_guest(data, &mut input).unwrap();
     let mut ctx = env.mem.read(c);
-    ctx.update(env.mem.bytes_at(data.cast(), len));
+    ctx.update(&input);
     env.mem.write(c, ctx);
     1
 }
 
 fn CC_SHA256_Final(env: &mut Environment, md: MutPtr<u8>, c: MutPtr<CC_SHA256_CTX>) -> i32 {
     let digest = env.mem.read(c).finish();
-    env.mem.bytes_at_mut(md, 32).copy_from_slice(&digest);
+    env.mem.copy_to_guest(md.cast_void(), &digest).unwrap();
     1
 }
 
@@ -211,21 +221,20 @@ fn CCHmac(
     data_length: GuestUSize,
     mac_out: MutVoidPtr,
 ) {
-    let key = env.mem.bytes_at(key.cast(), key_length);
-    let data = env.mem.bytes_at(data.cast(), data_length);
+    let mut key_bytes = vec![0; key_length as usize];
+    let mut data_bytes = vec![0; data_length as usize];
+    env.mem.copy_from_guest(key, &mut key_bytes).unwrap();
+    env.mem.copy_from_guest(data, &mut data_bytes).unwrap();
     let res = match algorithm {
-        kCCHmacAlgSHA1 => hmac::<Hmac<Sha1>>(key, data),
-        kCCHmacAlgMD5 => hmac::<Hmac<Md5>>(key, data),
-        kCCHmacAlgSHA256 => hmac::<Hmac<Sha256>>(key, data),
-        kCCHmacAlgSHA384 => hmac::<Hmac<Sha384>>(key, data),
-        kCCHmacAlgSHA512 => hmac::<Hmac<Sha512>>(key, data),
-        kCCHmacAlgSHA224 => hmac::<Hmac<Sha224>>(key, data),
+        kCCHmacAlgSHA1 => hmac::<Hmac<Sha1>>(&key_bytes, &data_bytes),
+        kCCHmacAlgMD5 => hmac::<Hmac<Md5>>(&key_bytes, &data_bytes),
+        kCCHmacAlgSHA256 => hmac::<Hmac<Sha256>>(&key_bytes, &data_bytes),
+        kCCHmacAlgSHA384 => hmac::<Hmac<Sha384>>(&key_bytes, &data_bytes),
+        kCCHmacAlgSHA512 => hmac::<Hmac<Sha512>>(&key_bytes, &data_bytes),
+        kCCHmacAlgSHA224 => hmac::<Hmac<Sha224>>(&key_bytes, &data_bytes),
         _ => panic!("Unsupported algorithm {algorithm} for CCHmac(...)!"),
     };
-    let out = env
-        .mem
-        .bytes_at_mut(mac_out.cast(), res.len().try_into().unwrap());
-    out.copy_from_slice(&res);
+    env.mem.copy_to_guest(mac_out, &res).unwrap();
 }
 
 /// Encrypts or decrypts with block cipher `C` in ECB or CBC mode, padding
@@ -302,12 +311,16 @@ fn CCCrypt(
 
     // Without an IV, CBC mode uses one of all zeroes.
     let iv = if iv.is_null() {
-        [0u8; BLOCK_SIZE as usize]
+        vec![0u8; BLOCK_SIZE as usize]
     } else {
-        env.mem.bytes_at(iv.cast(), BLOCK_SIZE).try_into().unwrap()
+        let mut bytes = vec![0; BLOCK_SIZE as usize];
+        env.mem.copy_from_guest(iv, &mut bytes).unwrap();
+        bytes
     };
-    let key = env.mem.bytes_at(key.cast(), key_length);
-    let data = env.mem.bytes_at(data_in.cast(), data_in_length);
+    let mut key = vec![0; key_length as usize];
+    let mut data = vec![0; data_in_length as usize];
+    env.mem.copy_from_guest(key.cast(), &mut key).unwrap();
+    env.mem.copy_from_guest(data_in, &mut data).unwrap();
     let result = match (key_length, padding) {
         (16, false) => block_crypt::<aes::Aes128, NoPadding>(op, ecb, key, &iv, data),
         (16, true) => block_crypt::<aes::Aes128, Pkcs7>(op, ecb, key, &iv, data),
@@ -320,9 +333,7 @@ fn CCCrypt(
         return kCCDecodeError;
     };
     let result_length: GuestUSize = result.len().try_into().unwrap();
-    env.mem
-        .bytes_at_mut(data_out.cast(), result_length)
-        .copy_from_slice(&result);
+    env.mem.copy_to_guest(data_out, &result).unwrap();
     if !data_out_moved.is_null() {
         env.mem.write(data_out_moved, result_length);
     }
