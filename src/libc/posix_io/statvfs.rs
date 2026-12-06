@@ -94,5 +94,6 @@ mod safe_write_tests {
     fn packed_statvfs_record_is_safe_to_write() {
         fn assert_safe_write<T: crate::mem::SafeWrite>() {}
         assert_safe_write::<statvfs>();
+        assert_eq!(std::mem::size_of::<statvfs>(), 68);
     }
 }
