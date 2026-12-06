@@ -1208,3 +1208,15 @@ Limitations: shared-memory creation and mprotect()/madvise() remain unsupported 
 - msg_send_super2() now dispatches to the stret trampoline when GuestRet::SIZE_IN_MEM is set, rather than reaching the previous todo!().
 
 This change covers host-originated super sends whose return type is represented by GuestRet::SIZE_IN_MEM. It does not add general Objective-C type-encoding parsing, aggregate argument marshalling, or ARM hard-float/VFP aggregate ABI support. Existing runtime assertions and unsupported cases elsewhere in the Objective-C runtime remain for separate review. No compile, unit test, Codemagic build, or iPad runtime test has been performed.
+
+
+
+## Follow-up: Objective-C property-list guest memory handling
+
+- class_copyPropertyList() no longer clones the host property vector just to marshal it to guest memory.
+- The property count, NULL-terminator count, and total guest allocation size are checked before allocation.
+- A non-NULL out-count pointer is written through try_write(); an invalid guest pointer returns NULL rather than panicking.
+- A failed guest allocation returns NULL. Each property and the terminating NULL are written fallibly; a partial list is freed if any guest write fails.
+- The method returns NULL for an empty property list, preserving the existing API behavior.
+
+No compilation, unit tests, Codemagic build, or iPad runtime test has been performed.
