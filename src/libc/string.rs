@@ -6,6 +6,7 @@
 //! `string.h`
 
 use crate::dyld::{export_c_func, FunctionExports};
+use crate::libc::errno::{set_errno, EFAULT};
 use crate::mem::{ConstPtr, ConstVoidPtr, GuestUSize, MutPtr, MutVoidPtr, Ptr};
 use crate::Environment;
 use std::cmp::Ordering;
@@ -18,8 +19,10 @@ pub struct State {
 }
 
 fn strtok(env: &mut Environment, s: MutPtr<u8>, sep: ConstPtr<u8>) -> MutPtr<u8> {
-    let s = if s.is_null() {
-        let state = env.libc_state.string.strtok.unwrap();
+    let mut token = if s.is_null() {
+        let Some(state) = env.libc_state.string.strtok else {
+            return Ptr::null();
+        };
         if state.is_null() {
             env.libc_state.string.strtok = None;
             return Ptr::null();
@@ -28,38 +31,45 @@ fn strtok(env: &mut Environment, s: MutPtr<u8>, sep: ConstPtr<u8>) -> MutPtr<u8>
     } else {
         s
     };
-
-    let sep = env.mem.cstr_at_owned(sep);
-
-    let mut token_start = s;
+    let Some(separators) = env.mem.try_cstr_at_owned(sep) else {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    };
     loop {
-        let c = env.mem.read(token_start);
-        if c == b'\0' {
+        let Some(ch) = env.mem.try_read(token) else {
+            set_errno(env, EFAULT);
             env.libc_state.string.strtok = None;
             return Ptr::null();
-        } else if sep.contains(&c) {
-            token_start += 1;
-        } else {
-            break;
+        };
+        if ch == 0 {
+            env.libc_state.string.strtok = None;
+            return Ptr::null();
         }
+        if !separators.contains(&ch) { break; }
+        token += 1;
     }
-
-    let mut token_end = token_start;
-    let next_token = loop {
-        let c = env.mem.read(token_end);
-        if sep.contains(&c) {
-            env.mem.write(token_end, b'\0');
-            break token_end + 1;
-        } else if c == b'\0' {
-            break Ptr::null();
-        } else {
-            token_end += 1;
+    let mut end = token;
+    loop {
+        let Some(ch) = env.mem.try_read(end) else {
+            set_errno(env, EFAULT);
+            env.libc_state.string.strtok = None;
+            return Ptr::null();
+        };
+        if ch == 0 {
+            env.libc_state.string.strtok = Some(Ptr::null());
+            return token;
         }
-    };
-
-    env.libc_state.string.strtok = Some(next_token);
-
-    token_start
+        if separators.contains(&ch) {
+            if env.mem.try_write(end, 0u8).is_none() {
+                set_errno(env, EFAULT);
+                env.libc_state.string.strtok = None;
+                return Ptr::null();
+            }
+            env.libc_state.string.strtok = Some(end + 1);
+            return token;
+        }
+        end += 1;
+    }
 }
 
 // Functions shared with wchar.rs
@@ -104,24 +114,40 @@ fn memset_pattern_inner(
     len: GuestUSize,
     pattern_len: GuestUSize,
 ) {
-    assert!(matches!(pattern_len, 4 | 8 | 16));
+    if !matches!(pattern_len, 4 | 8 | 16) {
+        set_errno(env, EFAULT);
+        return;
+    }
+    if len == 0 { return; }
+    if !env.mem.is_valid_guest_range(pattern, pattern_len)
+        || !env.mem.is_valid_guest_range(b.cast_const(), len)
+    {
+        set_errno(env, EFAULT);
+        return;
+    }
     let mut tmp = [0; 16];
-    env.mem
-        .copy_from_guest(pattern, &mut tmp[..pattern_len as usize])
-        .unwrap();
+    if env.mem.copy_from_guest(pattern, &mut tmp[..pattern_len as usize]).is_none() {
+        set_errno(env, EFAULT);
+        return;
+    }
     let mut target: MutPtr<u8> = b.cast();
-    for _ in 0..(len / pattern_len) {
-        env.mem
-            .copy_to_guest(target.cast_void(), &tmp[..pattern_len as usize])
-            .unwrap();
+    let full = len / pattern_len;
+    for _ in 0..full {
+        if env.mem.copy_to_guest(target.cast_void(), &tmp[..pattern_len as usize]).is_none() {
+            set_errno(env, EFAULT);
+            return;
+        }
         target += pattern_len;
     }
     for i in 0..(len % pattern_len) {
-        let value = env.mem.read(pattern.cast() + i);
-        env.mem.write(target, value);
+        if env.mem.try_write(target, tmp[i as usize]).is_none() {
+            set_errno(env, EFAULT);
+            return;
+        }
         target += 1;
     }
 }
+
 fn memcpy(
     env: &mut Environment,
     dest: MutVoidPtr,
