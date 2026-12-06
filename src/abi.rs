@@ -427,13 +427,16 @@ fn argument_register_count(start_offset: usize, args: &[(usize, usize)]) -> usiz
 /// the final word offset after laying out all arguments, including hidden
 /// arguments (such as a structure-result pointer), and this updates the stack
 /// pointer if necessary. The original stack pointer is returned for restoring.
-pub fn extend_stack_for_args(total_word_count: usize, regs: &mut [u32]) -> u32 {
-    // The first four words are passed in r0-r3; remaining words live at SP.
-    // Round the outgoing stack area up to an even number of words so SP stays
-    // 8-byte aligned at the public call boundary.
-    let old = regs[Cpu::SP];
+fn stack_words_to_allocate(total_word_count: usize) -> usize {
+    // The first four words are passed in r0-r3. Round the outgoing stack area
+    // up to an even number of words so SP stays 8-byte aligned.
     let stack_word_count = total_word_count.saturating_sub(4);
-    let allocation_words = stack_word_count.saturating_add(1) & !1;
+    stack_word_count.saturating_add(1) & !1
+}
+
+pub fn extend_stack_for_args(total_word_count: usize, regs: &mut [u32]) -> u32 {
+    let old = regs[Cpu::SP];
+    let allocation_words = stack_words_to_allocate(total_word_count);
     if allocation_words != 0 {
         let old_ptr: ConstPtr<u32> = Ptr::from_bits(old);
         regs[Cpu::SP] = (old_ptr - allocation_words.try_into().unwrap()).to_bits()
@@ -776,7 +779,7 @@ impl GuestRet for f64 {
 
 #[cfg(test)]
 mod abi_argument_layout_tests {
-    use super::{align_argument_offset, argument_register_count};
+    use super::{align_argument_offset, argument_register_count, stack_words_to_allocate, GuestArg};
 
     #[test]
     fn double_word_arguments_start_at_even_word_offsets() {
@@ -794,5 +797,18 @@ mod abi_argument_layout_tests {
         assert_eq!(argument_register_count(4, &[(1, 1), (2, 2)]), 8);
         // A hidden structure-result pointer consumes r0 before user args.
         assert_eq!(argument_register_count(1, &[(2, 2)]), 4);
+        assert_eq!(<u64 as GuestArg>::ALIGNMENT, 2);
+        assert_eq!(<i64 as GuestArg>::ALIGNMENT, 2);
+        assert_eq!(<f64 as GuestArg>::ALIGNMENT, 2);
+    }
+
+    #[test]
+    fn outgoing_stack_area_preserves_eight_byte_sp_alignment() {
+        assert_eq!(stack_words_to_allocate(0), 0);
+        assert_eq!(stack_words_to_allocate(4), 0);
+        assert_eq!(stack_words_to_allocate(5), 2);
+        assert_eq!(stack_words_to_allocate(6), 2);
+        assert_eq!(stack_words_to_allocate(7), 4);
+        assert_eq!(stack_words_to_allocate(8), 4);
     }
 }
