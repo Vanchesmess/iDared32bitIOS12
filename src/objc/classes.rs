@@ -1153,26 +1153,77 @@ impl ObjC {
 }
 
 pub(super) fn objc_getClass(env: &mut Environment, name: ConstPtr<u8>) -> id {
-    let name_str = env.mem.cstr_at_utf8_owned(name).unwrap();
+    let Some(name_str) = env.mem.try_cstr_at_utf8_owned(name) else {
+        log!("objc_getClass: invalid class name string");
+        return nil;
+    };
     env.objc
         .get_class(&name_str, false, &env.mem)
         .unwrap_or_else(|| panic!("objc_getClass() for unimplemented class {name_str}"))
 }
 
+pub(super) fn class_getName(env: &mut Environment, cls: Class) -> ConstPtr<u8> {
+    if cls == nil {
+        return Ptr::null();
+    }
+    if let Some(name) = env.objc.guest_class_names.get(&cls) {
+        return *name;
+    }
+    let Some(name) = env.objc.try_get_class_name(cls).map(str::to_owned) else {
+        return Ptr::null();
+    };
+    if env.objc.guest_class_names.try_reserve(1).is_err() {
+        return Ptr::null();
+    }
+    let Some(allocation_size) = name.len().checked_add(1) else {
+        return Ptr::null();
+    };
+    let Ok(allocation_size) = GuestUSize::try_from(allocation_size) else {
+        return Ptr::null();
+    };
+    let guest_name: MutPtr<u8> = env.mem.alloc(allocation_size).cast();
+    if guest_name.is_null() {
+        return Ptr::null();
+    }
+    if env.mem.copy_to_guest(guest_name.cast(), name.as_bytes()).is_none()
+        || env.mem.try_write(guest_name + name.len() as GuestUSize, 0).is_none()
+    {
+        env.mem.free(guest_name.cast());
+        return Ptr::null();
+    }
+    let guest_name = guest_name.cast_const();
+    env.objc.guest_class_names.insert(cls, guest_name);
+    guest_name
+}
+
 pub(super) fn class_getSuperclass(env: &mut Environment, cls: Class) -> Class {
     if cls == nil {
-        nil
-    } else {
-        env.objc.borrow::<ClassHostObject>(cls).superclass
+        return nil;
     }
+    let Some(host_object) = env.objc.get_host_object(cls) else {
+        log!("class_getSuperclass: unknown class {:?}", cls);
+        return nil;
+    };
+    host_object
+        .as_any()
+        .downcast_ref::<ClassHostObject>()
+        .map(|class| class.superclass)
+        .unwrap_or(nil)
 }
 
 pub(super) fn class_getInstanceSize(env: &mut Environment, cls: Class) -> GuestUSize {
     if cls == nil {
-        0
-    } else {
-        env.objc.borrow::<ClassHostObject>(cls).instance_size
+        return 0;
     }
+    let Some(host_object) = env.objc.get_host_object(cls) else {
+        log!("class_getInstanceSize: unknown class {:?}", cls);
+        return 0;
+    };
+    host_object
+        .as_any()
+        .downcast_ref::<ClassHostObject>()
+        .map(|class| class.instance_size)
+        .unwrap_or(0)
 }
 
 pub(super) fn class_getProperty(

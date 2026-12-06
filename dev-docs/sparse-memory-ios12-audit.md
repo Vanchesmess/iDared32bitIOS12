@@ -1385,3 +1385,12 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - Added and exported `class_isMetaClass()`, including the metaclass flag for fake and unimplemented class placeholders.
 - Nil and unknown class pointers return false.
 - Static source review only; compilation and device behavior remain unverified.
+
+
+## Objective-C class-name and lookup safety
+
+- Added and exported `class_getName()`. It returns a stable, cached NUL-terminated guest string for runtime, fake, and unimplemented classes; invalid/nil class pointers return NULL.
+- Class-name cache capacity and guest allocation/write paths are checked before publishing the pointer.
+- `objc_getClass()` now rejects invalid or non-UTF-8 guest class-name pointers without an unchecked C-string read.
+- `class_getSuperclass()` and `class_getInstanceSize()` now handle unknown and placeholder class objects without panicking.
+- Static source review only; compilation and runtime validation remain pending.

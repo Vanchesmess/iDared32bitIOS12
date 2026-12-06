@@ -49,10 +49,10 @@ pub use objects::{
 pub use properties::todo_objc_setter;
 pub use selectors::{selector, SEL};
 
-use crate::mem::MutPtr;
+use crate::mem::{ConstPtr, MutPtr};
 use classes::{
     class_copyMethodList, class_copyPropertyList, class_getClassMethod, class_getInstanceMethod,
-    class_getInstanceSize, class_isMetaClass, class_respondsToSelector,
+    class_getInstanceSize, class_getName, class_isMetaClass, class_respondsToSelector,
     class_getMethodImplementation, class_getProperty, class_getSuperclass, class_replaceMethod,
     objc_getClass, property_getAttributes, property_getName, ClassHostObject, FakeClass,
     UnimplementedClass,
@@ -148,6 +148,9 @@ pub struct ObjC {
     /// Mutexes for running the +initialize function.
     initializer_threads: HashMap<id, ThreadInitializer>,
 
+    /// Stable guest copies of class names returned by class_getName().
+    guest_class_names: HashMap<Class, ConstPtr<u8>>,
+
     /// What `class_getInstanceMethod` has returned, so a method always gets the
     /// same `Method`.
     method_handles: HashMap<(Class, SEL), MutPtr<method_t>>,
@@ -183,6 +186,7 @@ impl ObjC {
             classes: HashMap::new(),
             sync_mutexes: HashMap::new(),
             initializer_threads: HashMap::new(),
+            guest_class_names: HashMap::new(),
             method_handles: HashMap::new(),
             metaclass_classes: HashMap::new(),
             cached_guest_functions: HashMap::new(),
@@ -217,6 +221,7 @@ const CONSTANTS: ConstantExports = &[
 
 const FUNCTIONS: FunctionExports = &[
     export_c_func!(class_getInstanceSize(_)),
+    export_c_func!(class_getName(_)),
     export_c_func!(class_getSuperclass(_)),
     export_c_func!(class_getProperty(_, _)),
     export_c_func!(class_copyPropertyList(_, _)),
