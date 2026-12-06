@@ -7,10 +7,10 @@
 
 use super::dirent::{closedir, dirent, opendir, readdir, DIR};
 use super::fnmatch::fnmatch;
-use super::string::strlen;
 use crate::abi::GuestFunction;
 use crate::dyld::{export_c_func, FunctionExports};
-use crate::mem::{guest_size_of, ConstPtr, GuestUSize, MutPtr, SafeRead};
+use crate::libc::errno::{set_errno, EFAULT, EINVAL, ENOMEM, EOVERFLOW};
+use crate::mem::{guest_size_of, ConstPtr, GuestUSize, MutPtr, Ptr, SafeRead};
 use crate::Environment;
 
 // Our internal type.
@@ -45,114 +45,211 @@ fn glob(
     err_func: GuestFunction,
     pglob: MutPtr<glob_t>,
 ) -> i32 {
-    let pattern_str = env.mem.cstr_at_utf8_owned(pattern);
-    log_dbg!(
-        "glob({:?}, {}, {:?}, {:?})",
-        pattern_str,
-        flags,
-        err_func,
-        pglob
-    );
-    assert!(err_func.to_ptr().is_null()); // TODO
-
-    // TODO: assert against passed flags
-    assert!(flags & GLOB_NOSORT != 0);
-    assert!(flags & GLOB_NOESCAPE != 0);
-    let do_offs = flags & GLOB_DOOFFS != 0;
-
-    // TODO: support other flags
-    assert!(flags & !(GLOB_DOOFFS | GLOB_NOSORT | GLOB_NOESCAPE) == 0);
-
-    let pattern_str = pattern_str.unwrap();
-    assert!(!pattern_str.contains('\\')); // TODO
-
-    // TODO: account for non-global patterns
-    assert!(pattern_str.starts_with("/"));
-    let (directory, subpattern) = pattern_str.rsplit_once('/').unwrap();
-    assert!(!directory.contains('*') && !directory.contains('?') && !directory.contains('[')); // TODO
-    assert!(!subpattern.contains('?') && !subpattern.contains('[')); // TODO
+    set_errno(env, 0);
+    if pattern.is_null() || pglob.is_null()
+        || !env.mem.is_valid_guest_range(pglob.cast_const().cast_void(), guest_size_of::<glob_t>())
+    {
+        set_errno(env, EFAULT);
+        return -1;
+    }
+    if !err_func.to_ptr().is_null()
+        || flags & !(GLOB_DOOFFS | GLOB_NOSORT | GLOB_NOESCAPE) != 0
+        || flags & (GLOB_NOSORT | GLOB_NOESCAPE) != (GLOB_NOSORT | GLOB_NOESCAPE)
+    {
+        set_errno(env, EINVAL);
+        return -1;
+    }
+    let Some(pattern_str) = env.mem.try_cstr_at_utf8_owned(pattern) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
+    if pattern_str.contains('\\') || !pattern_str.starts_with('/') {
+        set_errno(env, EINVAL);
+        return -1;
+    }
+    let Some((directory, subpattern)) = pattern_str.rsplit_once('/') else {
+        set_errno(env, EINVAL);
+        return -1;
+    };
+    let directory = if directory.is_empty() { "/" } else { directory };
+    if directory.contains('*') || directory.contains('?') || directory.contains('[')
+        || subpattern.contains('?') || subpattern.contains('[') || subpattern.contains('/')
+    {
+        set_errno(env, EINVAL);
+        return -1;
+    }
     let has_star_wildcard = subpattern.contains('*');
+    let mut tmp_glob = match env.mem.try_read(pglob) {
+        Some(value) => value,
+        None => { set_errno(env, EFAULT); return -1; }
+    };
+    let offs = if flags & GLOB_DOOFFS != 0 { tmp_glob.gl_offs } else { 0 };
 
-    let directory_c_str = env.mem.alloc_and_write_cstr(directory.as_bytes());
+    let dir_len = match GuestUSize::try_from(directory.len()) {
+        Ok(value) => value,
+        Err(_) => { set_errno(env, EOVERFLOW); return -1; }
+    };
+    let Some(dir_cstr_size) = dir_len.checked_add(1) else {
+        set_errno(env, EOVERFLOW); return -1;
+    };
+    let directory_c_str = env.mem.alloc(dir_cstr_size).cast::<u8>();
+    if directory_c_str.is_null() { set_errno(env, ENOMEM); return -1; }
+    if env.mem.copy_to_guest(directory_c_str.cast(), directory.as_bytes()).is_none()
+        || env.mem.try_write(directory_c_str + dir_len, 0u8).is_none()
+    {
+        env.mem.free(directory_c_str.cast());
+        set_errno(env, EFAULT);
+        return -1;
+    }
     let dirp: MutPtr<DIR> = opendir(env, directory_c_str.cast_const());
     env.mem.free(directory_c_str.cast());
-    assert!(!dirp.is_null());
+    if dirp.is_null() { return -1; }
 
-    let subpattern_c_str: ConstPtr<u8> = env
-        .mem
-        .alloc_and_write_cstr(subpattern.as_bytes())
-        .cast_const();
+    let subpattern_len = match GuestUSize::try_from(subpattern.len()) {
+        Ok(value) => value,
+        Err(_) => { closedir(env, dirp); set_errno(env, EOVERFLOW); return -1; }
+    };
+    let Some(subpattern_size) = subpattern_len.checked_add(1) else {
+        closedir(env, dirp); set_errno(env, EOVERFLOW); return -1;
+    };
+    let subpattern_c_str = env.mem.alloc(subpattern_size).cast::<u8>();
+    if subpattern_c_str.is_null() {
+        closedir(env, dirp); set_errno(env, ENOMEM); return -1;
+    }
+    if env.mem.copy_to_guest(subpattern_c_str.cast(), subpattern.as_bytes()).is_none()
+        || env.mem.try_write(subpattern_c_str + subpattern_len, 0u8).is_none()
+    {
+        env.mem.free(subpattern_c_str.cast());
+        closedir(env, dirp);
+        set_errno(env, EFAULT);
+        return -1;
+    }
 
     let dirent_name_offset = std::mem::offset_of!(dirent, d_name) as GuestUSize;
-
-    let mut next_dir_entry = readdir(env, dirp);
-    let mut tmp_vec: Vec<MutPtr<u8>> = vec![];
-    while !next_dir_entry.is_null() {
-        let name_c_str: ConstPtr<u8> = next_dir_entry.cast().cast_const() + dirent_name_offset;
-
-        // TODO: should we match on the whole path or just the filename?
-        if fnmatch(env, subpattern_c_str, name_c_str, 0) == 0 {
-            // TODO: use `lstat` and/or `stat` to get information on names found
-            let name_len: GuestUSize = strlen(env, name_c_str);
-            let dir_len = directory.len() as GuestUSize;
-            let size = dir_len + 1 + name_len + 1;
-
-            let buf = env.mem.calloc(size).cast::<u8>();
-            let name_bytes = env.mem.cstr_at_owned(name_c_str);
-            let mut path_bytes = Vec::with_capacity(size as usize - 1);
+    let mut matches: Vec<MutPtr<u8>> = Vec::new();
+    let mut read_error = 0;
+    loop {
+        let entry = readdir(env, dirp);
+        if entry.is_null() {
+            read_error = crate::libc::errno::get_errno(env);
+            break;
+        }
+        let name_ptr: ConstPtr<u8> = entry.cast_const().cast() + dirent_name_offset;
+        let Some(name_bytes) = env.mem.try_cstr_at_owned(name_ptr) else {
+            set_errno(env, EFAULT);
+            read_error = EFAULT;
+            break;
+        };
+        if fnmatch(env, subpattern_c_str.cast_const(), name_ptr, 0) == 0 {
+            let Some(name_len) = GuestUSize::try_from(name_bytes.len()).ok() else {
+                set_errno(env, EOVERFLOW); read_error = EOVERFLOW; break;
+            };
+            let Some(path_size) = dir_len.checked_add(1).and_then(|v| v.checked_add(name_len)).and_then(|v| v.checked_add(1)) else {
+                set_errno(env, EOVERFLOW); read_error = EOVERFLOW; break;
+            };
+            let path = env.mem.alloc(path_size).cast::<u8>();
+            if path.is_null() { set_errno(env, ENOMEM); read_error = ENOMEM; break; }
+            let mut path_bytes = Vec::new();
+            let Ok(host_size) = usize::try_from(path_size - 1) else {
+                env.mem.free(path.cast()); set_errno(env, EOVERFLOW); read_error = EOVERFLOW; break;
+            };
+            if path_bytes.try_reserve_exact(host_size).is_err() {
+                env.mem.free(path.cast()); set_errno(env, ENOMEM); read_error = ENOMEM; break;
+            }
             path_bytes.extend_from_slice(directory.as_bytes());
             path_bytes.push(b'/');
             path_bytes.extend_from_slice(&name_bytes);
-            env.mem.copy_to_guest(buf.cast(), &path_bytes).unwrap();
-
-            tmp_vec.push(buf);
+            if env.mem.copy_to_guest(path.cast(), &path_bytes).is_none()
+                || env.mem.try_write(path + (path_size - 1), 0u8).is_none()
+            {
+                env.mem.free(path.cast()); set_errno(env, EFAULT); read_error = EFAULT; break;
+            }
+            if matches.try_reserve(1).is_err() {
+                env.mem.free(path.cast()); set_errno(env, ENOMEM); read_error = ENOMEM; break;
+            }
+            matches.push(path);
         }
-
-        next_dir_entry = readdir(env, dirp);
     }
-
-    env.mem.free(subpattern_c_str.cast_mut().cast());
+    env.mem.free(subpattern_c_str.cast());
     closedir(env, dirp);
+    if read_error != 0 {
+        for path in matches { env.mem.free(path.cast()); }
+        set_errno(env, read_error);
+        return -1;
+    }
 
-    let mut tmp_glob = env.mem.read(pglob);
-    let offs = if do_offs { tmp_glob.gl_offs } else { 0 };
-    let out_count = tmp_vec.len() as GuestUSize;
-    let total_count = out_count + offs;
-    tmp_glob.gl_pathc = out_count;
-    tmp_glob.gl_matchc = out_count as i32;
-    tmp_glob.gl_flags = if has_star_wildcard {
-        flags | GLOB_MAGCHAR
-    } else {
-        flags & !GLOB_MAGCHAR
+    let Ok(out_count) = GuestUSize::try_from(matches.len()) else {
+        for path in matches { env.mem.free(path.cast()); }
+        set_errno(env, EOVERFLOW);
+        return -1;
     };
-    let list_out: MutPtr<MutPtr<u8>> = env
-        .mem
-        .calloc((total_count + 1) * guest_size_of::<MutPtr<u8>>())
-        .cast();
+    let Some(total_count) = out_count.checked_add(offs) else {
+        for path in matches { env.mem.free(path.cast()); }
+        set_errno(env, EOVERFLOW);
+        return -1;
+    };
+    let Some(pointer_count) = total_count.checked_add(1) else {
+        for path in matches { env.mem.free(path.cast()); }
+        set_errno(env, EOVERFLOW);
+        return -1;
+    };
+    let Some(pointer_bytes) = pointer_count.checked_mul(guest_size_of::<MutPtr<u8>>()) else {
+        for path in matches { env.mem.free(path.cast()); }
+        set_errno(env, EOVERFLOW);
+        return -1;
+    };
+    let list_out: MutPtr<MutPtr<u8>> = env.mem.calloc(pointer_bytes).cast();
+    if list_out.is_null() {
+        for path in matches { env.mem.free(path.cast()); }
+        set_errno(env, ENOMEM);
+        return -1;
+    }
     let start = list_out + offs;
-    for (idx, out_str) in tmp_vec.iter().enumerate() {
-        env.mem.write(start + idx as GuestUSize, *out_str);
+    for (idx, path) in matches.iter().copied().enumerate() {
+        if env.mem.try_write(start + idx as GuestUSize, path).is_none() {
+            env.mem.free(list_out.cast());
+            for path in matches { env.mem.free(path.cast()); }
+            set_errno(env, EFAULT);
+            return -1;
+        }
     }
+    let Ok(match_count) = i32::try_from(out_count) else {
+        env.mem.free(list_out.cast());
+        for path in matches { env.mem.free(path.cast()); }
+        set_errno(env, EOVERFLOW);
+        return -1;
+    };
+    tmp_glob.gl_pathc = out_count;
+    tmp_glob.gl_matchc = match_count;
+    tmp_glob.gl_flags = if has_star_wildcard { flags | GLOB_MAGCHAR } else { flags & !GLOB_MAGCHAR };
     tmp_glob.gl_pathv = list_out;
-    env.mem.write(pglob, tmp_glob);
-
-    if out_count > 0 {
-        0 // success and match
-    } else {
-        GLOB_NOMATCH
+    if env.mem.try_write(pglob, tmp_glob).is_none() {
+        env.mem.free(list_out.cast());
+        for path in matches { env.mem.free(path.cast()); }
+        set_errno(env, EFAULT);
+        return -1;
     }
+    if out_count > 0 { 0 } else { GLOB_NOMATCH }
 }
 
 fn globfree(env: &mut Environment, pglob: MutPtr<glob_t>) {
-    let tmp_glob = env.mem.read(pglob);
-    let offs = if tmp_glob.gl_flags & GLOB_DOOFFS != 0 {
-        tmp_glob.gl_offs
-    } else {
-        0
+    if pglob.is_null() || !env.mem.is_valid_guest_range(pglob.cast_const().cast_void(), guest_size_of::<glob_t>()) {
+        set_errno(env, EFAULT);
+        return;
+    }
+    let Some(tmp_glob) = env.mem.try_read(pglob) else {
+        set_errno(env, EFAULT);
+        return;
     };
-    for i in 0..tmp_glob.gl_pathc as GuestUSize {
-        let match_ = env.mem.read(tmp_glob.gl_pathv + offs + i);
-        env.mem.free(match_.cast());
+    if tmp_glob.gl_pathv.is_null() { return; }
+    let offs = if tmp_glob.gl_flags & GLOB_DOOFFS != 0 { tmp_glob.gl_offs } else { 0 };
+    for i in 0..tmp_glob.gl_pathc {
+        let Some(index) = offs.checked_add(i) else { set_errno(env, EOVERFLOW); break; };
+        let Some(match_) = env.mem.try_read(tmp_glob.gl_pathv + index) else {
+            set_errno(env, EFAULT);
+            break;
+        };
+        if !match_.is_null() { env.mem.free(match_.cast()); }
     }
     env.mem.free(tmp_glob.gl_pathv.cast());
 }
