@@ -15,7 +15,9 @@ use super::{
     TYPE_UNDEF, TYPE_USHORT, TYPE_VOID,
 };
 use crate::abi::{CallFromGuest, DotDotDot, GuestArg, GuestFunction, GuestRet};
-use crate::mem::{guest_size_of, ConstPtr, GuestUSize, Mem, MutPtr, Ptr, SafeRead};
+use crate::mem::{
+    guest_size_of, ConstPtr, GuestUSize, Mem, MutPtr, Ptr, SafeRead, SafeWrite,
+};
 use crate::objc::messages::{lookup_imp_for_class, maybe_initialize_class};
 use crate::Environment;
 use std::any::TypeId;
@@ -182,6 +184,9 @@ pub(super) struct method_t {
     pub(super) imp: GuestIMP,
 }
 unsafe impl SafeRead for method_t {}
+// method_t is a packed sequence of three 32-bit guest pointers with no padding;
+// every bit pattern is valid for its pointer fields.
+unsafe impl SafeWrite for method_t {}
 
 impl ClassHostObject {
     // See classes.rs for host method parsing
