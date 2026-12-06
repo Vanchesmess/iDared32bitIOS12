@@ -72,7 +72,15 @@ pub(super) fn opendir(env: &mut Environment, filename: ConstPtr<u8>) -> MutPtr<D
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let path_string = env.mem.cstr_at_utf8_owned(filename).unwrap().to_owned();
+    if filename.is_null() {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    }
+    let Ok(path_string) = env.mem.cstr_at_utf8_owned(filename) else {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    };
+    let path_string = path_string.to_owned();
     log_dbg!("opendir: filename {}", path_string);
     let guest_path = GuestPath::new(&path_string);
     let is_dir = env.fs.is_dir(guest_path);
@@ -82,7 +90,11 @@ pub(super) fn opendir(env: &mut Environment, filename: ConstPtr<u8>) -> MutPtr<D
             set_errno(env, ENOMEM);
             return Ptr::null();
         }
-        env.mem.write(dir, DIR { idx: 0 });
+        if env.mem.try_write(dir, DIR { idx: 0 }).is_none() {
+            env.mem.free(dir.cast());
+            set_errno(env, EFAULT);
+            return Ptr::null();
+        }
         log_dbg!("opendir: new DIR ptr: {:?}", dir);
         let iter = env.fs.enumerate_with_types(guest_path).unwrap();
         let vec = iter.map(|(str, type_)| (str.to_string(), type_)).collect();
@@ -101,8 +113,20 @@ pub(super) fn readdir(env: &mut Environment, dirp: MutPtr<DIR>) -> MutPtr<dirent
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let mut dir = env.mem.read(dirp);
-    let vec = env.libc_state.dirent.open_dirs.get(&dirp).unwrap();
+    if dirp.is_null() || !env.mem.is_valid_guest_range(dirp.addr(), guest_size_of::<DIR>())
+        || !env.libc_state.dirent.open_dirs.contains_key(&dirp)
+    {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    }
+    let Some(mut dir) = env.mem.try_read(dirp) else {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    };
+    let Some(vec) = env.libc_state.dirent.open_dirs.get(&dirp) else {
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    };
     log_dbg!(
         "readdir: dirp {:?}, idx {}, entry '{:?}'",
         dirp,
@@ -129,15 +153,23 @@ pub(super) fn readdir(env: &mut Environment, dirp: MutPtr<DIR>) -> MutPtr<dirent
             set_errno(env, ENOMEM);
             return Ptr::null();
         }
-        env.mem.write(res, dirent);
+        if env.mem.try_write(res, dirent).is_none() {
+            env.mem.free(res.cast());
+            set_errno(env, EFAULT);
+            return Ptr::null();
+        }
         dir.idx = dir.idx.saturating_add(1);
-        env.mem.write(dirp, dir);
-        env.libc_state
-            .dirent
-            .read_dirs
-            .get_mut(&dirp)
-            .unwrap()
-            .push(res);
+        if env.mem.try_write(dirp, dir).is_none() {
+            env.mem.free(res.cast());
+            set_errno(env, EFAULT);
+            return Ptr::null();
+        }
+        let Some(read_dirs) = env.libc_state.dirent.read_dirs.get_mut(&dirp) else {
+            env.mem.free(res.cast());
+            set_errno(env, EFAULT);
+            return Ptr::null();
+        };
+        read_dirs.push(res);
         res
     } else {
         Ptr::null()
@@ -149,6 +181,10 @@ pub(super) fn closedir(env: &mut Environment, dirp: MutPtr<DIR>) -> i32 {
     set_errno(env, 0);
 
     log_dbg!("closedir: dirp {:?}", dirp);
+    if !env.libc_state.dirent.open_dirs.contains_key(&dirp) {
+        set_errno(env, EFAULT);
+        return -1;
+    }
     if let Some(vec) = env.libc_state.dirent.read_dirs.remove(&dirp) {
         for dirent in vec {
             env.mem.free(dirent.cast());
@@ -174,8 +210,10 @@ fn scandir(
         set_errno(env, EFAULT);
         return -1;
     }
-    assert!(select.to_ptr().is_null());
-    assert!(compar.to_ptr().is_null());
+    if !select.to_ptr().is_null() || !compar.to_ptr().is_null() {
+        set_errno(env, EINVAL);
+        return -1;
+    }
 
     let dirp = opendir(env, dirname);
     if dirp.is_null() {
@@ -212,7 +250,10 @@ fn scandir(
         return -1;
     };
     if count == 0 {
-        env.mem.write(list, MutPtr::null());
+        if env.mem.try_write(list, MutPtr::null()).is_none() {
+            set_errno(env, EFAULT);
+            return -1;
+        }
         return 0;
     }
 
@@ -233,9 +274,23 @@ fn scandir(
     }
 
     for (index, entry) in tmp_vec.iter().copied().enumerate() {
-        env.mem.write(output + index as u32, entry);
+        if env.mem.try_write(output + index as u32, entry).is_none() {
+            env.mem.free(output.cast());
+            for entry in tmp_vec {
+                env.mem.free(entry.cast());
+            }
+            set_errno(env, EFAULT);
+            return -1;
+        }
     }
-    env.mem.write(list, output);
+    if env.mem.try_write(list, output).is_none() {
+        env.mem.free(output.cast());
+        for entry in tmp_vec {
+            env.mem.free(entry.cast());
+        }
+        set_errno(env, EFAULT);
+        return -1;
+    }
     count
 }
 
