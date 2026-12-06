@@ -128,10 +128,8 @@ pub const CLASSES: ClassExports = objc_classes! {
              error:(MutPtr<id>)out_error { // NSError**
     let bytes: ConstVoidPtr = msg![env; data bytes];
     let length: NSUInteger = msg![env; data length];
-    let data_vec = env
-        .mem
-        .bytes_at(bytes.cast(), length)
-        .to_vec();
+    let mut data_vec = vec![0; length as usize];
+    env.mem.copy_from_guest(bytes, &mut data_vec).unwrap();
 
     assert_eq!(env.objc.borrow::<AVAudioPlayerHostObject>(this).audio_file_url, nil);
 
