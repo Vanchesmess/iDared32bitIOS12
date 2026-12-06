@@ -803,27 +803,27 @@ fn alSourceRewind(env: &mut Environment, source: ALuint) {
 
 fn alSourcePlayv(env: &mut Environment, nsources: ALsizei, sources: ConstPtr<ALuint>) {
     let nsources_usize: GuestUSize = nsources.try_into().unwrap();
-    let sources = env.mem.ptr_at(sources, nsources_usize);
+    let host_sources = read_guest_array(&env.mem, sources, nsources_usize);
     try_get_context!(env, context);
-    unsafe { context.SourcePlayv(nsources, sources) };
+    unsafe { context.SourcePlayv(nsources, host_sources.as_ptr()) };
 }
 fn alSourcePausev(env: &mut Environment, nsources: ALsizei, sources: ConstPtr<ALuint>) {
     let nsources_usize: GuestUSize = nsources.try_into().unwrap();
-    let sources = env.mem.ptr_at(sources, nsources_usize);
+    let host_sources = read_guest_array(&env.mem, sources, nsources_usize);
     try_get_context!(env, context);
-    unsafe { context.SourcePausev(nsources, sources) };
+    unsafe { context.SourcePausev(nsources, host_sources.as_ptr()) };
 }
 fn alSourceStopv(env: &mut Environment, nsources: ALsizei, sources: ConstPtr<ALuint>) {
     let nsources_usize: GuestUSize = nsources.try_into().unwrap();
-    let sources = env.mem.ptr_at(sources, nsources_usize);
+    let host_sources = read_guest_array(&env.mem, sources, nsources_usize);
     try_get_context!(env, context);
-    unsafe { context.SourceStopv(nsources, sources) };
+    unsafe { context.SourceStopv(nsources, host_sources.as_ptr()) };
 }
 fn alSourceRewindv(env: &mut Environment, nsources: ALsizei, sources: ConstPtr<ALuint>) {
     let nsources_usize: GuestUSize = nsources.try_into().unwrap();
-    let sources = env.mem.ptr_at(sources, nsources_usize);
+    let host_sources = read_guest_array(&env.mem, sources, nsources_usize);
     try_get_context!(env, context);
-    unsafe { context.SourceRewindv(nsources, sources) };
+    unsafe { context.SourceRewindv(nsources, host_sources.as_ptr()) };
 }
 
 fn alSourceQueueBuffers(
@@ -833,9 +833,9 @@ fn alSourceQueueBuffers(
     buffers: ConstPtr<ALuint>,
 ) {
     let nb_usize: GuestUSize = nb.try_into().unwrap();
-    let buffers = env.mem.ptr_at(buffers, nb_usize);
+    let host_buffers = read_guest_array(&env.mem, buffers, nb_usize);
     try_get_context!(env, context);
-    unsafe { context.SourceQueueBuffers(source, nb, buffers) }
+    unsafe { context.SourceQueueBuffers(source, nb, host_buffers.as_ptr()) }
 }
 fn alSourceUnqueueBuffers(
     env: &mut Environment,
@@ -872,19 +872,21 @@ fn alSourceUnqueueBuffers(
     };
 
     let nb_usize: GuestUSize = nb.try_into().unwrap();
-    let buffers = env.mem.ptr_at_mut(buffers, nb_usize);
-    unsafe { context.SourceUnqueueBuffers(source, nb, buffers) }
+    let mut host_buffers = vec![0 as ALuint; nb_usize as usize];
+    unsafe { context.SourceUnqueueBuffers(source, nb, host_buffers.as_mut_ptr()) };
+    write_guest_array(&mut env.mem, buffers, &host_buffers);
 }
 
 fn alGenBuffers(env: &mut Environment, n: ALsizei, buffers: MutPtr<ALuint>) {
     let n_usize: GuestUSize = n.try_into().unwrap();
-    let buffers = env.mem.ptr_at_mut(buffers, n_usize);
+    let mut host_buffers = vec![0 as ALuint; n_usize as usize];
     try_get_context!(env, context);
-    unsafe { context.GenBuffers(n, buffers) };
+    unsafe { context.GenBuffers(n, host_buffers.as_mut_ptr()) };
+    write_guest_array(&mut env.mem, buffers, &host_buffers);
 }
 fn alDeleteBuffers(env: &mut Environment, n: ALsizei, buffers: ConstPtr<ALuint>) {
     let n_usize: GuestUSize = n.try_into().unwrap();
-    let buffers = env.mem.ptr_at(buffers, n_usize);
+    let host_buffers = read_guest_array(&env.mem, buffers, n_usize);
     let ctx_ptr = State::get(env).current_ctx;
     let Some(context) = State::try_make_current(env) else {
         let state = State::get(env);
@@ -898,7 +900,7 @@ fn alDeleteBuffers(env: &mut Environment, n: ALsizei, buffers: ConstPtr<ALuint>)
         }
         return;
     };
-    unsafe { context.DeleteBuffers(n, buffers) };
+    unsafe { context.DeleteBuffers(n, host_buffers.as_ptr()) };
 }
 
 fn alBufferData(
