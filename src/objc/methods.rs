@@ -394,7 +394,7 @@ impl ObjC {
                 }
                 func_name.push_str(name);
                 func_name.push(' ');
-                func_name.push_str(sel.as_str(&env.mem));
+                func_name.push_str(&sel.as_str(&env.mem));
                 func_name.push(']');
                 env.dyld
                     .create_guest_function(&mut env.mem, func_name.leak(), host_imp)
