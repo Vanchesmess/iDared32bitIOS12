@@ -97,6 +97,7 @@ pub struct sockaddr {
     sa_data: [u8; 14],
 }
 unsafe impl SafeRead for sockaddr {}
+unsafe impl SafeWrite for sockaddr {}
 impl sockaddr {
     /// Makes an IPv4 sockaddr from 4 bytes for ip and a port.
     ///
@@ -1467,5 +1468,6 @@ mod safe_write_tests {
     fn packed_fd_set_is_safe_to_write() {
         fn assert_safe_write<T: crate::mem::SafeWrite>() {}
         assert_safe_write::<fd_set>();
+        assert_safe_write::<sockaddr>();
     }
 }
