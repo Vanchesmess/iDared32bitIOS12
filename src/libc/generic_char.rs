@@ -421,6 +421,4 @@ impl<T: Copy + Default + Eq + Ord + SafeRead + Debug> GenericChar<T> {
         }
         source_len
     }
-
-    }
 }
