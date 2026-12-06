@@ -141,7 +141,7 @@ fn AudioSessionGetProperty(
 
     let result = 0; // success
     let mut output_bytes = vec![0; io_data_size_value as usize];
-    env.mem.copy_from_guest(out_data.cast(), &mut output_bytes).unwrap();
+    env.mem.copy_from_guest(out_data.cast_const(), &mut output_bytes).unwrap();
     log_dbg!(
         "AudioSessionGetProperty({:?}, {:?} ({:?}), {:?} ({:?})) -> {:?})",
         in_ID,
