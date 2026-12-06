@@ -1169,3 +1169,19 @@ This is intentionally not a shell implementation. The guest application must han
 - `try_acquire_file_object_lock` returns failure for inconsistent lock ownership rather than asserting.
 
 Remaining in `stdio.rs`: a few internal helpers still use validated FILE reads and an invariant-based `expect`; the FILE ABI size assertion is a compile-time layout check. Continue reviewing lock/stream lifetime and the remaining direct FILE reads before considering this subsystem complete. No compilation, tests, Codemagic build, or device run was performed.
+
+
+
+## Follow-up: POSIX descriptor, buffer, and pipe hardening
+
+- File-descriptor-to-index conversion no longer unwraps a subtraction on guest-controlled descriptor values. Invalid and negative descriptors resolve to an out-of-range sentinel, and the open-descriptor query now checks that the slot is actually occupied.
+- Descriptor allocation reserves the host vector fallibly and checks that the resulting index fits the guest int descriptor range before publishing it.
+- open() rejects unsupported flags and invalid access modes with EINVAL; filesystem open errors no longer reach an unimplemented! arm.
+- POSIX read(), write(), and pipe transfers reserve host buffers fallibly and report ENOMEM; byte-count conversions report EOVERFLOW. Read/write failures now set errno, and unknown descriptors report EBADF.
+- pread() and pwrite() no longer assert if restoring the original stream position fails. They report failure instead of crashing the host.
+- lseek() maps unexpected host seek errors to errno rather than panicking. ftruncate() validates negative lengths and descriptor types before resizing, so read-only archive/resource files, directories, sockets, and pipes do not reach panic-based GuestFile::set_len() branches.
+- POSIX path handling in rename(), chdir(), and truncate() now uses fallible guest C-string reads. getcwd() checks output-size overflow and host allocation failure.
+- fcntl() validates descriptors and flag values, handles unsupported commands with EINVAL, and no longer asserts for F_SETFD or F_NOCACHE. Lock offset calculations use checked arithmetic and map host errors to errno.
+- Pipe descriptor publication cleans up partially created descriptors on failure. Pipe read/write paths handle allocation, invalid descriptors, unexpected I/O errors, and count conversion without panicking. flock() rejects invalid operation combinations.
+
+A static scan of the updated src/libc/posix_io.rs found no remaining unwrap(), expect(), assert!, assert_eq!, unimplemented!, todo!, vec![0; ...], or direct env.mem.read/write calls. The remaining try_cstr_at_utf8_owned calls are intentional fallible guest-string reads. This is a focused source audit: variadic argument decoding and deeper host filesystem initialization paths are outside this pass. No Rust compilation, unit tests, Codemagic build, or iPad runtime test has been performed.
