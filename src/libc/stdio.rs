@@ -11,8 +11,8 @@ use super::posix_io::{
 };
 use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
 use crate::fs::GuestPath;
-use crate::libc::errno::{get_errno, set_errno, EBUSY, EEXIST, EFAULT, EINVAL, EOVERFLOW};
-use crate::mem::{ConstPtr, ConstVoidPtr, GuestUSize, Mem, MutPtr, MutVoidPtr, Ptr, SafeRead, SafeWrite};
+use crate::libc::errno::{get_errno, set_errno, EBUSY, EEXIST, EFAULT, EINVAL, ENOMEM, EOVERFLOW};
+use crate::mem::{guest_size_of, ConstPtr, ConstVoidPtr, GuestUSize, Mem, MutPtr, MutVoidPtr, Ptr, SafeRead, SafeWrite};
 use crate::Environment;
 
 use crate::environment::{ThreadBlock, ThreadId};
@@ -175,8 +175,18 @@ fn fopen(env: &mut Environment, filename: ConstPtr<u8>, mode: ConstPtr<u8>) -> M
     match posix_io::open_direct(env, filename, flags) {
         -1 => Ptr::null(),
         fd => {
-            let res = env.mem.alloc_and_write(FILE { fd });
-            assert!(!State::get_mut(env).file_streams.contains_key(&res));
+            let res = env.mem.alloc(guest_size_of::<FILE>()).cast::<FILE>();
+            if res.is_null() {
+                let _ = posix_io::close(env, fd);
+                set_errno(env, ENOMEM);
+                return Ptr::null();
+            }
+            if env.mem.try_write(res, FILE { fd }).is_none() {
+                env.mem.free(res.cast());
+                let _ = posix_io::close(env, fd);
+                set_errno(env, EFAULT);
+                return Ptr::null();
+            }
             State::get_mut(env).file_streams.insert(
                 res,
                 FILEHostObject {
@@ -509,7 +519,13 @@ fn fseeko(env: &mut Environment, file_ptr: MutPtr<FILE>, offset: off_t, whence: 
 
 fn ftell(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
     // TODO: What's the correct behaviour if the position is beyond 2GiB?
-    ftello(env, file_ptr).try_into().unwrap()
+    match i32::try_from(ftello(env, file_ptr)) {
+        Ok(position) => position,
+        Err(_) => {
+            set_errno(env, EOVERFLOW);
+            -1
+        }
+    }
 }
 fn ftello(env: &mut Environment, file_ptr: MutPtr<FILE>) -> off_t {
     // TODO: handle errno properly
