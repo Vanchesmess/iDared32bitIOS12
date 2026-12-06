@@ -27,7 +27,7 @@ use crate::frameworks::core_audio_types::{
 };
 use crate::frameworks::core_foundation::cf_run_loop::CFRunLoopGetMain;
 use crate::frameworks::foundation::ns_run_loop;
-use crate::mem::{guest_size_of, ConstVoidPtr, MutPtr, MutVoidPtr, SafeRead};
+use crate::mem::{guest_size_of, ConstVoidPtr, MutPtr, MutVoidPtr, SafeRead, SafeWrite};
 
 use super::audio_components::{AURenderCallbackStruct, AudioComponentInstance};
 use super::audio_queue::decode_buffer;
@@ -44,7 +44,9 @@ pub struct AudioBufferList<const COUNT: usize> {
     pub buffers: [AudioBuffer; COUNT],
 }
 unsafe impl SafeRead for AudioBufferList<1> {}
+unsafe impl SafeWrite for AudioBufferList<1> {}
 unsafe impl SafeRead for AudioBufferList<2> {}
+unsafe impl SafeWrite for AudioBufferList<2> {}
 
 #[repr(C, packed)]
 pub struct AudioBuffer {
@@ -550,3 +552,15 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(AudioOutputUnitStart(_)),
     export_c_func!(AudioOutputUnitStop(_)),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_audio_buffer_lists_are_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<AudioBufferList<1>>();
+        assert_safe_write::<AudioBufferList<2>>();
+    }
+}
