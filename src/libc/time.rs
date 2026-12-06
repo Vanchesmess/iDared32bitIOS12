@@ -9,7 +9,7 @@ use crate::dyld::{export_c_func, FunctionExports};
 use crate::libc::clocale::{setlocale, LC_CTYPE};
 use crate::libc::errno::set_errno;
 use crate::libc::stdio::printf::{isspace, isspace_inner};
-use crate::mem::{guest_size_of, ConstPtr, GuestUSize, MutPtr, Ptr, SafeRead};
+use crate::mem::{guest_size_of, ConstPtr, GuestUSize, MutPtr, Ptr, SafeRead, SafeWrite};
 use crate::Environment;
 use std::ops::Range;
 use std::time::{Duration, Instant, SystemTime};
@@ -90,6 +90,7 @@ pub struct tm {
     tm_zone: ConstPtr<u8>,
 }
 unsafe impl SafeRead for tm {}
+unsafe impl SafeWrite for tm {}
 
 impl tm {
     /// A helper function to create a `struct tm` from components.
@@ -457,6 +458,7 @@ pub(super) struct timeval {
     pub(super) tv_usec: suseconds_t,
 }
 unsafe impl SafeRead for timeval {}
+unsafe impl SafeWrite for timeval {}
 
 #[allow(non_camel_case_types)]
 #[derive(Copy, Clone, Debug, Default)]
@@ -466,6 +468,7 @@ pub struct timespec {
     pub tv_nsec: i32,
 }
 unsafe impl SafeRead for timespec {}
+unsafe impl SafeWrite for timespec {}
 
 #[allow(non_camel_case_types)]
 #[repr(C, packed)]
@@ -474,6 +477,7 @@ struct timezone {
     tz_dsttime: i32,
 }
 unsafe impl SafeRead for timezone {}
+unsafe impl SafeWrite for timezone {}
 
 fn gettimeofday(
     env: &mut Environment,
@@ -790,3 +794,17 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(strptime(_, _, _)),
     export_c_func!(strftime(_, _, _, _)),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_time_abi_records_are_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<tm>();
+        assert_safe_write::<timeval>();
+        assert_safe_write::<timespec>();
+        assert_safe_write::<timezone>();
+    }
+}
