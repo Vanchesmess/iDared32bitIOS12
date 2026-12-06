@@ -58,11 +58,10 @@ struct PosixFileHostObject {
 }
 
 // TODO: stdin/stdout/stderr handling somehow
-fn file_idx_to_fd(idx: usize) -> FileDescriptor {
+fn file_idx_to_fd(idx: usize) -> Option<FileDescriptor> {
     FileDescriptor::try_from(idx)
-        .unwrap()
-        .checked_add(NORMAL_FILENO_BASE)
-        .unwrap()
+        .ok()
+        .and_then(|index| index.checked_add(NORMAL_FILENO_BASE))
 }
 fn fd_to_file_idx(fd: FileDescriptor) -> usize {
     fd.checked_sub(NORMAL_FILENO_BASE)
@@ -289,7 +288,7 @@ pub fn read(
             buffer,
             size,
         );
-        // TODO: set errno
+        set_errno(env, EBADF);
         return -1;
     };
     if matches!(file.file, GuestFile::Pipe(_)) {
@@ -342,8 +341,12 @@ pub fn read(
                     // the returned value was validated on iOS
                     0
                 }
+                std::io::ErrorKind::Interrupted => {
+                    set_errno(env, EINTR);
+                    -1
+                }
                 _ => {
-                    // TODO: set errno
+                    set_errno(env, EIO);
                     -1
                 }
             };
@@ -424,7 +427,7 @@ pub(super) fn fflush(env: &mut Environment, fd: FileDescriptor) -> i32 {
     set_errno(env, 0);
 
     let Some(file) = env.libc_state.posix_io.file_for_fd(fd) else {
-        // TODO: set errno to EBADF
+        set_errno(env, EBADF);
         return -1;
     };
     match file.file.flush() {
@@ -494,7 +497,12 @@ pub fn write(
             }
         }
         Err(e) => {
-            // TODO: set errno
+            set_errno(env, match e.kind() {
+                std::io::ErrorKind::Interrupted => EINTR,
+                std::io::ErrorKind::BrokenPipe => EPIPE,
+                std::io::ErrorKind::PermissionDenied => EACCES,
+                _ => EIO,
+            });
             log!(
                 "Warning: write({:?}, {:?}, {:#x}) encountered error {:?}, returning -1",
                 fd,
@@ -1106,25 +1114,28 @@ pub const FUNCTIONS: FunctionExports = &[
 /// Helper function, not part of API
 fn find_or_create_fd(env: &mut Environment, host_object: PosixFileHostObject) -> FileDescriptor {
     let files = &mut env.libc_state.posix_io.files;
-    let idx = if let Some(free_idx) = files.iter().position(Option::is_none) {
-        files[free_idx] = Some(host_object);
-        free_idx
-    } else {
-        if files.try_reserve(1).is_err() {
-            set_errno(env, ENOMEM);
-            return -1;
-        }
-        let idx = files.len();
-        files.push(Some(host_object));
-        idx
+    let allocation = {
+        let files = &mut env.libc_state.posix_io.files;
+        let idx = if let Some(free_idx) = files.iter().position(Option::is_none) {
+            files[free_idx] = Some(host_object);
+            Some(free_idx)
+        } else if files.try_reserve(1).is_ok() {
+            let idx = files.len();
+            files.push(Some(host_object));
+            Some(idx)
+        } else {
+            None
+        };
+        idx.map(|idx| (idx, file_idx_to_fd(idx)))
     };
-    match FileDescriptor::try_from(idx)
-        .ok()
-        .and_then(|index| index.checked_add(NORMAL_FILENO_BASE))
-    {
-        Some(fd) => fd,
+    match allocation {
         None => {
-            files[idx] = None;
+            set_errno(env, ENOMEM);
+            -1
+        }
+        Some((_idx, Some(fd))) => fd,
+        Some((idx, None)) => {
+            env.libc_state.posix_io.files[idx] = None;
             set_errno(env, EOVERFLOW);
             -1
         }
