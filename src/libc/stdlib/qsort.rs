@@ -7,7 +7,7 @@
 
 use crate::abi::{CallFromHost, GuestFunction};
 use crate::dyld::{export_c_func, FunctionExports};
-use crate::mem::MutPtr;
+use crate::mem::{MutPtr, ConstVoidPtr};
 use crate::Environment;
 
 fn qsort(
@@ -32,11 +32,16 @@ fn qsort(
             if i > j {
                 std::mem::swap(&mut i, &mut j);
             }
-            let base_slice = env.mem.bytes_at_mut(base, nitems * size);
-            let (_, slice_after_first) = base_slice.split_at_mut((i * size) as usize);
-            let offset = (j * size - i * size) as usize;
-            let (left, right) = slice_after_first.split_at_mut(offset);
-            left[..size as usize].swap_with_slice(&mut right[..size as usize]);
+            let mut item = vec![0; size as usize];
+            env.mem
+                .copy_from_guest(ConstVoidPtr::from_bits(i_ptr.to_bits()), &mut item)
+                .unwrap();
+            env.mem.memmove(
+                i_ptr.cast(),
+                ConstVoidPtr::from_bits(j_ptr.to_bits()),
+                size,
+            );
+            env.mem.copy_to_guest(j_ptr.cast(), &item).unwrap();
         },
     );
 }
