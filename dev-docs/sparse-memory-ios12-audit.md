@@ -601,3 +601,20 @@ A source scan of `frameworks/openal.rs` now finds no direct `ptr_at`,
 This remains uncompiled and untested; verify audio initialization, source
 generation/deletion, listener/source properties, queue/unqueue, and buffer
 uploads on device before considering the bridge validated.
+
+### AudioToolbox host-buffer staging
+
+- `audio_file.rs`: callback-loaded file bytes are copied from guest memory;
+  file byte reads and compressed packet reads now fill host vectors and copy
+  only the returned data back into guest memory.
+- `audio_queue.rs`: magic cookies and queued compressed samples are staged
+  into owned vectors; the shared decoder no longer borrows a guest slice.
+- `audio_services.rs`: system-sound sample data is copied into guest memory
+  through `copy_to_guest` before passing through the shared decoder.
+- `audio_session.rs`: property diagnostics use bounded copy-out buffers
+  instead of borrowed guest slices.
+
+Follow-up scans of these four AudioToolbox files found no direct legacy
+slice/pointer accessor calls. AudioToolbox queueing, compressed codecs,
+callback file reads, and actual iOS audio playback still require compile and
+device validation.
