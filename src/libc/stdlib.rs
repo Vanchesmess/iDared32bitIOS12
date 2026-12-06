@@ -753,7 +753,7 @@ fn realpath(
         return Ptr::null();
     }
     if env.mem.copy_to_guest(resolve_name.cast_void(), result.as_bytes()).is_none()
-        || env.mem.try_write(resolve_name + result_len, b'\\0').is_none()
+        || env.mem.try_write(resolve_name + result_len, b'\0').is_none()
     {
         set_errno(env, EFAULT);
         return Ptr::null();
@@ -870,7 +870,7 @@ fn wcstombs(
         set_errno(env, EFAULT);
         return GuestUSize::MAX;
     }
-    if terminated && env.mem.try_write((s + written).cast_mut(), b'\\0').is_none() {
+    if terminated && env.mem.try_write((s + written).cast_mut(), b'\0').is_none() {
         set_errno(env, EFAULT);
         return GuestUSize::MAX;
     }
@@ -961,7 +961,7 @@ fn fcvt(
     if env.mem.try_write(sign, if value.is_sign_negative() { 1 } else { 0 }).is_none()
         || env.mem.try_write(decpt, decimal_position).is_none()
         || env.mem.copy_to_guest(buffer.cast_void(), digits.as_bytes()).is_none()
-        || env.mem.try_write(buffer + len, b'\\0').is_none()
+        || env.mem.try_write(buffer + len, b'\0').is_none()
     {
         set_errno(env, EFAULT);
         return Ptr::null();
@@ -1058,7 +1058,7 @@ fn basename(env: &mut Environment, path: ConstPtr<u8>) -> MutPtr<u8> {
         return Ptr::null();
     };
     if env.mem.copy_to_guest(buffer.cast_void(), &result).is_none()
-        || env.mem.try_write(buffer + len, b'\\0').is_none()
+        || env.mem.try_write(buffer + len, b'\0').is_none()
     {
         set_errno(env, EFAULT);
         return Ptr::null();
