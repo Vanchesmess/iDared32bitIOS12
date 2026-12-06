@@ -10,7 +10,7 @@ use super::fnmatch::fnmatch;
 use crate::abi::GuestFunction;
 use crate::dyld::{export_c_func, FunctionExports};
 use crate::libc::errno::{set_errno, EFAULT, EINVAL, ENOMEM, EOVERFLOW};
-use crate::mem::{guest_size_of, ConstPtr, GuestUSize, MutPtr, Ptr, SafeRead};
+use crate::mem::{guest_size_of, ConstPtr, GuestUSize, MutPtr, SafeRead};
 use crate::Environment;
 
 // Our internal type.
