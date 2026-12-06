@@ -1032,6 +1032,18 @@ mod sparse_backing_tests {
     }
 
     #[test]
+    fn sparse_wide_strings_can_cross_page_boundaries() {
+        let mut mem = Mem::new_sparse_for_tests();
+        let ptr: MutPtr<wchar_t> = Ptr::from_bits(PAGE_SIZE - 4);
+        mem.write(ptr, 'A' as wchar_t);
+        mem.write(ptr + 1, '🧭' as wchar_t);
+        mem.write(ptr + 2, wchar_t::default());
+
+        assert_eq!(mem.wcstr_at(ptr), "A🧭");
+        assert_eq!(mem.wcstr_at_owned(ptr), "A🧭");
+    }
+
+    #[test]
     fn sparse_memmove_and_heap_zeroing_use_sparse_pages() {
         let mut mem = Mem::new_sparse_for_tests();
         let source: MutVoidPtr = Ptr::from_bits(0x2000);
