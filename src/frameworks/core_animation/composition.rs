@@ -861,8 +861,11 @@ unsafe fn composite_layer_recursive(
             // sets up the context!
             let (width, height, data) = cg_bitmap_context::get_data(&env.objc, cg_context);
             let size = width * height * 4;
-            let pixels = env.mem.bytes_at(data.cast(), size);
-            upload_rgba8_pixels(gles.as_mut(), pixels, (width, height));
+            let mut pixels = vec![0; size as usize];
+            env.mem
+                .copy_from_guest(data.cast_const().cast(), &mut pixels)
+                .unwrap();
+            upload_rgba8_pixels(gles.as_mut(), &pixels, (width, height));
         }
     }
 
