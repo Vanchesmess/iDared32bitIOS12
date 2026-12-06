@@ -8,7 +8,7 @@
 use crate::abi::GuestFunction;
 use crate::dyld::FunctionExports;
 use crate::fs::{FsNodeType, GuestPath};
-use crate::libc::errno::{get_errno, set_errno, EFAULT, EINVAL, ENOMEM, EOVERFLOW};
+use crate::libc::errno::{get_errno, set_errno, EFAULT, EINVAL, ENOMEM, ENOENT, ENOTDIR, EOVERFLOW};
 use crate::mem::{guest_size_of, ConstPtr, MutPtr, Ptr, SafeRead, SafeWrite};
 use crate::{export_c_func, impl_GuestRet_for_large_struct, Environment};
 use std::collections::HashMap;
@@ -69,43 +69,60 @@ fn copy_dirent_name(name: &str) -> ([u8; MAXPATHLEN], u16) {
 }
 
 pub(super) fn opendir(env: &mut Environment, filename: ConstPtr<u8>) -> MutPtr<DIR> {
-    // TODO: handle errno properly
     set_errno(env, 0);
 
-    if filename.is_null() {
-        set_errno(env, EFAULT);
-        return Ptr::null();
-    }
-    let Ok(path_string) = env.mem.cstr_at_utf8_owned(filename) else {
+    let Some(path_string) = env.mem.try_cstr_at_utf8_owned(filename) else {
         set_errno(env, EFAULT);
         return Ptr::null();
     };
-    let path_string = path_string.to_owned();
     log_dbg!("opendir: filename {}", path_string);
     let guest_path = GuestPath::new(&path_string);
-    let is_dir = env.fs.is_dir(guest_path);
-    if is_dir {
-        let dir = env.mem.alloc(guest_size_of::<DIR>()).cast::<DIR>();
-        if dir.is_null() {
+    if !env.fs.exists(guest_path) {
+        set_errno(env, ENOENT);
+        return Ptr::null();
+    }
+    if !env.fs.is_dir(guest_path) {
+        set_errno(env, ENOTDIR);
+        return Ptr::null();
+    }
+
+    let iter = match env.fs.enumerate_with_types(guest_path) {
+        Ok(iter) => iter,
+        Err(()) => {
+            set_errno(env, ENOTDIR);
+            return Ptr::null();
+        }
+    };
+    let mut entries = Vec::new();
+    for (name, type_) in iter {
+        if entries.try_reserve(1).is_err() {
             set_errno(env, ENOMEM);
             return Ptr::null();
         }
-        if env.mem.try_write(dir, DIR { idx: 0 }).is_none() {
-            env.mem.free(dir.cast());
-            set_errno(env, EFAULT);
-            return Ptr::null();
-        }
-        log_dbg!("opendir: new DIR ptr: {:?}", dir);
-        let iter = env.fs.enumerate_with_types(guest_path).unwrap();
-        let vec = iter.map(|(str, type_)| (str.to_string(), type_)).collect();
-        assert!(!State::get_mut(env).open_dirs.contains_key(&dir));
-        State::get_mut(env).open_dirs.insert(dir, vec);
-        assert!(!State::get_mut(env).read_dirs.contains_key(&dir));
-        State::get_mut(env).read_dirs.insert(dir, Vec::new());
-        dir
-    } else {
-        Ptr::null()
+        entries.push((name.to_owned(), type_));
     }
+
+    let dir = env.mem.alloc(guest_size_of::<DIR>()).cast::<DIR>();
+    if dir.is_null() {
+        set_errno(env, ENOMEM);
+        return Ptr::null();
+    }
+    if env.mem.try_write(dir, DIR { idx: 0 }).is_none() {
+        env.mem.free(dir.cast());
+        set_errno(env, EFAULT);
+        return Ptr::null();
+    }
+
+    let state = State::get_mut(env);
+    if state.open_dirs.try_reserve(1).is_err() || state.read_dirs.try_reserve(1).is_err() {
+        env.mem.free(dir.cast());
+        set_errno(env, ENOMEM);
+        return Ptr::null();
+    }
+    state.open_dirs.insert(dir, entries);
+    state.read_dirs.insert(dir, Vec::new());
+    log_dbg!("opendir: new DIR ptr: {:?}", dir);
+    dir
 }
 
 // TODO: return '.' and '..' entries as well
