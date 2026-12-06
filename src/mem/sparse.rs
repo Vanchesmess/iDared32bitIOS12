@@ -36,6 +36,51 @@ impl SparsePageStore {
         (end <= GUEST_ADDRESS_SPACE_SIZE).then_some((start, end))
     }
 
+    /// Ensure the listed page numbers exist, without partially inserting
+    /// pages if any allocation fails.
+    fn ensure_page_numbers(&mut self, page_numbers: &[GuestUSize]) -> Option<()> {
+        let missing = page_numbers
+            .iter()
+            .filter(|page| !self.pages.contains_key(page))
+            .count();
+        if missing == 0 {
+            return Some(());
+        }
+        self.pages.try_reserve(missing).ok()?;
+        let mut pending = Vec::new();
+        pending.try_reserve_exact(missing).ok()?;
+        for &page_number in page_numbers {
+            if self.pages.contains_key(&page_number) {
+                continue;
+            }
+            let mut bytes = Vec::new();
+            bytes.try_reserve_exact(PAGE_SIZE as usize).ok()?;
+            bytes.resize(PAGE_SIZE as usize, 0);
+            pending.push((page_number, bytes));
+        }
+        for (page_number, bytes) in pending {
+            self.pages.insert(page_number, bytes);
+        }
+        Some(())
+    }
+
+    /// Allocate every page in a range before a caller mutates any bytes.
+    fn ensure_pages_in_range(&mut self, start: u64, end: u64) -> Option<()> {
+        if start == end {
+            return Some(());
+        }
+        let page_size = u64::from(PAGE_SIZE);
+        let first_page = start / page_size;
+        let end_page = (end - 1) / page_size;
+        let page_count = usize::try_from(end_page - first_page + 1).ok()?;
+        let mut required_pages = Vec::new();
+        required_pages.try_reserve_exact(page_count).ok()?;
+        for page in first_page..=end_page {
+            required_pages.push(page as GuestUSize);
+        }
+        self.ensure_page_numbers(&required_pages)
+    }
+
     fn page_mut(&mut self, page_number: GuestUSize) -> Option<&mut [u8]> {
         if !self.pages.contains_key(&page_number) {
             self.pages.try_reserve(1).ok()?;
@@ -79,7 +124,27 @@ impl SparsePageStore {
     /// Copy host bytes into guest memory, allocating only pages that need
     /// non-zero storage. Existing pages are updated even when writing zeros.
     pub(super) fn copy_to_guest(&mut self, addr: GuestUSize, source: &[u8]) -> Option<()> {
-        let (mut cursor, end) = Self::checked_range(addr, source.len())?;
+        let (start, end) = Self::checked_range(addr, source.len())?;
+        if start < end && source.iter().any(|byte| *byte != 0) {
+            let page_size = u64::from(PAGE_SIZE);
+            let first_page = start / page_size;
+            let end_page = (end - 1) / page_size;
+            let page_count = usize::try_from(end_page - first_page + 1).ok()?;
+            let mut required_pages = Vec::new();
+            required_pages.try_reserve_exact(page_count).ok()?;
+            for page in first_page..=end_page {
+                let page_start = page * page_size;
+                let chunk_start = start.max(page_start);
+                let chunk_end = end.min(page_start + page_size);
+                let source_start = usize::try_from(chunk_start - start).ok()?;
+                let source_end = usize::try_from(chunk_end - start).ok()?;
+                if source[source_start..source_end].iter().any(|byte| *byte != 0) {
+                    required_pages.push(page as GuestUSize);
+                }
+            }
+            self.ensure_page_numbers(&required_pages)?;
+        }
+        let mut cursor = start;
         let mut consumed = 0usize;
 
         while cursor < end {
@@ -89,8 +154,7 @@ impl SparsePageStore {
                 .min(end - cursor) as usize;
             let input = &source[consumed..consumed + count];
 
-            if self.pages.contains_key(&page_number) || input.iter().any(|byte| *byte != 0) {
-                let page = self.page_mut(page_number)?;
+            if let Some(page) = self.pages.get_mut(&page_number) {
                 page[page_offset..page_offset + count].copy_from_slice(input);
             }
 
@@ -110,6 +174,9 @@ impl SparsePageStore {
         value: u8,
     ) -> Option<()> {
         let (mut cursor, end) = Self::checked_range(addr, len as usize)?;
+        if value != 0 && cursor < end {
+            self.ensure_pages_in_range(cursor, end)?;
+        }
 
         while cursor < end {
             let page_number = (cursor / u64::from(PAGE_SIZE)) as GuestUSize;
@@ -117,8 +184,7 @@ impl SparsePageStore {
             let count = ((PAGE_SIZE as usize - page_offset) as u64)
                 .min(end - cursor) as usize;
 
-            if value != 0 || self.pages.contains_key(&page_number) {
-                let page = self.page_mut(page_number)?;
+            if let Some(page) = self.pages.get_mut(&page_number) {
                 page[page_offset..page_offset + count].fill(value);
             }
 
