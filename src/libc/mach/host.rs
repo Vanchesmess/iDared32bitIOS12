@@ -68,7 +68,7 @@ fn host_page_size(
     out_page_size: MutPtr<vm_size_t>,
 ) -> kern_return_t {
     if host != MACH_HOST_SELF
-        || !env.mem.is_valid_guest_range(out_page_size.cast(), guest_size_of::<vm_size_t>())
+        || !env.mem.is_valid_guest_range(out_page_size.cast_const().cast_void(), guest_size_of::<vm_size_t>())
     {
         return KERN_INVALID_ARGUMENT;
     }
@@ -89,11 +89,11 @@ fn host_statistics(
         || flavor != HOST_VM_INFO
         || host_info_out.is_null()
         || !env.mem.is_valid_guest_range(
-            host_info_out.cast(),
+            host_info_out.cast_const().cast_void(),
             guest_size_of::<vm_statistics>(),
         )
         || !env.mem.is_valid_guest_range(
-            host_info_out_count.cast(),
+            host_info_out_count.cast_const().cast_void(),
             guest_size_of::<mach_msg_type_number_t>(),
         )
     {
