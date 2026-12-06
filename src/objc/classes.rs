@@ -436,7 +436,7 @@ impl ClassHostObject {
             ..
         } = mem.read(data);
 
-        let name = mem.cstr_at_utf8(name).unwrap().to_string();
+        let name = mem.cstr_at_utf8_owned(name).unwrap().to_string();
 
         let mut host_object = ClassHostObject {
             name,
@@ -494,7 +494,7 @@ fn substitute_classes(
 ) -> Option<(Box<FakeClass>, Box<FakeClass>)> {
     let class_t { data, .. } = mem.read(class.cast());
     let class_rw_t { name, .. } = mem.read(data);
-    let name = mem.cstr_at_utf8(name).unwrap();
+    let name = mem.cstr_at_utf8_owned(name).unwrap();
 
     // Currently the only thing we try to substitute: classes that seem to be
     // from various third-party advertising or social network SDKs.
@@ -522,7 +522,7 @@ fn substitute_classes(
             name: metaclass_name,
             ..
         } = mem.read(data);
-        let metaclass_name = mem.cstr_at_utf8(metaclass_name).unwrap();
+        let metaclass_name = mem.cstr_at_utf8_owned(metaclass_name).unwrap();
         assert!(name == metaclass_name);
     }
 
@@ -938,7 +938,7 @@ impl ObjC {
             let cat_ptr = mem.read(base + i);
             let data = mem.read(cat_ptr);
 
-            let name = mem.cstr_at_utf8(data.name).unwrap();
+            let name = mem.cstr_at_utf8_owned(data.name).unwrap();
             let class = data.class;
             let metaclass = Self::read_isa(class, mem);
 
@@ -1152,7 +1152,7 @@ impl ObjC {
 }
 
 pub(super) fn objc_getClass(env: &mut Environment, name: ConstPtr<u8>) -> id {
-    let name_str = env.mem.cstr_at_utf8(name).unwrap();
+    let name_str = env.mem.cstr_at_utf8_owned(name).unwrap();
     env.objc
         .get_class(name_str, false, &env.mem)
         .unwrap_or_else(|| panic!("objc_getClass() for unimplemented class {name_str}"))
@@ -1182,7 +1182,7 @@ pub(super) fn class_getProperty(
     if cls == nil {
         return Ptr::null();
     }
-    let c_name = env.mem.cstr_at_utf8(name).unwrap();
+    let c_name = env.mem.cstr_at_utf8_owned(name).unwrap();
     let class_name_string = env.objc.get_class_name(cls).to_owned();
     if class_name_string == "UIScreen" && c_name == "scale" {
         // Even if [UIScreen scale] is implemented, we're not yet having a
@@ -1261,7 +1261,7 @@ pub(super) fn class_replaceMethod(
             imp,
             name.as_str(&env.mem)
         );
-        let types = env.mem.cstr_at_utf8(types).unwrap().to_owned();
+        let types = env.mem.cstr_at_utf8_owned(types).unwrap().to_owned();
         e.insert(Method { types, imp });
         guest_method_signatures.insert(name, types_copy);
         return IMP::guest_null();
@@ -1362,7 +1362,7 @@ fn read_protocol_list(mem: &Mem, list: ConstPtr<GuestUSize>) -> Vec<ConstVoidPtr
 /// A `protocol_t` is an isa, its name, then the protocols it inherits from.
 fn protocol_name(mem: &Mem, protocol: ConstVoidPtr) -> &str {
     let name: ConstPtr<u8> = Ptr::from_bits(mem.read(protocol.cast::<GuestUSize>() + 1));
-    mem.cstr_at_utf8(name).unwrap()
+    mem.cstr_at_utf8_owned(name).unwrap()
 }
 
 /// Whether the protocol is the named one or inherits from it.
