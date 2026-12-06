@@ -100,7 +100,7 @@ fn pthread_attr_getdetachstate(
     check_magic!(env, attr, MAGIC_ATTR);
     let Some(attr_value) = env.mem.try_read(attr) else { return EINVAL; };
     let detachstate = attr_value.detachstate;
-    assert!(detachstate == PTHREAD_CREATE_JOINABLE || detachstate == PTHREAD_CREATE_DETACHED);
+    if detachstate != PTHREAD_CREATE_JOINABLE && detachstate != PTHREAD_CREATE_DETACHED { return EINVAL; }
     if env.mem.try_write(detachstate_ptr, detachstate).is_none() { return EINVAL; }
     0 // success
 }
@@ -204,7 +204,7 @@ fn pthread_attr_setschedparam(
 }
 fn pthread_attr_destroy(env: &mut Environment, attr: MutPtr<pthread_attr_t>) -> i32 {
     check_magic!(env, attr, MAGIC_ATTR);
-    env.mem.write(
+    if env.mem.try_write(
         attr,
         pthread_attr_t {
             magic: 0,
@@ -214,7 +214,9 @@ fn pthread_attr_destroy(env: &mut Environment, attr: MutPtr<pthread_attr_t>) -> 
             schedparam: Default::default(),
             _unused: Default::default(),
         },
-    );
+    ).is_none() {
+        return EINVAL;
+    }
     0 // success
 }
 
