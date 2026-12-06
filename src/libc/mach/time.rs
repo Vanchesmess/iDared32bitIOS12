@@ -21,11 +21,15 @@ unsafe impl SafeWrite for struct_mach_timebase_info {}
 #[allow(non_camel_case_types)]
 type kern_return_t = i32;
 const KERN_SUCCESS: kern_return_t = 0;
+const KERN_INVALID_ARGUMENT: kern_return_t = 4;
 
 fn mach_timebase_info(
     env: &mut Environment,
     info: MutPtr<struct_mach_timebase_info>,
 ) -> kern_return_t {
+    if info.is_null() {
+        return KERN_INVALID_ARGUMENT;
+    }
     env.mem.write(
         info,
         struct_mach_timebase_info {
