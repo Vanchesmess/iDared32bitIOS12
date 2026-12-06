@@ -1126,3 +1126,15 @@ Limitations: `wcstombs`, many generic string/wide-string routines, `glob`, and p
 - `memset_pattern4/8/16` validates ranges and checks copies.
 
 Remaining: generic comparison/search/span routines and `glob` still need review. Checked-buffer overflow paths retain their existing panic semantics. No compilation, tests, Codemagic build, or device run was performed.
+
+
+## Follow-up: generic string comparisons, glob, and numeric conversions
+
+- Generic `strcmp`, `strncmp`, `strspn`, `strcspn`, `strstr`, `strchr`, `strrchr`, and `strpbrk` now use fallible guest reads / owned C-string snapshots and return libc-style fallback values with `EFAULT` on invalid guest memory.
+- Generic `strlcpy` now checks destination-size multiplication and guest range, handles size zero, copies at most size minus one elements, terminates the output, and returns the full source length.
+- `strsep`, `strcasecmp`, and `strncasecmp` now use fallible guest reads/writes and validate the caller's pointer-to-pointer.
+- `glob` no longer asserts or unwraps on guest-controlled patterns, flags, pointers, or allocation failures. It validates `glob_t`, handles allocation/size overflow, cleans up partial results, writes the output list fallibly, and supports root-directory path joining.
+- `strtof`, `strtoul`, `strtoull`, and `strtoll` validate input and end-pointer ranges, reject invalid bases, and use fallible parser reads. `strtol_inner` and the floating parser also use fallible guest reads; malformed UTF-8 no longer panics during conversion.
+- `wcstol` and `wcstoul` now validate locale, wide-string input, end-pointer range, base, temporary allocation, and output pointer updates.
+
+Remaining work: `fcvt` / `ecvt` style formatting paths still contain assertions and direct guest writes; `system`, `realpath` allocation paths, and filesystem directory enumeration deserve a follow-up review. `glob` deliberately returns `EINVAL` for unsupported wildcard syntax and unsupported flags rather than panicking. Checked-buffer overflow panic behavior in generic fortified string helpers remains unchanged. No Rust compilation, unit tests, Codemagic build, or iPad runtime test was performed.
