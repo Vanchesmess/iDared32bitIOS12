@@ -388,20 +388,26 @@ fn fputs(env: &mut Environment, str: ConstPtr<u8>, stream: MutPtr<FILE>) -> i32 
 }
 
 fn fputc(env: &mut Environment, c: i32, stream: MutPtr<FILE>) -> i32 {
-    // TODO: handle errno properly
     set_errno(env, 0);
-
-    let ptr: MutPtr<u8> = env.mem.alloc_and_write(c.try_into().unwrap());
-    let res = fwrite(env, ptr.cast_const().cast(), 1, 1, stream)
-        .try_into()
-        .unwrap();
+    let Ok(byte) = u8::try_from(c) else {
+        set_errno(env, EINVAL);
+        return EOF;
+    };
+    let ptr = env.mem.alloc(1).cast::<u8>();
+    if ptr.is_null() {
+        set_errno(env, crate::libc::errno::ENOMEM);
+        return EOF;
+    }
+    if env.mem.try_write(ptr, byte).is_none() {
+        env.mem.free(ptr.cast());
+        set_errno(env, EFAULT);
+        return EOF;
+    }
+    let res = i32::try_from(fwrite(env, ptr.cast_const().cast(), 1, 1, stream)).unwrap_or(EOF);
     env.mem.free(ptr.cast());
     res
 }
 
-// From man page,
-// `The putc() macro acts essentially identically to fputc(),
-// but is a macro that expands in-line.`
 fn putc(env: &mut Environment, c: i32, stream: MutPtr<FILE>) -> i32 {
     fputc(env, c, stream)
 }
@@ -797,15 +803,14 @@ fn ftrylockfile(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
 }
 
 fn funlockfile(env: &mut Environment, file_ptr: MutPtr<FILE>) {
-    if !_touchHLE_check_file_object_lock(env, file_ptr) { return; }
-    let FILEHostObject {
-        ref mut lock_count,
-        ref mut owning_thread,
+    let Some(FILEHostObject {
+        lock_count,
+        owning_thread,
         ..
-    } = env
-        .libc_state
-        .stdio
-        .get_file_host_obj_mut(&mut env.mem, file_ptr);
+    }) = env.libc_state.stdio.try_get_file_host_obj_mut(&mut env.mem, file_ptr) else {
+        set_errno(env, EFAULT);
+        return;
+    };
     if *owning_thread != Some(env.current_thread) || *lock_count == 0 {
         set_errno(env, EBUSY);
         return;
