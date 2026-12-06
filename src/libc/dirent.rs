@@ -236,14 +236,14 @@ fn scandir(
     env.mem.free(dirp.cast());
 
     if read_error != 0 {
-        for entry in tmp_vec {
+        for entry in tmp_vec.iter().copied() {
             env.mem.free(entry.cast());
         }
         return -1;
     }
 
     let Ok(count) = i32::try_from(tmp_vec.len()) else {
-        for entry in tmp_vec {
+        for entry in tmp_vec.iter().copied() {
             env.mem.free(entry.cast());
         }
         set_errno(env, EOVERFLOW);
@@ -258,7 +258,7 @@ fn scandir(
     }
 
     let Some(size) = guest_size_of::<MutPtr<dirent>>().checked_mul(count as u32) else {
-        for entry in tmp_vec {
+        for entry in tmp_vec.iter().copied() {
             env.mem.free(entry.cast());
         }
         set_errno(env, EOVERFLOW);
@@ -266,7 +266,7 @@ fn scandir(
     };
     let output: MutPtr<MutPtr<dirent>> = env.mem.alloc(size).cast();
     if output.is_null() {
-        for entry in tmp_vec {
+        for entry in tmp_vec.iter().copied() {
             env.mem.free(entry.cast());
         }
         set_errno(env, ENOMEM);
@@ -276,7 +276,7 @@ fn scandir(
     for (index, entry) in tmp_vec.iter().copied().enumerate() {
         if env.mem.try_write(output + index as u32, entry).is_none() {
             env.mem.free(output.cast());
-            for entry in tmp_vec {
+            for entry in tmp_vec.iter().copied() {
                 env.mem.free(entry.cast());
             }
             set_errno(env, EFAULT);
@@ -285,7 +285,7 @@ fn scandir(
     }
     if env.mem.try_write(list, output).is_none() {
         env.mem.free(output.cast());
-        for entry in tmp_vec {
+        for entry in tmp_vec.iter().copied() {
             env.mem.free(entry.cast());
         }
         set_errno(env, EFAULT);
