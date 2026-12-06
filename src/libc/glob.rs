@@ -209,7 +209,7 @@ fn glob(
     for (idx, path) in matches.iter().copied().enumerate() {
         if env.mem.try_write(start + idx as GuestUSize, path).is_none() {
             env.mem.free(list_out.cast());
-            for path in matches { env.mem.free(path.cast()); }
+            for path in matches.iter().copied() { env.mem.free(path.cast()); }
             set_errno(env, EFAULT);
             return -1;
         }
