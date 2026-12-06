@@ -1053,6 +1053,10 @@ mod safe_read_tests {
         assert_safe_write::<f64>();
         assert_safe_write::<ConstPtr<u8>>();
         assert_safe_write::<MutPtr<u8>>();
+        assert_safe_write::<crate::abi::GuestFunction>();
+        assert_safe_write::<crate::frameworks::core_audio_types::AudioStreamBasicDescription>();
+        assert_safe_write::<crate::frameworks::core_audio_types::SMPTETime>();
+        assert_safe_write::<crate::frameworks::core_audio_types::AudioTimeStamp>();
         assert_eq!(std::mem::size_of::<Ptr<u8, false>>(), 4);
         assert_eq!(std::mem::size_of::<Ptr<u8, true>>(), 4);
     }
