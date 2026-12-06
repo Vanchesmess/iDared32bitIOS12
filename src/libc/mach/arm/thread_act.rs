@@ -77,8 +77,16 @@ fn thread_get_state(
         return KERN_INVALID_ARGUMENT;
     };
 
-    let out_size_available = env.mem.read(old_state_count);
-    let out_size_expected = guest_size_of::<arm_thread_state>() / guest_size_of::<integer_t>();
+    let state_size = guest_size_of::<arm_thread_state>();
+    if !env.mem.is_valid_guest_range(old_state.cast(), state_size)
+        || !env.mem.is_valid_guest_range(old_state_count.cast(), guest_size_of::<mach_msg_type_number_t>())
+    {
+        return KERN_INVALID_ARGUMENT;
+    }
+    let Some(out_size_available) = env.mem.try_read(old_state_count) else {
+        return KERN_INVALID_ARGUMENT;
+    };
+    let out_size_expected = state_size / guest_size_of::<integer_t>();
     if out_size_expected > out_size_available {
         return KERN_INVALID_ARGUMENT;
     }
@@ -99,8 +107,11 @@ fn thread_get_state(
         pc: ctx.regs[crate::cpu::Cpu::PC],
         cpsr: ctx.cpsr,
     };
-    env.mem.write(old_state.cast(), state);
-    env.mem.write(old_state_count, out_size_expected);
+    if env.mem.try_write(old_state.cast(), state).is_none()
+        || env.mem.try_write(old_state_count, out_size_expected).is_none()
+    {
+        return KERN_INVALID_ARGUMENT;
+    }
     KERN_SUCCESS
 }
 
