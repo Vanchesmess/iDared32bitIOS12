@@ -555,7 +555,9 @@ fn skip_encoding_offset(bytes: &[u8], cursor: &mut usize) {
     }
 }
 
-fn method_type_ranges(bytes: &[u8]) -> Option<(std::ops::Range<usize>, Vec<std::ops::Range<usize>>)> {
+fn method_type_ranges(
+    bytes: &[u8],
+) -> Option<(std::ops::Range<usize>, Vec<std::ops::Range<usize>>)> {
     let mut cursor = 0;
     let return_type = parse_type_encoding(bytes, &mut cursor)?;
     skip_encoding_offset(bytes, &mut cursor);
@@ -620,7 +622,10 @@ pub(super) fn method_getNumberOfArguments(env: &Environment, method: ConstPtr<me
 }
 
 /// Returns a caller-owned copy of the method's return type encoding.
-pub(super) fn method_copyReturnType(env: &mut Environment, method: ConstPtr<method_t>) -> MutPtr<u8> {
+pub(super) fn method_copyReturnType(
+    env: &mut Environment,
+    method: ConstPtr<method_t>,
+) -> MutPtr<u8> {
     let Some(method) = env.mem.try_read(method) else {
         return Ptr::null();
     };
