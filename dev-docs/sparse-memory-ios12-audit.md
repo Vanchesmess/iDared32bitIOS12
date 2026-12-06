@@ -571,3 +571,6 @@ validation has been performed.
   Objective-C type encodings, class names, selector metadata, and property
   names through owned UTF-8 guest-string copies. This removes another group
   of borrowed C-string dependencies from runtime registration paths.
+- `objc/classes.rs` now returns an owned protocol name from its helper and
+  passes owned class names by reference to lookup APIs, keeping lifetimes
+  independent of guest memory.
