@@ -840,3 +840,47 @@ and sparse scalar-read paths use the hook. Regression tests cover non-canonical
 This is a source-level safety correction. No Rust compilation or device
 runtime test has been performed here. The production constructor still selects
 contiguous backing, and the iOS 12 4 GiB reservation failure remains unresolved.
+
+
+### libc-wide direct Mem accessor inventory
+
+A fresh pass fetched and scanned all 73 Rust files under `src/libc/` on
+`hyperhle-ios12-research`. The scan searched for direct calls to the legacy
+borrowed-slice, borrowed-C-string, raw-pointer, and removed contiguous-pointer
+escape-hatch APIs. No direct matches were found in this libc file set.
+
+This result complements the earlier focused migration checks in libc string,
+stdio, POSIX I/O, networking, Mach-O, and mmap wrappers. It is still a
+name-based direct-call scan: it does not prove that all raw pointer conversions,
+FFI output buffers, callback lifetimes, or helper aliases are safe. In
+particular, the scan does not treat every use of `Mem::read`/`Mem::write`
+as suspicious; these are scalar/typed copies through host-owned aligned
+storage, and their type safety depends on the `SafeRead`/`SafeWrite`
+contracts.
+
+### Objective-C, GLES, and CPU bridge follow-up
+
+A focused pass over the Objective-C runtime modules (classes, objects,
+selectors, methods, properties, blocks, exceptions, messages, and
+synchronization) and the OpenGL ES guest/EAGL modules found no direct calls to
+the legacy borrowed-slice, borrowed-string, or raw-pointer Mem accessors.
+
+The GLES guest bridge's reviewed data paths use owned staging vectors for
+guest arrays and buffer data, and copy results back through `copy_to_guest`.
+The EAGL renderbuffer readback path passes a host-owned `Vec<u8>` buffer to
+the native GL call; it does not expose a pointer into guest memory. The
+existing retained client-array and mapped-buffer state still requires its
+separate lifetime rules documented in the GLES audit above.
+
+The CPU bridge passes a temporary `*mut Mem` host pointer into the mGBA
+wrapper for the duration of `run_or_step`; its instruction/data callbacks
+re-enter Rust and use typed `Mem::read`/`Mem::write` operations. This is
+a host object pointer, not a guest address, and its validity depends on the
+synchronous wrapper call not retaining it after return. The register pointers
+returned by the mGBA wrapper are also host pointers into wrapper-owned CPU
+state, not pointers into guest memory.
+
+These checks are limited to the inspected modules and call paths. They are
+not a whole-program unsafe-code audit, do not establish every FFI callback
+contract, and have not been compiler- or device-validated. Production
+`Mem::new()` remains contiguous; sparse backing is not enabled.
