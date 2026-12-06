@@ -1017,3 +1017,13 @@ The directory and Mach ABI callsites received another targeted hardening pass:
 - `host_page_size`, `host_statistics`, and `mach_timebase_info` validate output pointers; `host_statistics` also validates the caller-provided element count.
 
 This remains a focused source audit, not a proof that every Mach entry point is hardened. Invalid non-null guest addresses can still fail inside the generic guest-memory accessors; these APIs currently validate nullness and declared output capacity, not arbitrary guest mapping validity. The remaining Mach surface, especially semaphore lifecycle and exception-port stubs, still needs review. No Rust compilation, unit tests, or iOS build has been run.
+
+
+### Mach semaphore and residual assertion follow-up
+
+- Mach semaphore creation now validates the task, output pointer, supported policy, and nonnegative initial value. It allocates the guest semaphore storage with the guest ABI size and returns KERN_RESOURCE_SHORTAGE when allocation fails instead of writing through a null allocation.
+- Signal, wait, and destroy now verify that the supplied semaphore is a currently registered open semaphore. Destroy also validates the task and propagates libc semaphore-destroy failure as KERN_INVALID_ARGUMENT rather than freeing an unregistered pointer.
+- task_set_exception_ports now returns KERN_INVALID_ARGUMENT for unsupported task, exception-mask, or behavior arguments instead of asserting.
+- A second inspection of thread_info found a remaining assertion in the THREAD_SCHED_TIMESHARE_INFO branch and an unchecked conversion of the suspended-thread count. Both now return KERN_INVALID_ARGUMENT before writing when the guest output capacity is insufficient or the count cannot be represented.
+
+The semaphore registry check validates ownership by the emulated semaphore subsystem, not arbitrary non-null guest memory mappings. The Mach exception-port function remains a stub: it validates the supported argument shape but does not install a real exception handler. No Rust compilation, tests, or device build has been run.
