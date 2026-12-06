@@ -1004,3 +1004,16 @@ A focused pass over typed `Mem::write` and `alloc_and_write` callsites found two
 - Mach `thread_info` previously asserted when the guest supplied a null/undersized output buffer, invalid thread port, or unsupported flavor. It now returns `KERN_INVALID_ARGUMENT` for these cases before writing the output record, preventing malformed guest arguments from triggering host assertions or out-of-bounds writes.
 
 This is still a targeted callsite review. In particular, `scandir` allocation/count overflow behavior, broader null-pointer validation, and other typed output paths remain to be audited. Added tests and changes have not been compiled or executed in this environment.
+
+
+### Directory allocation and Mach output-buffer follow-up
+
+The directory and Mach ABI callsites received another targeted hardening pass:
+
+- `opendir` and `readdir` now check guest allocation results and report `ENOMEM`; `readdir` advances the directory cursor only after its record has been allocated and written.
+- `scandir` validates its output-list pointer, uses checked count conversion and checked guest-array sizing, handles an empty directory without allocating a zero-length array, and releases already-created entries if a later read or output-array allocation fails.
+- ARM `thread_suspend`, `thread_resume`, and `thread_get_state` reject invalid thread ports, unsupported flavors, null output/count pointers, undersized output buffers, and unavailable thread contexts with `KERN_INVALID_ARGUMENT` rather than asserting or indexing blindly.
+- `task_threads` validates both output pointers, checks the thread-count and byte-size conversions, and propagates `vm_allocate` errors instead of asserting success. `vm_allocate` itself now rejects a null address-output pointer.
+- `host_page_size`, `host_statistics`, and `mach_timebase_info` validate output pointers; `host_statistics` also validates the caller-provided element count.
+
+This remains a focused source audit, not a proof that every Mach entry point is hardened. Invalid non-null guest addresses can still fail inside the generic guest-memory accessors; these APIs currently validate nullness and declared output capacity, not arbitrary guest mapping validity. The remaining Mach surface, especially semaphore lifecycle and exception-port stubs, still needs review. No Rust compilation, unit tests, or iOS build has been run.
