@@ -652,6 +652,52 @@ pub(super) fn method_copyArgumentType(
     copy_type_encoding_to_guest(&mut env.mem, &bytes[argument.clone()])
 }
 
+#[cfg(test)]
+mod type_encoding_tests {
+    use super::method_type_ranges;
+
+    #[test]
+    fn parses_basic_method_signature_and_offsets() {
+        let encoding = b"v24@0:8";
+        let (return_type, arguments) = method_type_ranges(encoding).unwrap();
+        assert_eq!(&encoding[return_type], b"v");
+        assert_eq!(arguments.len(), 2);
+        assert_eq!(&encoding[arguments[0].clone()], b"@");
+        assert_eq!(&encoding[arguments[1].clone()], b":");
+    }
+
+    #[test]
+    fn parses_qualified_pointer_and_nested_aggregate_types() {
+        let encoding = b"r^{CGRect={CGPoint=dd}{CGSize=dd}}48@0:8";
+        let (return_type, arguments) = method_type_ranges(encoding).unwrap();
+        assert_eq!(
+            &encoding[return_type],
+            b"r^{CGRect={CGPoint=dd}{CGSize=dd}}"
+        );
+        assert_eq!(arguments.len(), 2);
+    }
+
+    #[test]
+    fn parses_arrays_bitfields_objects_and_blocks() {
+        let encoding = b"v40@0:8[4i]16b3@\"NSString\"24@?32";
+        let (_, arguments) = method_type_ranges(encoding).unwrap();
+        let parsed: Vec<&[u8]> = arguments
+            .iter()
+            .map(|range| &encoding[range.clone()])
+            .collect();
+        assert_eq!(
+            parsed,
+            vec![b"@".as_slice(), b":", b"[4i]", b"b3", b"@\"NSString\"", b"@?"]
+        );
+    }
+
+    #[test]
+    fn rejects_truncated_nested_types() {
+        assert!(method_type_ranges(b"v24@0:8[4i").is_none());
+        assert!(method_type_ranges(b"{CGRect=dd").is_none());
+    }
+}
+
 /// Returns the type encoding stored in a guest Method record.
 ///
 /// A Method is an opaque guest pointer. Invalid pointers return NULL rather
