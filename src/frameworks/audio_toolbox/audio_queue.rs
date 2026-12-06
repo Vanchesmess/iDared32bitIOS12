@@ -29,7 +29,7 @@ use crate::frameworks::core_foundation::cf_run_loop::{
 use crate::frameworks::foundation::ns_run_loop;
 use crate::frameworks::foundation::ns_string::get_static_str;
 use crate::mem::{
-    guest_size_of, ConstPtr, ConstVoidPtr, GuestUSize, Mem, MutPtr, MutVoidPtr, Ptr, SafeRead,
+    guest_size_of, ConstPtr, ConstVoidPtr, GuestUSize, Mem, MutPtr, MutVoidPtr, Ptr, SafeRead, SafeWrite,
 };
 use crate::objc::msg;
 use crate::Environment;
@@ -110,6 +110,7 @@ pub struct OpaqueAudioQueue {
     _filler: u8,
 }
 unsafe impl SafeRead for OpaqueAudioQueue {}
+unsafe impl SafeWrite for OpaqueAudioQueue {}
 
 pub type AudioQueueRef = MutPtr<OpaqueAudioQueue>;
 
@@ -126,6 +127,7 @@ pub struct AudioQueueBuffer {
     _packet_description_count: u32,
 }
 unsafe impl SafeRead for AudioQueueBuffer {}
+unsafe impl SafeWrite for AudioQueueBuffer {}
 
 pub type AudioQueueBufferRef = MutPtr<AudioQueueBuffer>;
 
@@ -134,6 +136,7 @@ pub struct OpaqueAudioQueueTimeline {
     _filler: u8,
 }
 unsafe impl SafeRead for OpaqueAudioQueueTimeline {}
+unsafe impl SafeWrite for OpaqueAudioQueueTimeline {}
 
 pub type AudioQueueTimelineRef = MutPtr<OpaqueAudioQueueTimeline>;
 
@@ -1576,3 +1579,16 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(AudioQueueFreeBuffer(_, _)),
     export_c_func!(AudioQueueDispose(_, _)),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_audio_queue_records_are_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<OpaqueAudioQueue>();
+        assert_safe_write::<AudioQueueBuffer>();
+        assert_safe_write::<OpaqueAudioQueueTimeline>();
+    }
+}
