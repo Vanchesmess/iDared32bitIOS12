@@ -11,7 +11,7 @@ use crate::libc::mach::core_types::integer_t;
 use crate::libc::mach::port::{mach_port_t, MACH_PORT_DEAD, MACH_PORT_NULL};
 use crate::libc::mach::thread_info::{
     kern_return_t, mach_msg_type_number_t, thread_inspect_t, thread_state_flavor_t, thread_state_t,
-    KERN_SUCCESS,
+    KERN_INVALID_ARGUMENT, KERN_SUCCESS,
 };
 use crate::mem::{guest_size_of, MutPtr, SafeRead, SafeWrite};
 use crate::{Environment, ThreadId};
@@ -33,16 +33,24 @@ unsafe impl SafeRead for arm_thread_state {}
 unsafe impl SafeWrite for arm_thread_state {}
 
 fn thread_suspend(env: &mut Environment, target_thread: thread_inspect_t) -> kern_return_t {
-    assert!(target_thread != MACH_PORT_NULL && target_thread != MACH_PORT_DEAD);
-    // Expected `thread send right` is thread_id + 1. See `mach_thread_self()`
-    env.suspend_thread((target_thread - 1) as ThreadId);
+    let Some(thread_id) = target_thread.checked_sub(1).map(|id| id as usize) else {
+        return KERN_INVALID_ARGUMENT;
+    };
+    if target_thread == MACH_PORT_DEAD || env.threads.get(thread_id).is_none() {
+        return KERN_INVALID_ARGUMENT;
+    }
+    env.suspend_thread(thread_id as ThreadId);
     KERN_SUCCESS
 }
 
 fn thread_resume(env: &mut Environment, target_thread: thread_inspect_t) -> kern_return_t {
-    assert!(target_thread != MACH_PORT_NULL && target_thread != MACH_PORT_DEAD);
-    // Expected `thread send right` is thread_id + 1. See `mach_thread_self()`
-    env.resume_thread((target_thread - 1) as ThreadId);
+    let Some(thread_id) = target_thread.checked_sub(1).map(|id| id as usize) else {
+        return KERN_INVALID_ARGUMENT;
+    };
+    if target_thread == MACH_PORT_DEAD || env.threads.get(thread_id).is_none() {
+        return KERN_INVALID_ARGUMENT;
+    }
+    env.resume_thread(thread_id as ThreadId);
     KERN_SUCCESS
 }
 
@@ -53,23 +61,39 @@ fn thread_get_state(
     old_state: thread_state_t,
     old_state_count: MutPtr<mach_msg_type_number_t>,
 ) -> kern_return_t {
-    assert!(target_thread != MACH_PORT_NULL && target_thread != MACH_PORT_DEAD);
-    assert_eq!(flavor, MACHINE_THREAD_STATE);
+    if target_thread == MACH_PORT_NULL
+        || target_thread == MACH_PORT_DEAD
+        || old_state.is_null()
+        || old_state_count.is_null()
+        || flavor != MACHINE_THREAD_STATE
+    {
+        return KERN_INVALID_ARGUMENT;
+    }
+
+    let Some(thread_id) = target_thread.checked_sub(1).map(|id| id as usize) else {
+        return KERN_INVALID_ARGUMENT;
+    };
+    let Some(thread) = env.threads.get(thread_id) else {
+        return KERN_INVALID_ARGUMENT;
+    };
 
     let out_size_available = env.mem.read(old_state_count);
     let out_size_expected = guest_size_of::<arm_thread_state>() / guest_size_of::<integer_t>();
-    assert!(out_size_expected <= out_size_available);
+    if out_size_expected > out_size_available {
+        return KERN_INVALID_ARGUMENT;
+    }
+    if !matches!(thread.blocked_by, ThreadBlock::Suspended(_, _)) {
+        return KERN_INVALID_ARGUMENT;
+    }
+    let Some(ctx) = thread.guest_context.as_ref() else {
+        return KERN_INVALID_ARGUMENT;
+    };
+    let Ok(registers) = <[u32; 13]>::try_from(&ctx.regs[..13]) else {
+        return KERN_INVALID_ARGUMENT;
+    };
 
-    // Expected `thread send right` is thread_id + 1. See `mach_thread_self()`
-    let thread_id = (target_thread - 1) as ThreadId;
-    // TODO: what happen if thread_get_state() is called on unsuspended thread?
-    assert!(matches!(
-        env.threads[thread_id].blocked_by,
-        ThreadBlock::Suspended(_, _)
-    ));
-    let ctx = env.threads[thread_id].guest_context.as_ref().unwrap();
     let state = arm_thread_state {
-        r: ctx.regs[..13].try_into().unwrap(),
+        r: registers,
         sp: ctx.regs[crate::cpu::Cpu::SP],
         lr: ctx.regs[crate::cpu::Cpu::LR],
         pc: ctx.regs[crate::cpu::Cpu::PC],
@@ -77,7 +101,6 @@ fn thread_get_state(
     };
     env.mem.write(old_state.cast(), state);
     env.mem.write(old_state_count, out_size_expected);
-
     KERN_SUCCESS
 }
 
