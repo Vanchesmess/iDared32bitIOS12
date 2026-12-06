@@ -976,3 +976,17 @@ Guest heap exhaustion is now propagated as an allocation failure rather than a R
 - The libc `malloc`, `calloc`, `valloc`, and nonzero-size `realloc` wrappers set `errno` to `ENOMEM` when allocation fails. `calloc` multiplication overflow continues to report `EOVERFLOW`.
 
 Two allocator tests cover heap-growth exhaustion and failure to obtain the initial heap chunk. These tests are added but have not been compiled or run in this environment. Host-side allocation failures inside Rust collection growth (for example, `Vec`/tree/hash-map metadata allocation) are not comprehensively made recoverable; this pass addresses guest VM-space exhaustion.
+
+## SafeRead / SafeWrite representation audit
+
+The typed guest-memory access layer in `src/mem.rs` currently has a deliberately small set of `SafeRead` implementations:
+
+- Signed and unsigned fixed-width integers, `f32`, `f64`, and guest `Ptr<T, MUT>` use the default byte-copy decoder. These types accept every bit pattern; guest pointers are represented by a 32-bit address rather than host pointers.
+- `bool` has a custom decoder that maps zero to `false` and every nonzero guest byte to `true`, avoiding construction of an invalid Rust `bool`.
+- There are no enum, `NonZero*`, `char`, host-sized integer, or arbitrary struct decoders in the `mem.rs` implementation list. Such types must not be added with the default decoder unless every possible guest bit pattern is valid for the Rust type.
+- `SafeWrite` previously had a blanket safe implementation for every `SafeRead` type. That was too broad: a valid-to-read type can still contain uninitialized padding, and `Mem::write` copies the complete object representation as bytes.
+- `SafeWrite` is now an unsafe trait with an explicit implementation list for the scalar and guest-pointer types whose complete representations are initialized. Adding a padded struct requires a deliberate ABI layout and explicit initialization of every byte, including padding.
+
+Tests now cover all 256 possible guest `bool` bytes, all-ones integer and floating-point bit patterns, the maximum 32-bit guest pointer value, and the fixed 4-byte guest pointer representation. These tests are added but have not been compiled or executed.
+
+The remaining safety boundary is the unsafe trait contract itself: any future `SafeRead` implementation must guarantee that decoding arbitrary guest bytes produces a valid Rust value; any future `SafeWrite` implementation must additionally guarantee that every copied byte is initialized. This audit does not establish that every typed read/write callsite has the correct guest ABI type.
