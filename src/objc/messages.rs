@@ -220,14 +220,31 @@ pub fn lookup_imp_for_class(
     let mut class = orig_class;
     loop {
         if class == nil {
-            assert!(class != orig_class);
+            if class == orig_class {
+                panic!(
+                    "Objective-C lookup started with nil class for selector {:?} (receiver {:?}).",
+                    selector, receiver
+                );
+            }
 
-            let class_host_object = env.objc.get_host_object(orig_class).unwrap();
-            let &super::ClassHostObject {
-                ref name,
-                is_metaclass,
-                ..
-            } = class_host_object.as_any().downcast_ref().unwrap();
+            let class_host_object = env
+                .objc
+                .get_host_object(orig_class)
+                .unwrap_or_else(|| panic!(
+                    "Objective-C lookup reached the end of the superclass chain for selector {:?},                      but original class {:?} has no registered host object.",
+                    selector, orig_class
+                ));
+            let Some(class_info) = class_host_object
+                .as_any()
+                .downcast_ref::<super::ClassHostObject>()
+            else {
+                panic!(
+                    "Objective-C lookup reached the end of the superclass chain for selector {:?},                      but original class {:?} is not a registered class object.",
+                    selector, orig_class
+                );
+            };
+            let name = &class_info.name;
+            let is_metaclass = class_info.is_metaclass;
 
             if receiver != nil {
                 panic!(
@@ -252,63 +269,55 @@ pub fn lookup_imp_for_class(
             }
         }
 
-        let host_object = env.objc.get_host_object(class).unwrap();
+        let host_object = env
+            .objc
+            .get_host_object(class)
+            .unwrap_or_else(|| panic!(
+                "Objective-C lookup for selector {:?} encountered unregistered class {:?}                  in the superclass chain of {:?}.",
+                selector, class, orig_class
+            ));
 
-        if let Some(&super::ClassHostObject {
-            superclass,
-            ref methods,
-            ref name,
-            ..
-        }) = host_object.as_any().downcast_ref()
-        {
+        if let Some(class_info) = host_object.as_any().downcast_ref::<super::ClassHostObject>() {
+            let superclass = class_info.superclass;
+            let name = &class_info.name;
+
             // Skip method lookup on first iteration if this is the super-call
-            // variant of objc_msgSend (look up the superclass first)
+            // variant of objc_msgSend (look up the superclass first).
             if is_super && class == orig_class {
                 class = superclass;
                 continue;
             }
 
-            if let Some(Method { imp, .. }) = methods.get(&selector) {
+            if let Some(Method { imp, .. }) = class_info.methods.get(&selector) {
                 log_dbg!("Found method on: {}", name);
                 return Some(imp.clone());
             } else {
                 class = superclass;
             }
-        } else if let Some(&super::UnimplementedClass {
-            ref name,
-            is_metaclass,
-        }) = host_object.as_any().downcast_ref()
+        } else if let Some(unimplemented) =
+            host_object.as_any().downcast_ref::<super::UnimplementedClass>()
         {
             panic!(
                 "Class \"{}\" ({:?}) is unimplemented. Lookup to {} method \"{}\".",
-                name,
+                unimplemented.name,
                 class,
-                if is_metaclass { "class" } else { "instance" },
+                if unimplemented.is_metaclass { "class" } else { "instance" },
                 selector.as_str(&env.mem),
             );
-        } else if let Some(&super::FakeClass {
-            ref name,
-            is_metaclass,
-        }) = host_object.as_any().downcast_ref()
-        {
+        } else if let Some(fake) = host_object.as_any().downcast_ref::<super::FakeClass>() {
             log!(
                 "Lookup for faked class \"{}\" ({:?}) {} method \"{}\". Behaving as if message was sent to nil.",
-                name,
+                fake.name,
                 class,
-                if is_metaclass { "class" } else { "instance" },
+                if fake.is_metaclass { "class" } else { "instance" },
                 selector.as_str(&env.mem),
             );
             return None;
         } else {
-            if receiver != nil {
-                panic!(
-                    "Item {class:?} in superclass chain of object {receiver:?}'s class {orig_class:?} has an unexpected host object type."
-                );
-            } else {
-                panic!(
-                    "Item {class:?} in superclass chain of class {orig_class:?} has an unexpected host object type."
-                );
-            }
+            panic!(
+                "Objective-C lookup for selector {:?} encountered an unsupported host-object                  type at {:?} in the superclass chain of {:?} (receiver {:?}).",
+                selector, class, orig_class, receiver
+            );
         }
     }
 }

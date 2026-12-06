@@ -1255,3 +1255,20 @@ Scope: the lookup searches the properties registered directly on the specified c
 - The post-initialization path no longer unwraps the initializer map entry.
 
 This is defensive handling of the existing cooperative pthread synchronization design, not a redesign of pthread condition variables. Other failure modes inside pthread_mutex_* and pthread_cond_* remain outside this change. No compilation, tests, Codemagic build, or iPad runtime test was performed.
+
+## Objective-C message-dispatch lookup
+
+- Hardened `lookup_imp_for_class()` against missing host-object registrations and
+  unexpected host-object types while traversing a class/superclass chain.
+- Replaced implicit `unwrap()` failures with explicit diagnostics that include
+  the selector and class/receiver context. The existing behavior for missing
+  selectors, unimplemented classes, and fake classes is preserved: missing
+  selectors and unimplemented classes remain hard errors, while fake classes
+  still behave like messages sent to nil.
+- Kept `objc_msgSend`'s nil-receiver fast path and `objc_msgSendSuper2`'s
+  superclass-skipping behavior unchanged.
+- This is defensive host-side validation, not Objective-C forwarding support;
+  invalid class pointers still terminate the emulated call with a diagnostic
+  rather than being silently treated as nil.
+- Static source review only; Rust compilation, unit tests, Codemagic, and
+  on-device dispatch were not run.
