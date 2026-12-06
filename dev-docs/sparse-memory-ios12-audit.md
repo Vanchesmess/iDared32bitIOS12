@@ -1148,3 +1148,13 @@ Remaining work: `fcvt` / `ecvt` style formatting paths still contain assertions 
 - Directory entry name copies now reserve host string storage fallibly before copying.
 
 Remaining: `system()` is intentionally unsupported and still has a TODO path for non-null commands; it should be made an explicit unsupported-operation result rather than invoking a host shell. Other libc formatting/conversion and filesystem APIs still need review. These source changes have not been compiled, unit-tested, run through Codemagic, or exercised on the iPad.
+
+
+### Follow-up: explicit unsupported command execution
+
+- `system(NULL)` reports that no command processor is available.
+- Non-null `system()` commands are read through the fallible guest C-string API and return `-1` with `ENOTSUP`; guest commands are never passed to a host shell.
+- `sranddev` no longer unwraps the host clock duration.
+- The generic integer parser returns a parse error for an invalid resolved radix or inconsistent digit count instead of asserting.
+
+This is intentionally not a shell implementation. The guest application must handle the unsupported-operation result. No compilation, tests, Codemagic build, or iPad runtime test was performed.
