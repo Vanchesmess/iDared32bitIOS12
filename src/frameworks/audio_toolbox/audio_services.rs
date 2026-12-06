@@ -81,9 +81,7 @@ fn AudioServicesCreateSystemSoundID(
         AudioStreamBasicDescription::from_audio_description(audio_file.audio_description());
     let size = audio_file.read_bytes(0, data.as_mut_slice()).unwrap();
     let tmp = env.mem.alloc(size as GuestUSize);
-    env.mem
-        .bytes_at_mut(tmp.cast(), size as GuestUSize)
-        .copy_from_slice(data.as_slice());
+    env.mem.copy_to_guest(tmp, data.as_slice()).unwrap();
     let (al_format, al_frequency, data) =
         decode_buffer(&env.mem, &format, tmp.cast(), size as GuestUSize);
     env.mem.free(tmp.cast());
