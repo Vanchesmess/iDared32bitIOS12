@@ -255,6 +255,24 @@ mod tests {
     }
 
     #[test]
+    fn partial_zero_fill_preserves_neighboring_bytes_in_sparse_page() {
+        let mut memory = SparsePageStore::new();
+        memory.copy_to_guest(0x4000, &vec![0xa5; PAGE_SIZE as usize]).unwrap();
+
+        memory.fill_guest(0x4064, 200, 0).unwrap();
+
+        let mut output = vec![0; PAGE_SIZE as usize];
+        memory.copy_from_guest(0x4000, &mut output).unwrap();
+        assert!(output[..100].iter().all(|byte| *byte == 0xa5));
+        assert!(output[100..300].iter().all(|byte| *byte == 0));
+        assert!(output[300..].iter().all(|byte| *byte == 0xa5));
+        assert_eq!(memory.allocated_page_count(), 1);
+
+        memory.fill_guest(0x4000, PAGE_SIZE, 0).unwrap();
+        assert_eq!(memory.allocated_page_count(), 0);
+    }
+
+    #[test]
     fn overlapping_memmove_matches_c_semantics_across_multiple_chunks() {
         let mut memory = SparsePageStore::new();
         let length = PAGE_SIZE as usize * 3 + 128;
