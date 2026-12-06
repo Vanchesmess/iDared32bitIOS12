@@ -541,3 +541,18 @@ vectors, libc behavior, and iOS device runtime remain unverified.
 - `stdlib/qsort.rs`: element swaps no longer borrow the entire guest array as
   a mutable host slice. Each swap stages one element, shifts the other with
   `Mem::memmove`, and writes the staged element back with `copy_to_guest`.
+
+### Additional Foundation serialization and XML migrations
+
+- `ns_property_list_serialization.rs`: plist binary output and NSData-backed
+  input are staged through `copy_to_guest` / `copy_from_guest`.
+- `ns_keyed_archiver.rs` and `ns_keyed_unarchiver.rs`: encoded plist data,
+  decoded NSData input, and temporary byte buffers now use owned vectors
+  with guest copy APIs.
+- `ns_xml_parser.rs`: XML input is copied using the NSData length into a
+  host-owned vector; diagnostics decode only that bounded input instead of
+  scanning the guest pointer as an unbounded C string.
+
+A follow-up source scan found no direct legacy slice or borrowed-string
+accessor calls in these four files. No build or parser/serialization runtime
+validation has been performed.
