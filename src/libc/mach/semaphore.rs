@@ -18,7 +18,7 @@ use crate::libc::mach::thread_info::{
     kern_return_t, KERN_INVALID_ARGUMENT, KERN_SUCCESS,
 };
 use crate::libc::semaphore::{sem_destroy, sem_init, sem_post, sem_t, sem_wait};
-use crate::mem::MutPtr;
+use crate::mem::{guest_size_of, MutPtr};
 
 // Opaque type. Reusing sem_t for convenience.
 // TODO: semaphore_t should be mach_port_t.
@@ -49,7 +49,7 @@ fn semaphore_create(
         return KERN_INVALID_ARGUMENT;
     }
 
-    let semaphore: semaphore_t = env.mem.alloc(4).cast();
+    let semaphore: semaphore_t = env.mem.alloc(guest_size_of::<semaphore>()).cast();
     if semaphore.is_null() {
         return KERN_RESOURCE_SHORTAGE;
     }
