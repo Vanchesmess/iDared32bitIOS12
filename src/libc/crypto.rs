@@ -317,17 +317,17 @@ fn CCCrypt(
         env.mem.copy_from_guest(iv, &mut bytes).unwrap();
         bytes
     };
-    let mut key = vec![0; key_length as usize];
-    let mut data = vec![0; data_in_length as usize];
-    env.mem.copy_from_guest(key.cast(), &mut key).unwrap();
-    env.mem.copy_from_guest(data_in, &mut data).unwrap();
+    let mut key_bytes = vec![0; key_length as usize];
+    let mut data_bytes = vec![0; data_in_length as usize];
+    env.mem.copy_from_guest(key, &mut key_bytes).unwrap();
+    env.mem.copy_from_guest(data_in, &mut data_bytes).unwrap();
     let result = match (key_length, padding) {
-        (16, false) => block_crypt::<aes::Aes128, NoPadding>(op, ecb, key, &iv, data),
-        (16, true) => block_crypt::<aes::Aes128, Pkcs7>(op, ecb, key, &iv, data),
-        (24, false) => block_crypt::<aes::Aes192, NoPadding>(op, ecb, key, &iv, data),
-        (24, true) => block_crypt::<aes::Aes192, Pkcs7>(op, ecb, key, &iv, data),
-        (32, false) => block_crypt::<aes::Aes256, NoPadding>(op, ecb, key, &iv, data),
-        _ => block_crypt::<aes::Aes256, Pkcs7>(op, ecb, key, &iv, data),
+        (16, false) => block_crypt::<aes::Aes128, NoPadding>(op, ecb, &key_bytes, &iv, &data_bytes),
+        (16, true) => block_crypt::<aes::Aes128, Pkcs7>(op, ecb, &key_bytes, &iv, &data_bytes),
+        (24, false) => block_crypt::<aes::Aes192, NoPadding>(op, ecb, &key_bytes, &iv, &data_bytes),
+        (24, true) => block_crypt::<aes::Aes192, Pkcs7>(op, ecb, &key_bytes, &iv, &data_bytes),
+        (32, false) => block_crypt::<aes::Aes256, NoPadding>(op, ecb, &key_bytes, &iv, &data_bytes),
+        _ => block_crypt::<aes::Aes256, Pkcs7>(op, ecb, &key_bytes, &iv, &data_bytes),
     };
     let Some(result) = result else {
         return kCCDecodeError;
