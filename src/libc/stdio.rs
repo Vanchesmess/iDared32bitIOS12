@@ -91,11 +91,13 @@ impl State {
         file_ptr: MutPtr<FILE>,
         thread_id: ThreadId,
     ) -> bool {
-        let FILEHostObject {
+        let Some(FILEHostObject {
             lock_count,
             owning_thread,
             ..
-        } = self.get_file_host_obj_mut(mem, file_ptr);
+        }) = self.try_get_file_host_obj_mut(mem, file_ptr) else {
+            return false;
+        };
         if *lock_count == 0 {
             assert!(owning_thread.is_none());
             *lock_count = 1;
@@ -451,7 +453,12 @@ fn fwrite(
     // TODO: Refactor, use traits instead of this hack
     match fd {
         STDOUT_FILENO => {
-            let mut buffer_bytes = vec![0; total_size as usize];
+            let mut buffer_bytes = Vec::new();
+            if buffer_bytes.try_reserve_exact(total_size as usize).is_err() {
+                set_errno(env, ENOMEM);
+                return 0;
+            }
+            buffer_bytes.resize(total_size as usize, 0);
             if env.mem.copy_from_guest(buffer, &mut buffer_bytes).is_err() {
                 set_errno(env, EFAULT);
                 return 0;
