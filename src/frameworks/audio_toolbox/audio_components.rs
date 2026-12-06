@@ -19,7 +19,7 @@ use crate::frameworks::core_audio_types::{
     kAudioFormatFlagIsPacked, kAudioFormatFlagIsSignedInteger, kAudioFormatLinearPCM,
     AudioStreamBasicDescription,
 };
-use crate::mem::{ConstPtr, ConstVoidPtr, MutPtr, SafeRead};
+use crate::mem::{ConstPtr, ConstVoidPtr, MutPtr, SafeRead, SafeWrite};
 
 const kAudioUnitType_Output: u32 = fourcc(b"auou");
 const kAudioUnitSubType_RemoteIO: u32 = fourcc(b"rioc");
@@ -93,12 +93,14 @@ pub struct AURenderCallbackStruct {
     pub input_proc_ref_con: ConstVoidPtr,
 }
 unsafe impl SafeRead for AURenderCallbackStruct {}
+unsafe impl SafeWrite for AURenderCallbackStruct {}
 
 #[repr(C, packed)]
 pub struct OpaqueAudioComponent {
     _pad: u8,
 }
 unsafe impl SafeRead for OpaqueAudioComponent {}
+unsafe impl SafeWrite for OpaqueAudioComponent {}
 
 type AudioComponent = MutPtr<OpaqueAudioComponent>;
 
@@ -109,6 +111,7 @@ pub struct OpaqueAudioComponentInstance {
     _pad: u8,
 }
 unsafe impl SafeRead for OpaqueAudioComponentInstance {}
+unsafe impl SafeWrite for OpaqueAudioComponentInstance {}
 
 pub type AudioComponentInstance = MutPtr<OpaqueAudioComponentInstance>;
 
@@ -121,6 +124,7 @@ struct AudioComponentDescription {
     component_flags_mask: u32,
 }
 unsafe impl SafeRead for AudioComponentDescription {}
+unsafe impl SafeWrite for AudioComponentDescription {}
 
 fn AudioComponentFindNext(
     env: &mut Environment,
@@ -219,3 +223,17 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(AudioComponentInstanceNew(_, _)),
     export_c_func!(AudioComponentInstanceDispose(_)),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_audio_component_records_are_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<AURenderCallbackStruct>();
+        assert_safe_write::<OpaqueAudioComponent>();
+        assert_safe_write::<OpaqueAudioComponentInstance>();
+        assert_safe_write::<AudioComponentDescription>();
+    }
+}
