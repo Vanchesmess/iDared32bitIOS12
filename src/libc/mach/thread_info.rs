@@ -125,8 +125,13 @@ fn thread_info(
                     flags: 0, // FIXME
                     suspend_count: match thread.blocked_by {
                         ThreadBlock::Suspended(count, _) => {
-                            assert!(count > 0);
-                            count.try_into().unwrap()
+                            let Ok(count) = count.try_into() else {
+                                return KERN_INVALID_ARGUMENT;
+                            };
+                            if count == 0 {
+                                return KERN_INVALID_ARGUMENT;
+                            }
+                            count
                         }
                         _ => 0,
                     },
