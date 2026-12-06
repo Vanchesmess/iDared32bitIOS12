@@ -201,6 +201,9 @@ fn thread_policy_set(
     policy_info: thread_policy_t,
     count: mach_msg_type_number_t,
 ) -> kern_return_t {
+    let Some(policy_size) = count.checked_mul(guest_size_of::<integer_t>()) else {
+        return KERN_INVALID_ARGUMENT;
+    };
     if thread == MACH_PORT_NULL
         || thread == MACH_PORT_DEAD
         || env.threads.get((thread - 1) as usize).is_none()
@@ -208,7 +211,7 @@ fn thread_policy_set(
         || count == 0
         || !env.mem.is_valid_guest_range(
             policy_info.cast_const().cast_void(),
-            count.saturating_mul(guest_size_of::<integer_t>()),
+            policy_size,
         )
     {
         return KERN_INVALID_ARGUMENT;
