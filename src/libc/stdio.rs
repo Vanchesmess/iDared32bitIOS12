@@ -57,7 +57,7 @@ impl State {
         file_ptr: MutPtr<FILE>,
     ) -> Option<&mut FILEHostObject> {
         if file_ptr.is_null()
-            || !mem.is_valid_guest_range(file_ptr.cast_void(), crate::mem::guest_size_of::<FILE>())
+            || !mem.is_valid_guest_range(file_ptr.cast_const().cast_void(), crate::mem::guest_size_of::<FILE>())
         {
             return None;
         }
@@ -213,7 +213,7 @@ fn fread(
         set_errno(env, EOVERFLOW);
         return 0;
     };
-    if total_size > 0 && !env.mem.is_valid_guest_range(buffer.cast(), total_size) {
+    if total_size > 0 && !env.mem.is_valid_guest_range(buffer.cast_const().cast_void(), total_size) {
         set_errno(env, EFAULT);
         return 0;
     }
@@ -347,7 +347,7 @@ fn fgets(
         set_errno(env, EINVAL);
         return Ptr::null();
     }
-    if str.is_null() || !env.mem.is_valid_guest_range(str.cast_void(), size) {
+    if str.is_null() || !env.mem.is_valid_guest_range(str.cast_const().cast_void(), size) {
         set_errno(env, EFAULT);
         return Ptr::null();
     }
