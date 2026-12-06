@@ -517,8 +517,7 @@ impl HeapAllocator {
             return 0;
         };
 
-        if let Some(adjacent) = self
-            .unused_chunks
+        if let Some(adjacent) = freed
             .last_byte()
             .checked_add(1)
             .and_then(|end| self.unused_chunks.remove_with_base(end))
