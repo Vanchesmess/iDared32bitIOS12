@@ -1027,3 +1027,12 @@ This remains a focused source audit, not a proof that every Mach entry point is 
 - A second inspection of thread_info found a remaining assertion in the THREAD_SCHED_TIMESHARE_INFO branch and an unchecked conversion of the suspended-thread count. Both now return KERN_INVALID_ARGUMENT before writing when the guest output capacity is insufficient or the count cannot be represented.
 
 The semaphore registry check validates ownership by the emulated semaphore subsystem, not arbitrary non-null guest memory mappings. The Mach exception-port function remains a stub: it validates the supported argument shape but does not install a real exception handler. No Rust compilation, tests, or device build has been run.
+
+
+### Mach IPC and port-stub validation
+
+- `mach_msg` now rejects a null message pointer whenever send or receive size is nonzero; zero-length calls retain the existing stub behavior required by the Unity compatibility path.
+- `exc_server` now returns `FALSE` immediately for null request/reply buffers instead of proceeding into its stub path.
+- Mach port stubs no longer assert on an unexpected task. `mach_port_allocate` also validates its output pointer and returns `KERN_INVALID_ARGUMENT` because port-right allocation is not implemented; it no longer reports success while leaving the guest output name unwritten. Deallocate and insert-right validate task and reject null/dead port names.
+
+This deliberately exposes the current limitation rather than fabricating port-right state. Applications that require functioning Mach IPC/exception ports will still need a real emulated port namespace and message queue. Non-null guest pointers are not yet validated against mapped guest ranges by these stubs. No compilation, tests, or device build has been run.
