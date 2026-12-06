@@ -1220,3 +1220,14 @@ This change covers host-originated super sends whose return type is represented 
 - The method returns NULL for an empty property list, preserving the existing API behavior.
 
 No compilation, unit tests, Codemagic build, or iPad runtime test has been performed.
+
+
+## Follow-up: AAPCS32 argument alignment and outgoing stack layout
+
+- Added per-argument word alignment to GuestArg. The default remains one 32-bit word; u64 requires an even word offset, and i64/f64 inherit that requirement.
+- Both guest-to-host argument decoding and host-to-guest argument encoding now align each argument before reading or writing registers/stack words. This handles skipped core registers and padding between stack arguments.
+- Host-call stack sizing now computes the complete aligned argument layout, including the hidden structure-result pointer when present, instead of merely summing argument word counts.
+- Outgoing stack allocation is rounded up to an even number of 32-bit words so SP remains 8-byte aligned. The temporary structure-result buffer is also allocated at an 8-byte-aligned size and restored using that padded allocation size.
+- Added focused unit tests for even-word alignment of u64/i64/f64, argument layout after preceding scalar arguments and hidden sret pointers, and 8-byte outgoing stack allocation.
+
+This is still a base/core-register AAPCS32 improvement. It does not implement VFP-register argument allocation, general aggregate argument classification, or full variadic ABI semantics. The tests have been added but not run; no Rust compilation, Codemagic build, or iPad runtime test has been performed.
