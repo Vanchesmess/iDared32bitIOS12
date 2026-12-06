@@ -12,7 +12,6 @@ use super::posix_io::{
 use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
 use crate::fs::GuestPath;
 use crate::libc::errno::{get_errno, set_errno, EBUSY, EEXIST, EFAULT, EINVAL, EOVERFLOW};
-use crate::libc::string::strlen;
 use crate::mem::{ConstPtr, ConstVoidPtr, GuestUSize, Mem, MutPtr, MutVoidPtr, Ptr, SafeRead, SafeWrite};
 use crate::Environment;
 
@@ -232,7 +231,7 @@ fn fread(
         let to_copy: GuestUSize = to_copy.try_into().unwrap();
         if env.mem.copy_to_guest(buffer.cast(), &pushbacks[offset..]).is_err() {
             set_errno(env, EFAULT);
-            return already_read / item_size;
+            return 0;
         }
         pushbacks.truncate(offset);
 
@@ -261,7 +260,7 @@ fn fgetc(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    _touchHLE_check_file_object_lock(env, file_ptr);
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return EOF; }
     let FILE { fd } = env.mem.read(file_ptr);
     let FILEHostObject {
         ref mut pushbacks, ..
@@ -305,7 +304,7 @@ fn __srget(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
 
 fn ungetc(env: &mut Environment, c: i32, file_ptr: MutPtr<FILE>) -> i32 {
     assert!(c != EOF); // TODO
-    _touchHLE_check_file_object_lock(env, file_ptr);
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return EOF; }
     let FILE { fd } = env.mem.read(file_ptr);
     let curr_offset = posix_io::lseek(env, fd, 0, SEEK_CUR);
     assert!(curr_offset > 0);
@@ -465,10 +464,13 @@ fn fseeko(env: &mut Environment, file_ptr: MutPtr<FILE>, offset: off_t, whence: 
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    _touchHLE_check_file_object_lock(env, file_ptr);
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return -1; }
     let FILE { fd } = env.mem.read(file_ptr);
 
-    assert!([SEEK_SET, SEEK_CUR, SEEK_END].contains(&whence));
+    if ![SEEK_SET, SEEK_CUR, SEEK_END].contains(&whence) {
+        set_errno(env, EINVAL);
+        return -1;
+    }
     match posix_io::lseek(env, fd, offset, whence) {
         -1 => -1,
         _cur_pos => {
@@ -492,7 +494,7 @@ fn ftello(env: &mut Environment, file_ptr: MutPtr<FILE>) -> off_t {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    _touchHLE_check_file_object_lock(env, file_ptr);
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return -1; }
     let FILE { fd } = env.mem.read(file_ptr);
     posix_io::lseek(env, fd, 0, posix_io::SEEK_CUR)
 }
@@ -516,7 +518,7 @@ fn fclose(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
         return EOF;
     }
 
-    _touchHLE_check_file_object_lock(env, file_ptr);
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return EOF; }
 
     // This is needed in order to force lazy instantiation
     // of stdin-like host object.
@@ -550,7 +552,7 @@ fn ferror(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    _touchHLE_check_file_object_lock(env, file_ptr);
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return 0; }
 
     log!("TODO: ferror() support.");
     0
@@ -560,10 +562,14 @@ fn fsetpos(env: &mut Environment, file_ptr: MutPtr<FILE>, pos: ConstPtr<fpos_t>)
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    _touchHLE_check_file_object_lock(env, file_ptr);
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return -1; }
     let FILE { fd } = env.mem.read(file_ptr);
+    let Some(position) = env.mem.try_read(pos) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
 
-    let res = posix_io::lseek(env, fd, env.mem.read(pos), SEEK_SET);
+    let res = posix_io::lseek(env, fd, position, SEEK_SET);
     if res == -1 {
         -1
     } else {
@@ -582,14 +588,17 @@ fn fgetpos(env: &mut Environment, file_ptr: MutPtr<FILE>, pos: MutPtr<fpos_t>) -
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    _touchHLE_check_file_object_lock(env, file_ptr);
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return -1; }
     let FILE { fd } = env.mem.read(file_ptr);
 
     let res = posix_io::lseek(env, fd, 0, posix_io::SEEK_CUR);
     if res == -1 {
         return -1;
     }
-    env.mem.write(pos, res);
+    if env.mem.try_write(pos, res).is_none() {
+        set_errno(env, EFAULT);
+        return -1;
+    }
     0
 }
 
@@ -597,7 +606,7 @@ fn feof(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    _touchHLE_check_file_object_lock(env, file_ptr);
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return 0; }
     let FILE { fd } = env.mem.read(file_ptr);
     posix_io::eof(env, fd)
 }
@@ -606,7 +615,7 @@ fn clearerr(env: &mut Environment, file_ptr: MutPtr<FILE>) {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    _touchHLE_check_file_object_lock(env, file_ptr);
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return; }
     let FILE { fd } = env.mem.read(file_ptr);
     posix_io::clearerr(env, fd)
 }
@@ -615,7 +624,7 @@ fn fflush(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    _touchHLE_check_file_object_lock(env, file_ptr);
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return -1; }
     let FILE { fd } = env.mem.read(file_ptr);
     posix_io::fflush(env, fd)
 }
@@ -670,9 +679,12 @@ fn setbuf(env: &mut Environment, file_ptr: MutPtr<FILE>, buf: ConstPtr<u8>) {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    _touchHLE_check_file_object_lock(env, file_ptr);
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return; }
 
-    assert!(buf.is_null());
+    if !buf.is_null() {
+        set_errno(env, EINVAL);
+        return;
+    }
     log!(
         "Warning: ignoring a setbuf() for {:?} with NULL (unbuffered)",
         file_ptr
@@ -716,12 +728,13 @@ fn tmpfile(env: &mut Environment) -> MutPtr<FILE> {
 // POSIX-specific functions
 
 fn fileno(env: &mut Environment, file_ptr: MutPtr<FILE>) -> posix_io::FileDescriptor {
-    _touchHLE_check_file_object_lock(env, file_ptr);
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return -1; }
     let FILE { fd } = env.mem.read(file_ptr);
     fd
 }
 
 fn flockfile(env: &mut Environment, file_ptr: MutPtr<FILE>) {
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return; }
     let FILEHostObject {
         ref mut lock_count,
         ref mut owning_thread,
@@ -742,6 +755,7 @@ fn flockfile(env: &mut Environment, file_ptr: MutPtr<FILE>) {
 }
 
 fn ftrylockfile(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return EFAULT; }
     let FILEHostObject {
         ref mut lock_count,
         ref mut owning_thread,
@@ -761,6 +775,7 @@ fn ftrylockfile(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
 }
 
 fn funlockfile(env: &mut Environment, file_ptr: MutPtr<FILE>) {
+    if !_touchHLE_check_file_object_lock(env, file_ptr) { return; }
     let FILEHostObject {
         ref mut lock_count,
         ref mut owning_thread,
@@ -769,8 +784,11 @@ fn funlockfile(env: &mut Environment, file_ptr: MutPtr<FILE>) {
         .libc_state
         .stdio
         .get_file_host_obj_mut(&mut env.mem, file_ptr);
-    assert_eq!(*owning_thread, Some(env.current_thread));
-    *lock_count = lock_count.checked_sub(1).unwrap();
+    if *owning_thread != Some(env.current_thread) || *lock_count == 0 {
+        set_errno(env, EBUSY);
+        return;
+    }
+    *lock_count -= 1;
     if *lock_count == 0 {
         *owning_thread = None;
     }
