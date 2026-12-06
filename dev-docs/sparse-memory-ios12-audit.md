@@ -1324,3 +1324,13 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - The setter operates on guest IMPs. A host-backed method's previous public IMP is the trampoline stored in its Method record; after replacement, dispatch is intentionally switched to the supplied guest IMP.
 - Still outstanding: `method_getName()`, argument/return-type introspection, and `class_copyMethodList()`. In particular, host `types_string()` generation is currently marked incomplete in `HostIMP`: it omits ABI offsets and does not encode compound/pointer types correctly, so a non-NULL encoding must not be mistaken for a fully ABI-correct Objective-C type string.
 - Static source review only. Rust compilation, unit tests, Codemagic, and on-device runtime behavior have not been verified.
+
+
+## Objective-C class_copyMethodList
+
+- Added and exported `class_copyMethodList()`.
+- The returned array contains stable `Method` handles for methods declared directly on the requested class; inherited methods are excluded as required by the API.
+- The pointer array is NULL-terminated, reports its count through the optional out parameter, and is allocated in guest memory for the caller to release with `free()`.
+- Selector-list reservation, count conversion, allocation-size arithmetic, guest allocation, each element write, and the terminator write are checked. A partially written array is freed on failure.
+- The function rejects unregistered and non-runtime class objects rather than using unchecked class borrows.
+- Static source review only. Rust compilation, unit tests, Codemagic, and on-device behavior have not been verified.

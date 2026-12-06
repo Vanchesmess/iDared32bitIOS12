@@ -1493,6 +1493,86 @@ pub(super) fn class_getInstanceMethod(
     ptr
 }
 
+/// Returns the methods declared directly by a class.
+///
+/// The returned pointer array is NULL-terminated and must be released with
+/// free(). Inherited methods are intentionally excluded, matching the
+/// Objective-C runtime contract. Method handles are created through
+/// class_getInstanceMethod(), so they share the runtime's stable Method cache.
+pub(super) fn class_copyMethodList(
+    env: &mut Environment,
+    cls: Class,
+    out_count: MutPtr<u32>,
+) -> MutPtr<MutPtr<method_t>> {
+    if !out_count.is_null() && env.mem.try_write(out_count, 0).is_none() {
+        return Ptr::null();
+    }
+    if cls == nil {
+        return Ptr::null();
+    }
+
+    let Some(host_object) = env.objc.get_host_object(cls) else {
+        log!("class_copyMethodList: class {:?} is not registered", cls);
+        return Ptr::null();
+    };
+    let Some(class_info) = host_object.as_any().downcast_ref::<ClassHostObject>() else {
+        log!("class_copyMethodList: object {:?} is not a runtime class", cls);
+        return Ptr::null();
+    };
+
+    let mut selectors = Vec::new();
+    if selectors.try_reserve_exact(class_info.methods.len()).is_err() {
+        log!("class_copyMethodList: unable to reserve selector list");
+        return Ptr::null();
+    }
+    selectors.extend(class_info.methods.keys().copied());
+
+    let Ok(count_u32) = u32::try_from(selectors.len()) else {
+        log!("class_copyMethodList: method count exceeds the API count type");
+        return Ptr::null();
+    };
+    let Ok(count) = GuestUSize::try_from(selectors.len()) else {
+        log!("class_copyMethodList: method count exceeds guest addressable size");
+        return Ptr::null();
+    };
+    if !out_count.is_null() && env.mem.try_write(out_count, count_u32).is_none() {
+        return Ptr::null();
+    }
+    if count == 0 {
+        return Ptr::null();
+    }
+
+    let Some(element_count) = count.checked_add(1) else {
+        return Ptr::null();
+    };
+    let Some(allocation_size) =
+        element_count.checked_mul(guest_size_of::<MutPtr<method_t>>())
+    else {
+        return Ptr::null();
+    };
+    let list: MutPtr<MutPtr<method_t>> = env.mem.alloc(allocation_size).cast();
+    if list.is_null() {
+        return Ptr::null();
+    }
+
+    for (index, selector) in selectors.into_iter().enumerate() {
+        let Ok(index) = GuestUSize::try_from(index) else {
+            env.mem.free(list.cast());
+            return Ptr::null();
+        };
+        let method = class_getInstanceMethod(env, cls, selector);
+        if method.is_null() || env.mem.try_write(list + index, method).is_none() {
+            env.mem.free(list.cast());
+            return Ptr::null();
+        }
+    }
+    if env.mem.try_write(list + count, Ptr::null()).is_none() {
+        env.mem.free(list.cast());
+        return Ptr::null();
+    }
+    list
+}
+
 pub(super) fn class_getMethodImplementation(env: &mut Environment, cls: Class, name: SEL) -> IMP {
     let mut class = cls;
     loop {
