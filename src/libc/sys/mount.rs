@@ -79,8 +79,8 @@ pub fn statfs_inner(env: &mut Environment, path: ConstPtr<u8>) -> Result<statfs,
     // Any path will do: games can only see one file system, and the values
     // are made up anyway.
     // TODO: Handle additional errors
-    let path = env.mem.cstr_at_utf8(path).unwrap();
-    if !env.fs.exists(GuestPath::new(path)) {
+    let path = env.mem.cstr_at_utf8_owned(path).unwrap();
+    if !env.fs.exists(GuestPath::new(&path)) {
         return Err(ENOENT);
     }
 
@@ -104,7 +104,7 @@ fn statfs(env: &mut Environment, path: ConstPtr<u8>, buf: MutPtr<statfs>) -> i32
 
     log!(
         "TODO: statfs({:?}, {buf:?}) -> {result}",
-        env.mem.cstr_at_utf8(path)
+        env.mem.cstr_at_utf8_owned(path)
     );
     result
 }
