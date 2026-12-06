@@ -76,7 +76,7 @@ fn statvfs(env: &mut Environment, path: ConstPtr<u8>, buf: MutPtr<statvfs>) -> i
     log!(
         "TODO: statvfs({:?} {:?}, {:?}) -> {}",
         path,
-        env.mem.cstr_at_utf8(path),
+        env.mem.cstr_at_utf8_owned(path),
         buf,
         result
     );
