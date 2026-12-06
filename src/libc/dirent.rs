@@ -58,6 +58,16 @@ impl State {
     }
 }
 
+/// Copies a host filename into the fixed-size guest `dirent` name field.
+/// Keep one byte for the terminating NUL and report the number of copied bytes.
+fn copy_dirent_name(name: &str) -> ([u8; MAXPATHLEN], u16) {
+    let mut output = [0; MAXPATHLEN];
+    let name_bytes = name.as_bytes();
+    let copied_len = name_bytes.len().min(MAXPATHLEN.saturating_sub(1));
+    output[..copied_len].copy_from_slice(&name_bytes[..copied_len]);
+    (output, copied_len as u16)
+}
+
 pub(super) fn opendir(env: &mut Environment, filename: ConstPtr<u8>) -> MutPtr<DIR> {
     // TODO: handle errno properly
     set_errno(env, 0);
@@ -94,11 +104,11 @@ pub(super) fn readdir(env: &mut Environment, dirp: MutPtr<DIR>) -> MutPtr<dirent
         dir.idx,
         vec.get(dir.idx as usize)
     );
-    if let Some((str, type_)) = vec.get(dir.idx) {
+    if let Some((str, type_)) = vec.get(dir.idx as usize) {
         dir.idx = dir.idx.saturating_add(1);
         env.mem.write(dirp, dir);
 
-        let len = str.len();
+        let (d_name, d_namlen) = copy_dirent_name(str);
         let d_type = match type_ {
             FsNodeType::File => DT_REG,
             FsNodeType::Directory => DT_DIR,
@@ -108,11 +118,10 @@ pub(super) fn readdir(env: &mut Environment, dirp: MutPtr<DIR>) -> MutPtr<dirent
             d_ino: 0,
             d_seekoff: 0,
             d_reclen: 0,
-            d_namlen: len as u16,
+            d_namlen,
             d_type,
-            d_name: [b'\0'; MAXPATHLEN],
+            d_name,
         };
-        dirent.d_name[..len].copy_from_slice(str.as_bytes());
         let res = env.mem.alloc_and_write(dirent);
         env.libc_state
             .dirent
@@ -197,6 +206,20 @@ pub const FUNCTIONS: FunctionExports = &[
 #[cfg(test)]
 mod safe_write_tests {
     use super::*;
+
+    #[test]
+    fn directory_names_are_bounded_and_nul_terminated() {
+        let short = "South Park";
+        let (bytes, len) = copy_dirent_name(short);
+        assert_eq!(len, short.len() as u16);
+        assert_eq!(&bytes[..short.len()], short.as_bytes());
+        assert_eq!(bytes[short.len()], 0);
+
+        let long = "x".repeat(MAXPATHLEN + 32);
+        let (bytes, len) = copy_dirent_name(&long);
+        assert_eq!(len as usize, MAXPATHLEN - 1);
+        assert_eq!(bytes[MAXPATHLEN - 1], 0);
+    }
 
     #[test]
     fn guest_directory_records_use_fixed_width_safe_layouts() {
