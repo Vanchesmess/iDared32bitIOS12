@@ -11,7 +11,7 @@ use crate::dyld::{
 };
 use crate::fs::{resolve_path, GuestPath};
 use crate::libc::clocale::{setlocale, LC_CTYPE};
-use crate::libc::errno::{set_errno, EEXIST, EINVAL, ENAMETOOLONG, ENOTDIR};
+use crate::libc::errno::{set_errno, EEXIST, EINVAL, ENAMETOOLONG, ENOTDIR, EOVERFLOW};
 use crate::libc::string::strlen;
 use crate::libc::wchar::wchar_t;
 use crate::mem::{ConstPtr, ConstVoidPtr, GuestUSize, MutPtr, MutVoidPtr, Ptr, SafeRead};
@@ -46,10 +46,12 @@ fn malloc_size(env: &mut Environment, ptr: ConstVoidPtr) -> GuestUSize {
 }
 
 fn calloc(env: &mut Environment, count: GuestUSize, size: GuestUSize) -> MutVoidPtr {
-    // TODO: handle errno properly
     set_errno(env, 0);
 
-    let total = size.checked_mul(count).unwrap();
+    let Some(total) = size.checked_mul(count) else {
+        set_errno(env, EOVERFLOW);
+        return MutVoidPtr::null();
+    };
     env.mem.calloc(total)
 }
 
