@@ -64,6 +64,10 @@ impl SEL {
         // selectors are probably always UTF-8 but this hasn't been verified
         mem.cstr_at_utf8_owned(self.0).unwrap()
     }
+    pub(super) fn null() -> SEL {
+        SEL(Ptr::null())
+    }
+
     pub fn is_null(self) -> bool {
         self.0.is_null()
     }

@@ -1334,3 +1334,14 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - Selector-list reservation, count conversion, allocation-size arithmetic, guest allocation, each element write, and the terminator write are checked. A partially written array is freed on failure.
 - The function rejects unregistered and non-runtime class objects rather than using unchecked class borrows.
 - Static source review only. Rust compilation, unit tests, Codemagic, and on-device behavior have not been verified.
+
+
+## Objective-C method reflection API
+
+- Added and exported `method_getName()`, `method_getNumberOfArguments()`, `method_copyReturnType()`, and `method_copyArgumentType()`.
+- Method name and type-string reads use fallible guest-memory access. Invalid method records or malformed encodings return null/zero rather than panicking.
+- The type-encoding parser handles qualifiers, pointers, arrays, nested structs/unions, bitfields, object/block annotations, quoted field names, and numeric frame/argument offsets.
+- The `method_copy*` functions return independent NUL-terminated guest allocations suitable for the caller to release with `free()`.
+- `class_copyMethodList()` writes `out_count` only after the array and its NULL terminator have been created successfully; it remains zero on failure.
+- Host IMP encodings remain limited by the existing `HostIMP::types_string()` implementation: aggregate types and ABI frame offsets are not yet generated. The parser does not make those host encodings ABI-complete.
+- Static source review only. Rust compilation, tests, Codemagic, and on-device behavior have not been verified.

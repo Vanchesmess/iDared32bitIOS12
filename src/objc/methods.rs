@@ -451,6 +451,207 @@ fn type_char(type_id: TypeId) -> char {
 }
 
 
+/// Parse one Objective-C type encoding token, including nested aggregate types.
+fn parse_type_encoding(bytes: &[u8], cursor: &mut usize) -> Option<std::ops::Range<usize>> {
+    let start = *cursor;
+    while matches!(bytes.get(*cursor), Some(b'r' | b'n' | b'N' | b'o' | b'O' | b'R' | b'V')) {
+        *cursor += 1;
+    }
+    let token_start = *cursor;
+    let kind = *bytes.get(*cursor)?;
+    *cursor += 1;
+
+    match kind {
+        b'^' => {
+            parse_type_encoding(bytes, cursor)?;
+        }
+        b'[' => {
+            while matches!(bytes.get(*cursor), Some(b'0'..=b'9')) {
+                *cursor += 1;
+            }
+            parse_type_encoding(bytes, cursor)?;
+            if bytes.get(*cursor) != Some(&b']') {
+                return None;
+            }
+            *cursor += 1;
+        }
+        b'{' | b'(' => {
+            let close = if kind == b'{' { b'}' } else { b')' };
+            while let Some(byte) = bytes.get(*cursor) {
+                if *byte == b'=' || *byte == close {
+                    break;
+                }
+                *cursor += 1;
+            }
+            if bytes.get(*cursor) == Some(&b'=') {
+                *cursor += 1;
+                loop {
+                    match bytes.get(*cursor) {
+                        Some(byte) if *byte == close => break,
+                        Some(b'"') => skip_quoted_encoding(bytes, cursor)?,
+                        Some(_) => {
+                            parse_type_encoding(bytes, cursor)?;
+                        }
+                        None => return None,
+                    }
+                }
+            }
+            if bytes.get(*cursor) != Some(&close) {
+                return None;
+            }
+            *cursor += 1;
+        }
+        b'b' => {
+            while matches!(bytes.get(*cursor), Some(b'0'..=b'9')) {
+                *cursor += 1;
+            }
+        }
+        b'@' => {
+            if bytes.get(*cursor) == Some(&b'?') {
+                *cursor += 1;
+            } else if bytes.get(*cursor) == Some(&b'"') {
+                skip_quoted_encoding(bytes, cursor)?;
+            }
+        }
+        b'"' => {
+            *cursor = token_start;
+            skip_quoted_encoding(bytes, cursor)?;
+        }
+        _ => {}
+    }
+
+    Some(start..*cursor)
+}
+
+fn skip_quoted_encoding(bytes: &[u8], cursor: &mut usize) -> Option<()> {
+    if bytes.get(*cursor) != Some(&b'"') {
+        return None;
+    }
+    *cursor += 1;
+    while let Some(byte) = bytes.get(*cursor) {
+        *cursor += 1;
+        match byte {
+            b'\\' => {
+                if bytes.get(*cursor).is_none() {
+                    return None;
+                }
+                *cursor += 1;
+            }
+            b'"' => return Some(()),
+            _ => {}
+        }
+    }
+    None
+}
+
+fn skip_encoding_offset(bytes: &[u8], cursor: &mut usize) {
+    if matches!(bytes.get(*cursor), Some(b'+' | b'-')) {
+        *cursor += 1;
+    }
+    while matches!(bytes.get(*cursor), Some(b'0'..=b'9')) {
+        *cursor += 1;
+    }
+}
+
+fn method_type_ranges(bytes: &[u8]) -> Option<(std::ops::Range<usize>, Vec<std::ops::Range<usize>>)> {
+    let mut cursor = 0;
+    let return_type = parse_type_encoding(bytes, &mut cursor)?;
+    skip_encoding_offset(bytes, &mut cursor);
+
+    let mut arguments = Vec::new();
+    while cursor < bytes.len() {
+        let argument = parse_type_encoding(bytes, &mut cursor)?;
+        arguments.try_reserve(1).ok()?;
+        arguments.push(argument);
+        skip_encoding_offset(bytes, &mut cursor);
+    }
+    Some((return_type, arguments))
+}
+
+fn copy_type_encoding_to_guest(mem: &mut Mem, bytes: &[u8]) -> MutPtr<u8> {
+    let Some(allocation_size) = bytes.len().checked_add(1) else {
+        return Ptr::null();
+    };
+    let Ok(allocation_size) = GuestUSize::try_from(allocation_size) else {
+        return Ptr::null();
+    };
+    let result: MutPtr<u8> = mem.alloc(allocation_size).cast();
+    if result.is_null() {
+        return Ptr::null();
+    }
+    if mem.copy_to_guest(result.cast(), bytes).is_none()
+        || mem.try_write(result + bytes.len() as GuestUSize, 0).is_none()
+    {
+        mem.free(result.cast());
+        return Ptr::null();
+    }
+    result
+}
+
+/// Returns the selector represented by a Method record.
+pub(super) fn method_getName(env: &Environment, method: ConstPtr<method_t>) -> SEL {
+    let Some(method) = env.mem.try_read(method) else {
+        return SEL::null();
+    };
+    let Some(name) = env.mem.try_cstr_at_utf8_owned(method.name) else {
+        log!("method_getName: invalid method name string");
+        return SEL::null();
+    };
+    env.objc.lookup_selector(&name).unwrap_or_else(|| {
+        log!("method_getName: selector {:?} is not registered", name);
+        SEL::null()
+    })
+}
+
+/// Returns the number of encoded arguments, including self and _cmd.
+pub(super) fn method_getNumberOfArguments(env: &Environment, method: ConstPtr<method_t>) -> u32 {
+    let Some(method) = env.mem.try_read(method) else {
+        return 0;
+    };
+    let Some(bytes) = env.mem.try_cstr_at_owned(method.types) else {
+        return 0;
+    };
+    let Some((_, arguments)) = method_type_ranges(&bytes) else {
+        return 0;
+    };
+    u32::try_from(arguments.len()).unwrap_or(0)
+}
+
+/// Returns a caller-owned copy of the method's return type encoding.
+pub(super) fn method_copyReturnType(env: &mut Environment, method: ConstPtr<method_t>) -> MutPtr<u8> {
+    let Some(method) = env.mem.try_read(method) else {
+        return Ptr::null();
+    };
+    let Some(bytes) = env.mem.try_cstr_at_owned(method.types) else {
+        return Ptr::null();
+    };
+    let Some((return_type, _)) = method_type_ranges(&bytes) else {
+        return Ptr::null();
+    };
+    copy_type_encoding_to_guest(&mut env.mem, &bytes[return_type])
+}
+
+/// Returns a caller-owned copy of the requested argument type encoding.
+pub(super) fn method_copyArgumentType(
+    env: &mut Environment,
+    method: ConstPtr<method_t>,
+    argument_index: u32,
+) -> MutPtr<u8> {
+    let Some(method) = env.mem.try_read(method) else {
+        return Ptr::null();
+    };
+    let Some(bytes) = env.mem.try_cstr_at_owned(method.types) else {
+        return Ptr::null();
+    };
+    let Some((_, arguments)) = method_type_ranges(&bytes) else {
+        return Ptr::null();
+    };
+    let Some(argument) = arguments.get(argument_index as usize) else {
+        return Ptr::null();
+    };
+    copy_type_encoding_to_guest(&mut env.mem, &bytes[argument.clone()])
+}
+
 /// Returns the type encoding stored in a guest Method record.
 ///
 /// A Method is an opaque guest pointer. Invalid pointers return NULL rather
