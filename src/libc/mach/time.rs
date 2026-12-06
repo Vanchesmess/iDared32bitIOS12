@@ -6,7 +6,7 @@
 //! `mach_time.h`
 
 use crate::dyld::{export_c_func, FunctionExports};
-use crate::mem::{MutPtr, SafeRead};
+use crate::mem::{MutPtr, SafeRead, SafeWrite};
 use crate::Environment;
 use std::time::Instant;
 
@@ -16,6 +16,7 @@ struct struct_mach_timebase_info {
     denominator: u32,
 }
 unsafe impl SafeRead for struct_mach_timebase_info {}
+unsafe impl SafeWrite for struct_mach_timebase_info {}
 
 #[allow(non_camel_case_types)]
 type kern_return_t = i32;
@@ -50,3 +51,14 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(mach_timebase_info(_)),
     export_c_func!(mach_absolute_time()),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_mach_timebase_info_is_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<struct_mach_timebase_info>();
+    }
+}
