@@ -519,7 +519,9 @@ impl HeapAllocator {
 
         if let Some(adjacent) = self
             .unused_chunks
-            .remove_with_base(freed.last_byte().checked_add(1).unwrap_or(0))
+            .last_byte()
+            .checked_add(1)
+            .and_then(|end| self.unused_chunks.remove_with_base(end))
             .or_else(|| self.unused_chunks.remove_with_end(freed.base))
         {
             let combined = adjacent.merge(freed);
