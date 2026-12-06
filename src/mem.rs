@@ -1045,6 +1045,46 @@ mod sparse_backing_tests {
     }
 
     #[test]
+    fn sparse_vm_reservations_and_free_preserve_zero_backing() {
+        let mut mem = Mem::new_sparse_for_tests();
+        let reserved_base = PAGE_SIZE * 16;
+        mem.reserve(reserved_base, PAGE_SIZE);
+
+        let mut reserved = [0xff; 8];
+        mem.copy_from_guest(
+            ConstVoidPtr::from_bits(reserved_base),
+            &mut reserved,
+        )
+        .unwrap();
+        assert_eq!(reserved, [0; 8]);
+        if let MemoryBacking::Sparse(store) = &mem.backing {
+            assert_eq!(store.allocated_page_count(), 0);
+        } else {
+            unreachable!("test memory must use sparse backing");
+        }
+
+        let allocation_base = reserved_base + PAGE_SIZE;
+        let allocation = mem
+            .vm_alloc(Some(allocation_base), PAGE_SIZE)
+            .unwrap();
+        mem.write(allocation.cast(), 0xdec0_adde_u32);
+
+        if let MemoryBacking::Sparse(store) = &mem.backing {
+            assert_eq!(store.allocated_page_count(), 1);
+        } else {
+            unreachable!("test memory must use sparse backing");
+        }
+
+        mem.vm_free(allocation, PAGE_SIZE);
+        assert_eq!(mem.read(allocation.cast_const()), 0_u32);
+        if let MemoryBacking::Sparse(store) = &mem.backing {
+            assert_eq!(store.allocated_page_count(), 0);
+        } else {
+            unreachable!("test memory must use sparse backing");
+        }
+    }
+
+    #[test]
     fn sparse_memmove_and_heap_zeroing_use_sparse_pages() {
         let mut mem = Mem::new_sparse_for_tests();
         let source: MutVoidPtr = Ptr::from_bits(0x2000);
