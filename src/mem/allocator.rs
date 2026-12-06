@@ -657,3 +657,29 @@ impl VMAllocator {
         Ok(alloc)
     }
 }
+
+#[cfg(test)]
+mod allocation_size_tests {
+    use super::{HeapAllocator, VMAllocError, VMAllocator};
+    use crate::mem::PAGE_SIZE;
+
+    #[test]
+    fn heap_alignment_rejects_overflow() {
+        assert_eq!(HeapAllocator::align(u32::MAX, 16), None);
+        assert_eq!(HeapAllocator::align(u32::MAX - 15, 16), Some(u32::MAX - 15));
+    }
+
+    #[test]
+    fn vm_allocation_rejects_zero_and_rounding_overflow() {
+        let mut vm = VMAllocator::new(0, PAGE_SIZE * 8);
+        assert!(matches!(vm.allocate(None, 0), Err(VMAllocError::NoSpace)));
+        assert!(matches!(
+            vm.allocate(None, u32::MAX),
+            Err(VMAllocError::NoSpace)
+        ));
+        assert!(matches!(
+            vm.allocate(Some(PAGE_SIZE), u32::MAX - PAGE_SIZE),
+            Err(VMAllocError::NoSpace)
+        ));
+    }
+}
