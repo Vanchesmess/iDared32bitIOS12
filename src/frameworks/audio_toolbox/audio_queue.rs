@@ -559,10 +559,8 @@ fn AudioQueueSetProperty(
     return_if_null!(in_aq);
 
     if in_property_id == kAudioQueueProperty_MagicCookie && !in_property_data.is_null() {
-        let cookie = env
-            .mem
-            .bytes_at(in_property_data.cast(), in_data_size)
-            .to_vec();
+        let mut cookie = vec![0; in_data_size as usize];
+        env.mem.copy_from_guest(in_property_data, &mut cookie).unwrap();
         let host_object = State::get(&mut env.framework_state)
             .audio_queues
             .get_mut(&in_aq)
@@ -638,7 +636,9 @@ pub fn decode_buffer(
     audio_data: MutPtr<u8>,
     audio_data_byte_size: GuestUSize,
 ) -> (ALenum, ALsizei, Vec<u8>) {
-    let data_slice = mem.bytes_at(audio_data, audio_data_byte_size);
+    let mut data = vec![0; audio_data_byte_size as usize];
+    mem.copy_from_guest(audio_data.cast_const().cast(), &mut data).unwrap();
+    let data_slice = data.as_slice();
 
     assert!(is_supported_audio_format(format));
 
@@ -854,14 +854,14 @@ fn prime_audio_queue(env: &mut Environment, in_aq: AudioQueueRef) -> Result<u32,
         });
 
         let mp3 = if host_object.format.format_id == kAudioFormatMPEGLayer3 {
-            let data = env.mem.bytes_at(
-                next_buffer.audio_data.cast(),
-                next_buffer.audio_data_byte_size,
-            );
+            let mut data = vec![0; next_buffer.audio_data_byte_size as usize];
+            env.mem
+                .copy_from_guest(next_buffer.audio_data.cast_const().cast(), &mut data)
+                .unwrap();
             let decoder = host_object
                 .mp3_decoder
                 .get_or_insert_with(Mp3StreamDecoder::new);
-            decoder.decode(data)
+            decoder.decode(&data)
         } else {
             None
         };
@@ -882,11 +882,11 @@ fn prime_audio_queue(env: &mut Environment, in_aq: AudioQueueRef) -> Result<u32,
                     .cloned()
                     .unwrap_or_default();
                 if is_app_compressed(&host_object.format, &packets) {
-                    let data = env.mem.bytes_at(
-                        next_buffer.audio_data.cast(),
-                        next_buffer.audio_data_byte_size,
-                    );
-                    decode_app_packets(host_object, data, &packets)
+                    let mut data = vec![0; next_buffer.audio_data_byte_size as usize];
+                    env.mem
+                        .copy_from_guest(next_buffer.audio_data.cast_const().cast(), &mut data)
+                        .unwrap();
+                    decode_app_packets(host_object, &data, &packets)
                 } else {
                     decode_buffer(
                         &env.mem,
