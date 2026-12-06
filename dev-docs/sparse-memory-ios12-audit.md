@@ -784,3 +784,9 @@ This result is limited to the accessor names scanned and the listed files. It do
 A targeted scan of Core Foundation CFArray, CFDictionary, CFURL, CFBundle, CFStream, and CFRunLoop, plus Foundation NSXMLParser and NSBundle, found no direct calls to the legacy borrowed-slice, borrowed-string, or raw-pointer Mem accessor APIs. The scan covered the same accessor-name set used in the preceding framework passes.
 
 This is only a direct-call scan of the listed files. It does not establish the safety of opaque guest pointers stored in framework objects or of indirect calls into other modules. No compilation or runtime validation was performed, and production Mem::new() remains on contiguous backing.
+
+### Remaining Core Foundation utility wrappers audit
+
+A further direct-call scan covered CFAllocator, CFDateFormatter, CFLocale, CFNumber, CFPreferences, CFSocket, CFType, and CFUUID. None of these inspected files calls the legacy borrowed-slice, borrowed-string, or raw-pointer Mem accessor APIs.
+
+As with the preceding scans, this is not a whole-program proof and does not cover indirect pointer retention or every helper those wrappers may call. No build or runtime tests were run. The runtime continues to construct contiguous Mem backing.
