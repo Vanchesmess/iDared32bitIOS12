@@ -240,7 +240,7 @@ fn fread(
         let offset = pushbacks.len() - to_copy;
 
         pushbacks[offset..].reverse();
-        let to_copy: GuestUSize = to_copy.try_into().unwrap();
+        let to_copy = to_copy as GuestUSize;
         if env.mem.copy_to_guest(buffer.cast(), &pushbacks[offset..]).is_none() {
             // Restore pushback order if the guest destination is not writable.
             pushbacks[offset..].reverse();
@@ -264,8 +264,15 @@ fn fread(
         // TODO: ferror() support.
         -1 => already_read / item_size,
         bytes_read => {
-            let bytes_read: GuestUSize = bytes_read.try_into().unwrap();
-            (bytes_read + already_read) / item_size
+            let Ok(bytes_read) = GuestUSize::try_from(bytes_read) else {
+                set_errno(env, EOVERFLOW);
+                return already_read / item_size;
+            };
+            let Some(total_read) = bytes_read.checked_add(already_read) else {
+                set_errno(env, EOVERFLOW);
+                return 0;
+            };
+            total_read / item_size
         }
     }
 }
@@ -299,7 +306,10 @@ fn fgetc(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
     let result = match posix_io::read(env, fd, buffer, 1) {
         -1 => EOF,
         bytes_read => {
-            let bytes_read: GuestUSize = bytes_read.try_into().unwrap();
+            let Ok(bytes_read) = GuestUSize::try_from(bytes_read) else {
+                set_errno(env, EOVERFLOW);
+                return EOF;
+            };
             if bytes_read < 1 {
                 EOF
             } else {
@@ -370,7 +380,7 @@ fn fgets(
     while read < size - 1 && fread(env, tmp.cast(), 1, 1, stream) != 0 {
         tmp += 1;
         read += 1;
-        if env.mem.read(tmp - 1) == b'\n' {
+        if env.mem.try_read(tmp - 1) == Some(b'\n') {
             break;
         }
     }
@@ -378,7 +388,10 @@ fn fgets(
     if read == 0 {
         return Ptr::null();
     } else {
-        env.mem.write(tmp, b'\0');
+        if env.mem.try_write(tmp, b'\0').is_none() {
+            set_errno(env, EFAULT);
+            return Ptr::null();
+        }
     }
     str
 }
@@ -493,7 +506,10 @@ fn fwrite(
                 // TODO: ferror() support.
                 -1 => 0,
                 bytes_written => {
-                    let bytes_written: GuestUSize = bytes_written.try_into().unwrap();
+                    let Ok(bytes_written) = GuestUSize::try_from(bytes_written) else {
+                        set_errno(env, EOVERFLOW);
+                        return 0;
+                    };
                     bytes_written / item_size
                 }
             }
@@ -590,7 +606,10 @@ fn fclose(env: &mut Environment, file_ptr: MutPtr<FILE>) -> i32 {
             fd
         );
     }
-    assert!(State::get_mut(env).file_streams.remove(&file_ptr).is_some());
+    if State::get_mut(env).file_streams.remove(&file_ptr).is_none() {
+        set_errno(env, EFAULT);
+        return EOF;
+    }
 
     env.mem.free(file_ptr.cast());
 
