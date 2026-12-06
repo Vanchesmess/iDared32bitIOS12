@@ -469,9 +469,16 @@ fn fwrite(
             }
         }
         STDERR_FILENO => {
-            let mut buffer_bytes = vec![0; total_size as usize];
-            env.mem.copy_from_guest(buffer, &mut buffer_bytes)
-                .expect("fwrite source is outside guest memory");
+            let mut buffer_bytes = Vec::new();
+            if buffer_bytes.try_reserve_exact(total_size as usize).is_err() {
+                set_errno(env, ENOMEM);
+                return 0;
+            }
+            buffer_bytes.resize(total_size as usize, 0);
+            if env.mem.copy_from_guest(buffer, &mut buffer_bytes).is_err() {
+                set_errno(env, EFAULT);
+                return 0;
+            }
             match std::io::stderr().write(&buffer_bytes) {
                 Ok(bytes_written) => (bytes_written / (item_size as usize)) as GuestUSize,
                 Err(_err) => 0,
