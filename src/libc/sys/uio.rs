@@ -56,7 +56,7 @@ fn writev(
             return -1;
         };
         res = total;
-        if written as GuestUSize < len {
+        if (written as GuestUSize) < len {
             break;
         }
     }
