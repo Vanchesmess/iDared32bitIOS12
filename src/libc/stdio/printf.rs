@@ -582,12 +582,23 @@ fn vasprintf(
     let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), arg);
     let count: GuestUSize = (res.len() + 1).try_into().unwrap();
 
-    let dest: MutPtr<u8> = env.mem.alloc(count * guest_size_of::<u8>()).cast();
+    let Some(byte_count) = count.checked_mul(guest_size_of::<u8>()) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
+    let dest: MutPtr<u8> = env.mem.alloc(byte_count).cast();
+    if dest.is_null() {
+        set_errno(env, EFAULT);
+        return -1;
+    }
 
     let output: Vec<u8> = res.iter().copied().chain(b"\0".iter().copied()).collect();
-    env.mem.copy_to_guest(dest.cast(), &output).unwrap();
-
-    env.mem.write(ret, dest);
+    if !env.mem.is_valid_guest_range(dest.cast(), output.len() as GuestUSize)
+        || env.mem.copy_to_guest(dest.cast(), &output).is_none()
+    {
+        set_errno(env, EFAULT);
+        return -1;
+    }
 
     res.len().try_into().unwrap()
 }
@@ -636,7 +647,12 @@ fn vsnprintf(
     };
 
     let output: Vec<u8> = middle.iter().copied().chain(b"\0".iter().copied()).collect();
-    env.mem.copy_to_guest(dest.cast(), &output).unwrap();
+    if !env.mem.is_valid_guest_range(dest.cast(), output.len() as GuestUSize)
+        || env.mem.copy_to_guest(dest.cast(), &output).is_none()
+    {
+        set_errno(env, EFAULT);
+        return -1;
+    }
 
     res.len().try_into().unwrap()
 }
