@@ -742,12 +742,14 @@ fn wcstombs(
     }
     let mut bytes = Vec::new();
     let mut offset: GuestUSize = 0;
+    let mut terminated = false;
     loop {
         let Some(ch) = env.mem.try_read(pwcs + offset) else {
             set_errno(env, EFAULT);
             return GuestUSize::MAX;
         };
         if ch == 0 {
+            terminated = true;
             break;
         }
         let Ok(byte) = u8::try_from(ch) else {
@@ -763,6 +765,9 @@ fn wcstombs(
             return GuestUSize::MAX;
         }
         bytes.push(byte);
+        if GuestUSize::try_from(bytes.len()).ok() == Some(n) {
+            break;
+        }
         let Some(next) = offset.checked_add(1) else {
             set_errno(env, EOVERFLOW);
             return GuestUSize::MAX;
@@ -773,8 +778,8 @@ fn wcstombs(
         set_errno(env, EOVERFLOW);
         return GuestUSize::MAX;
     };
-    let written = len.min(n);
-    let Some(required) = written.checked_add(if written < n { 1 } else { 0 }) else {
+    let written = len;
+    let Some(required) = written.checked_add(if terminated { 1 } else { 0 }) else {
         set_errno(env, EOVERFLOW);
         return GuestUSize::MAX;
     };
@@ -786,7 +791,7 @@ fn wcstombs(
         set_errno(env, EFAULT);
         return GuestUSize::MAX;
     }
-    if written < n && env.mem.try_write((s + written).cast_mut(), b'\\0').is_none() {
+    if terminated && env.mem.try_write((s + written).cast_mut(), b'\\0').is_none() {
         set_errno(env, EFAULT);
         return GuestUSize::MAX;
     }
