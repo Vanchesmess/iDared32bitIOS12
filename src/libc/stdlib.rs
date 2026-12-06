@@ -562,23 +562,23 @@ fn strtoull(
 }
 
 fn strtol(env: &mut Environment, str: ConstPtr<u8>, endptr: MutPtr<MutPtr<u8>>, base: i32) -> i32 {
-    // TODO: handle errno properly
     set_errno(env, 0);
-
-    match strtol_inner(env, str, base as u32) {
-        Ok((res, len)) => {
-            if !endptr.is_null() {
-                env.mem.write(endptr, (str + len).cast_mut());
-            }
-            res
-        }
-        Err(_) => {
-            if !endptr.is_null() {
-                env.mem.write(endptr, str.cast_mut());
-            }
-            0
-        }
+    if env.mem.try_cstr_at_owned(str).is_none()
+        || (!endptr.is_null()
+            && !env.mem.is_valid_guest_range(endptr.cast_const().cast_void(), crate::mem::guest_size_of::<MutPtr<u8>>()))
+    {
+        set_errno(env, EFAULT);
+        return 0;
     }
+    let (result, consumed) = match strtol_inner(env, str, base as u32) {
+        Ok((value, length)) => (value, length),
+        Err(_) => (0, 0),
+    };
+    if !endptr.is_null() && env.mem.try_write(endptr, (str + consumed).cast_mut()).is_none() {
+        set_errno(env, EFAULT);
+        return 0;
+    }
+    result
 }
 
 fn strtoll(env: &mut Environment, str: ConstPtr<u8>, endptr: MutPtr<MutPtr<u8>>, base: i32) -> i64 {
@@ -689,21 +689,43 @@ pub fn mbstowcs(
     s: ConstPtr<u8>,
     n: GuestUSize,
 ) -> GuestUSize {
-    // TODO: handle errno properly
     set_errno(env, 0);
-
-    // TODO: support other locales
-    let ctype_locale = setlocale(env, LC_CTYPE, Ptr::null());
-    assert_eq!(env.mem.read(ctype_locale), b'C');
-
-    let size = strlen(env, s);
-    let to_write = size.min(n);
-    for i in 0..to_write {
-        let c = env.mem.read(s + i);
-        env.mem.write(pwcs + i, c as wchar_t);
-    }
-    if to_write < n {
-        env.mem.write(pwcs + to_write, wchar_t::default());
+    let Some(source) = env.mem.try_cstr_at_owned(s) else {
+        set_errno(env, EFAULT);
+        return GuestUSize::MAX;
+    };
+    let Ok(source_len) = GuestUSize::try_from(source.len()) else {
+        set_errno(env, EOVERFLOW);
+        return GuestUSize::MAX;
+    };
+    let to_write = source_len.min(n);
+    if to_write > 0 || to_write < n {
+        if pwcs.is_null() {
+            set_errno(env, EFAULT);
+            return GuestUSize::MAX;
+        }
+        let Some(units) = to_write.checked_add(if to_write < n { 1 } else { 0 }) else {
+            set_errno(env, EOVERFLOW);
+            return GuestUSize::MAX;
+        };
+        let Some(bytes) = units.checked_mul(crate::mem::guest_size_of::<wchar_t>()) else {
+            set_errno(env, EOVERFLOW);
+            return GuestUSize::MAX;
+        };
+        if !env.mem.is_valid_guest_range(pwcs.cast_const().cast_void(), bytes) {
+            set_errno(env, EFAULT);
+            return GuestUSize::MAX;
+        }
+        for (i, byte) in source.iter().take(to_write as usize).enumerate() {
+            if env.mem.try_write(pwcs + i as GuestUSize, *byte as wchar_t).is_none() {
+                set_errno(env, EFAULT);
+                return GuestUSize::MAX;
+            }
+        }
+        if to_write < n && env.mem.try_write(pwcs + to_write, wchar_t::default()).is_none() {
+            set_errno(env, EFAULT);
+            return GuestUSize::MAX;
+        }
     }
     to_write
 }
