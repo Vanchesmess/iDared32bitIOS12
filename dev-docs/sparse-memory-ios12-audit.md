@@ -577,3 +577,27 @@ validation has been performed.
 
 - `libc/sys/mount.rs`: `statfs` path validation and diagnostics now use
   owned UTF-8 guest strings.
+
+### OpenAL host-pointer isolation
+
+`frameworks/openal.rs` no longer passes guest-backed host pointers to
+OpenAL for the reviewed paths:
+
+- Device/procedure/enum/extension names and diagnostic strings use owned
+  guest C-string copies.
+- `alcCreateContext` stages the NULL-terminated attribute list in a
+  host-owned `ALCint` vector for the duration of context creation.
+- `alBufferData` stages sample bytes into a host-owned vector whose lifetime
+  covers the host OpenAL call.
+- Listener/source scalar outputs use local host values and explicit guest
+  writes. Vector inputs/outputs, source and buffer ID arrays, and queue
+  operations use typed host-owned vectors with explicit copy-in/copyback.
+- Listener vector lengths are parameter-aware (including six-value
+  orientation); source vector lengths are parameter-aware for position,
+  velocity, and direction.
+
+A source scan of `frameworks/openal.rs` now finds no direct `ptr_at`,
+`ptr_at_mut`, `bytes_at`, `bytes_at_mut`, or borrowed `cstr_at_utf8` calls.
+This remains uncompiled and untested; verify audio initialization, source
+generation/deletion, listener/source properties, queue/unqueue, and buffer
+uploads on device before considering the bridge validated.
