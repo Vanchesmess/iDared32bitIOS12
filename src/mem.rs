@@ -710,11 +710,9 @@ impl Mem {
         size: GuestUSize,
     ) -> MutVoidPtr {
         let (vm, heap) = self.allocators_mut(heap);
-        let alloc = match heap.alloc(vm, size) {
-            None => {
-                panic!("Could not find large enough chunk to allocate {size:#x} bytes")
-            }
-            Some(alloc) => alloc,
+        let Some(alloc) = heap.alloc(vm, size) else {
+            log!("Allocation failed: could not allocate {size:#x} guest bytes.");
+            return MutVoidPtr::null();
         };
         let ptr = Ptr::from_bits(alloc.base);
 
@@ -747,17 +745,18 @@ impl Mem {
     /// Allocate `size` bytes initialized to 0.
     pub fn calloc(&mut self, size: GuestUSize) -> MutVoidPtr {
         let ptr = self.alloc(size);
+        if ptr.is_null() {
+            return ptr;
+        }
         self.fill_guest(ptr.cast(), size, 0).unwrap();
         ptr
     }
 
     pub fn valloc(&mut self, size: GuestUSize) -> MutVoidPtr {
         let (vm, heap) = self.allocators_mut(None);
-        let alloc = match heap.valloc(vm, size) {
-            None => {
-                panic!("Could not find large enough chunk to vallocate {size:#x} bytes")
-            }
-            Some(alloc) => alloc,
+        let Some(alloc) = heap.valloc(vm, size) else {
+            log!("Vallocation failed: could not allocate {size:#x} guest bytes.");
+            return MutVoidPtr::null();
         };
         assert!(alloc.base.is_multiple_of(PAGE_SIZE));
         let alloc_size = alloc.size.get();
@@ -810,6 +809,9 @@ impl Mem {
             return old_ptr;
         }
         let new_ptr = self.alloc_in_heap(heap.as_deref_mut(), size);
+        if new_ptr.is_null() {
+            return MutVoidPtr::null();
+        }
         self.memmove(new_ptr, old_ptr.cast_const(), old_size);
         self.free_in_heap(heap, old_ptr);
         new_ptr
