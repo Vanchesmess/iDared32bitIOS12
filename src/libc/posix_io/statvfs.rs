@@ -8,7 +8,7 @@
 use crate::dyld::{export_c_func, FunctionExports};
 use crate::libc::errno::set_errno;
 use crate::libc::sys::mount::statfs_inner;
-use crate::mem::{ConstPtr, MutPtr, SafeRead};
+use crate::mem::{ConstPtr, MutPtr, SafeRead, SafeWrite};
 use crate::Environment;
 
 #[allow(non_camel_case_types)]
@@ -36,6 +36,7 @@ pub struct statvfs {
     f_namemax: u32,
 }
 unsafe impl SafeRead for statvfs {}
+unsafe impl SafeWrite for statvfs {}
 
 fn statvfs(env: &mut Environment, path: ConstPtr<u8>, buf: MutPtr<statvfs>) -> i32 {
     // TODO: handle errno properly
@@ -84,3 +85,14 @@ fn statvfs(env: &mut Environment, path: ConstPtr<u8>, buf: MutPtr<statvfs>) -> i
 }
 
 pub const FUNCTIONS: FunctionExports = &[export_c_func!(statvfs(_, _))];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_statvfs_record_is_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<statvfs>();
+    }
+}
