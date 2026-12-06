@@ -618,3 +618,6 @@ Follow-up scans of these four AudioToolbox files found no direct legacy
 slice/pointer accessor calls. AudioToolbox queueing, compressed codecs,
 callback file reads, and actual iOS audio playback still require compile and
 device validation.
+
+- `avfoundation/av_audio_player.rs`: `AVAudioPlayer initWithData:` now
+  stages NSData contents into an owned byte vector before audio-file parsing.
