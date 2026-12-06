@@ -274,10 +274,10 @@ enum MemoryBacking {
 
 impl Drop for Mem {
     fn drop(&mut self) {
-        if let MemoryBacking::Contiguous(bytes) = self.backing {
+        if let MemoryBacking::Contiguous(bytes) = &self.backing {
             unsafe {
                 crate::mem::host::free_memory(
-                    bytes.cast(),
+                    (*bytes).cast(),
                     std::mem::size_of::<Bytes>() + HOST_SLACK_SIZE,
                 )
                 .unwrap();
@@ -365,8 +365,8 @@ impl Mem {
     /// of [Mem]. You must not use it while a `&mut` is held on some region of
     /// guest memory.
     pub unsafe fn direct_memory_access_ptr(&mut self) -> *mut std::ffi::c_void {
-        match self.backing {
-            MemoryBacking::Contiguous(bytes) => bytes.cast(),
+        match &self.backing {
+            MemoryBacking::Contiguous(bytes) => (*bytes).cast(),
             MemoryBacking::Sparse(_) => {
                 panic!("Direct host pointer access is unavailable for sparse guest memory")
             }
@@ -374,16 +374,16 @@ impl Mem {
     }
 
     fn bytes(&self) -> &Bytes {
-        match self.backing {
-            MemoryBacking::Contiguous(bytes) => unsafe { &*bytes },
+        match &self.backing {
+            MemoryBacking::Contiguous(bytes) => unsafe { &**bytes },
             MemoryBacking::Sparse(_) => {
                 panic!("Contiguous guest slice requested from sparse guest memory")
             }
         }
     }
     fn bytes_mut(&mut self) -> &mut Bytes {
-        match self.backing {
-            MemoryBacking::Contiguous(bytes) => unsafe { &mut *bytes },
+        match &mut self.backing {
+            MemoryBacking::Contiguous(bytes) => unsafe { &mut **bytes },
             MemoryBacking::Sparse(_) => {
                 panic!("Contiguous mutable guest slice requested from sparse guest memory")
             }
@@ -420,10 +420,10 @@ impl Mem {
             return None;
         }
         match &self.backing {
-            MemoryBacking::Contiguous(_) => {
+            MemoryBacking::Contiguous(bytes) => {
                 let start = addr.to_bits() as usize;
                 let end = start.checked_add(dest.len())?;
-                let source = self.bytes().get(start..end)?;
+                let source = unsafe { &**bytes }.get(start..end)?;
                 dest.copy_from_slice(source);
                 Some(())
             }
@@ -440,10 +440,10 @@ impl Mem {
             return None;
         }
         match &mut self.backing {
-            MemoryBacking::Contiguous(_) => {
+            MemoryBacking::Contiguous(bytes) => {
                 let start = addr.to_bits() as usize;
                 let end = start.checked_add(source.len())?;
-                let dest = self.bytes_mut().get_mut(start..end)?;
+                let dest = unsafe { &mut **bytes }.get_mut(start..end)?;
                 dest.copy_from_slice(source);
                 Some(())
             }
@@ -457,10 +457,10 @@ impl Mem {
             return None;
         }
         match &mut self.backing {
-            MemoryBacking::Contiguous(_) => {
+            MemoryBacking::Contiguous(bytes) => {
                 let start = addr.to_bits() as usize;
                 let end = start.checked_add(count as usize)?;
-                self.bytes_mut().get_mut(start..end)?.fill(value);
+                unsafe { &mut **bytes }.get_mut(start..end)?.fill(value);
                 Some(())
             }
             MemoryBacking::Sparse(store) => store.fill_guest(addr.to_bits(), count, value),
