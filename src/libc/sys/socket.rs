@@ -630,8 +630,10 @@ fn connect(
     let type_ = socket_host_object.type_;
     assert!(type_ == SOCK_STREAM);
 
-    assert_sockaddr_len(address_len);
-    let sockaddr_val = env.mem.read(address);
+    let Some(sockaddr_val) = read_sockaddr(env, address, address_len) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
     log_dbg!(
         "connect({:?} ({:?}), {})",
         address,
@@ -1363,8 +1365,12 @@ fn sendto(
         return -1;
     }
 
+    if length != 0 && !env.mem.is_valid_guest_range(buffer.cast_const().cast(), length) {
+        set_errno(env, EFAULT);
+        return -1;
+    }
     let mut guest_bytes = vec![0; length as usize];
-    if env.mem.copy_from_guest(buffer.cast_const().cast(), &mut guest_bytes).is_none() {
+    if length != 0 && env.mem.copy_from_guest(buffer.cast_const().cast(), &mut guest_bytes).is_none() {
         set_errno(env, EFAULT);
         return -1;
     }
