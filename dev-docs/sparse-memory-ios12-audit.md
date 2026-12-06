@@ -564,3 +564,10 @@ validation has been performed.
 - `cf_url.rs`: `CFURLCreateFromFileSystemRepresentation` now stages the
   bounded filesystem path buffer before locating its NUL terminator; the
   original guest pointer is still passed to NSString's copying initializer.
+
+### Objective-C runtime metadata strings
+
+- `objc/methods.rs`, `objc/properties.rs`, and `objc/classes.rs` now decode
+  Objective-C type encodings, class names, selector metadata, and property
+  names through owned UTF-8 guest-string copies. This removes another group
+  of borrowed C-string dependencies from runtime registration paths.
