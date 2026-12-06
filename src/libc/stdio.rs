@@ -241,7 +241,7 @@ fn fread(
 
         _ = &pushbacks[offset..].reverse();
         let to_copy: GuestUSize = to_copy.try_into().unwrap();
-        if env.mem.copy_to_guest(buffer.cast(), &pushbacks[offset..]).is_err() {
+        if env.mem.copy_to_guest(buffer.cast(), &pushbacks[offset..]).is_none() {
             set_errno(env, EFAULT);
             return 0;
         }
@@ -459,7 +459,7 @@ fn fwrite(
                 return 0;
             }
             buffer_bytes.resize(total_size as usize, 0);
-            if env.mem.copy_from_guest(buffer, &mut buffer_bytes).is_err() {
+            if env.mem.copy_from_guest(buffer, &mut buffer_bytes).is_none() {
                 set_errno(env, EFAULT);
                 return 0;
             }
@@ -475,7 +475,7 @@ fn fwrite(
                 return 0;
             }
             buffer_bytes.resize(total_size as usize, 0);
-            if env.mem.copy_from_guest(buffer, &mut buffer_bytes).is_err() {
+            if env.mem.copy_from_guest(buffer, &mut buffer_bytes).is_none() {
                 set_errno(env, EFAULT);
                 return 0;
             }
