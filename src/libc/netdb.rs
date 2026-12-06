@@ -8,7 +8,7 @@
 use crate::dyld::FunctionExports;
 use crate::export_c_func;
 use crate::libc::sys::socket::{sockaddr, AF_INET, SOCK_DGRAM, SOCK_STREAM};
-use crate::mem::{guest_size_of, ConstPtr, MutPtr, Ptr, SafeRead};
+use crate::mem::{guest_size_of, ConstPtr, MutPtr, Ptr, SafeRead, SafeWrite};
 use crate::Environment;
 
 const AI_PASSIVE: i32 = 0x1;
@@ -38,6 +38,7 @@ struct hostent {
     h_addr_list: MutPtr<MutPtr<u8>>,
 }
 unsafe impl SafeRead for hostent {}
+unsafe impl SafeWrite for hostent {}
 
 #[derive(Copy, Clone, Debug)]
 #[repr(C, packed)]
@@ -53,6 +54,7 @@ pub struct addrinfo {
     ai_next: MutPtr<addrinfo>,
 }
 unsafe impl SafeRead for addrinfo {}
+unsafe impl SafeWrite for addrinfo {}
 
 fn getaddrinfo(
     env: &mut Environment,
@@ -165,3 +167,16 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(gethostbyname(_)),
     export_c_func!(gethostent()),
 ];
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_name_service_records_are_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<hostent>();
+        assert_safe_write::<addrinfo>();
+        assert_eq!(std::mem::size_of::<addrinfo>(), 8 * 4);
+    }
+}
