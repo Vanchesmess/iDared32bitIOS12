@@ -7,7 +7,7 @@
 
 use crate::dyld::{export_c_func, FunctionExports};
 use crate::fs::GuestPath;
-use crate::libc::errno::{set_errno, EACCES, EINVAL, ENOENT, EROFS};
+use crate::libc::errno::{set_errno, EACCES, EFAULT, EINVAL, ENOENT, EROFS};
 use crate::libc::posix_io::{FileDescriptor, STDERR_FILENO, STDIN_FILENO, STDOUT_FILENO};
 use crate::mem::{ConstPtr, GuestISize, GuestUSize, MutPtr, PAGE_SIZE};
 use crate::Environment;
@@ -76,7 +76,10 @@ fn access(env: &mut Environment, path: ConstPtr<u8>, mode: i32) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let binding = env.mem.cstr_at_utf8_owned(path).unwrap();
+    let Ok(binding) = env.mem.cstr_at_utf8_owned(path) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
     let guest_path = GuestPath::new(&binding);
     let (exists, read, write, execute) = env.fs.access(guest_path);
     // TODO: support ORing
@@ -122,9 +125,11 @@ fn unlink(env: &mut Environment, path: ConstPtr<u8>) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    log_dbg!("unlink({:?} '{:?}')", path, env.mem.cstr_at_utf8_owned(path));
-
-    let path_str = env.mem.cstr_at_utf8_owned(path).unwrap();
+    let Ok(path_str) = env.mem.cstr_at_utf8_owned(path) else {
+        set_errno(env, EFAULT);
+        return -1;
+    };
+    log_dbg!("unlink({:?} '{:?}')", path, path_str);
     let guest_path = GuestPath::new(&path_str);
     match env.fs.remove(guest_path) {
         Ok(()) => 0,
@@ -142,13 +147,22 @@ fn unlink(env: &mut Environment, path: ConstPtr<u8>) -> i32 {
 fn gethostname(env: &mut Environment, name: MutPtr<u8>, namelen: GuestUSize) -> i32 {
     // TODO: define unique hostname once networking is supported
     let hostname = "touchHLE";
-    let len: GuestUSize = hostname.len().try_into().unwrap();
-    // TODO: check against HOST_NAME_MAX
-    assert!(namelen > len);
-    env.mem
-        .copy_to_guest(name.cast_void(), hostname.as_bytes())
-        .expect("gethostname destination is outside guest memory");
-    env.mem.write(name + len, b'\0');
+    let len: GuestUSize = hostname.len() as GuestUSize;
+    let required = len + 1;
+    if namelen < required {
+        set_errno(env, EINVAL);
+        return -1;
+    }
+    if name.is_null() || !env.mem.is_valid_guest_range(name.addr(), required) {
+        set_errno(env, EFAULT);
+        return -1;
+    }
+    if env.mem.copy_to_guest(name.cast_void(), hostname.as_bytes()).is_err()
+        || env.mem.try_write(name + len, b'\0').is_none()
+    {
+        set_errno(env, EFAULT);
+        return -1;
+    }
     0 // Success
 }
 
@@ -162,13 +176,7 @@ fn readlink(
     buf: MutPtr<u8>,
     buf_size: GuestISize,
 ) -> GuestISize {
-    log!(
-        "TODO: readlink({:?} '{}', {:?}, {}) -> -1",
-        path,
-        env.mem.cstr_at_utf8_owned(path).unwrap(),
-        buf,
-        buf_size,
-    );
+    log!("TODO: readlink({:?}, {:?}, {}) -> -1", path, buf, buf_size);
     // Current implementation of guest's file system doesn't
     // support symbolic links, so the call should unconditionally fail.
     set_errno(env, EINVAL);
