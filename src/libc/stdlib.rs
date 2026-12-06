@@ -1186,7 +1186,7 @@ where
         Ok(())
     }();
 
-    let s = std::str::from_utf8(&chars).unwrap();
+    let s = String::from_utf8_lossy(&chars);
     log_dbg!("atof_inner_generic('{}')", s);
     s.parse().map(|result| (result, whitespace_len + len))
 }
@@ -1364,7 +1364,7 @@ where
         Ok(())
     }();
 
-    let s = std::str::from_utf8(&chars).unwrap();
+    let Ok(s) = std::str::from_utf8(&chars) else { return Err(()); };
     log_dbg!("strtol_inner_generic('{}', {})", s, base);
 
     assert!((2..=36).contains(&base));
