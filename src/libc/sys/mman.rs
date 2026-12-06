@@ -10,7 +10,7 @@ use crate::environment::Environment;
 use crate::export_c_func;
 use crate::libc::errno::{get_errno, set_errno, EBADF, EFAULT, EIO, EINVAL, ENOMEM, ENOTSUP};
 use crate::libc::posix_io;
-use crate::libc::posix_io::{off_t, FileDescriptor, SEEK_SET};
+use crate::libc::posix_io::{off_t, FileDescriptor};
 use crate::mem::VMAllocError;
 use crate::mem::{ConstPtr, GuestUSize, MutVoidPtr, PAGE_SIZE, PAGE_SIZE_ALIGN_MASK};
 use std::collections::HashMap;
@@ -181,11 +181,19 @@ fn munmap(env: &mut Environment, addr: MutVoidPtr, len: GuestUSize) -> i32 {
         cursor = next;
     }
 
+    let affected_count = env
+        .libc_state
+        .mman
+        .mmap_allocations
+        .iter()
+        .filter(|(base, size)| {
+            let mapping_start = u64::from(base.to_bits());
+            let mapping_end = mapping_start + u64::from(**size);
+            mapping_start < end && start < mapping_end
+        })
+        .count();
     let mut affected: Vec<(MutVoidPtr, GuestUSize)> = Vec::new();
-    if affected
-        .try_reserve_exact(env.libc_state.mman.mmap_allocations.len())
-        .is_err()
-    {
+    if affected.try_reserve_exact(affected_count).is_err() {
         set_errno(env, ENOMEM);
         return -1;
     }
