@@ -1291,3 +1291,10 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - class_replaceMethod() now validates the class and method type-encoding string before mutation, checks strdup allocation failure, and handles vacant/occupied entries without unwrap or assert.
 - Replacing an existing implementation returns the previous IMP regardless of whether it is guest- or host-backed. The existing type encoding is retained for replacements, while the supplied encoding is stored for newly added methods.
 - Static source review only. Rust compilation, unit tests, Codemagic, and on-device runtime behavior have not been verified.
+
+## Follow-up: Objective-C method implementation trampoline failure
+
+- class_getMethodImplementation() no longer panics if creating the _objc_msgSend trampoline for a host-backed method fails.
+- It logs the defining class and returns a null IMP, matching the failure behavior already used by class_getInstanceMethod().
+- Successful host-method lookup and guest-method IMP handling are unchanged.
+- Static source review only; no Rust compilation, unit tests, Codemagic build, or iPad runtime test was performed.

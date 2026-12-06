@@ -1469,16 +1469,22 @@ pub(super) fn class_getMethodImplementation(env: &mut Environment, cls: Class, n
                     IMP::Guest(imp) => IMP::Guest(*imp),
                     // Host implementations are reached through objc_msgSend,
                     // which performs the normal dispatch and ABI forwarding.
-                    IMP::Host(_) => IMP::Guest(
-                        env.dyld
-                            .create_proc_address(&mut env.mem, &mut env.cpu, "_objc_msgSend")
-                            .unwrap_or_else(|_| {
-                                panic!(
-                                    "class_getMethodImplementation: could not create objc_msgSend trampoline for class {:?}",
+                    IMP::Host(_) => {
+                        match env.dyld.create_proc_address(
+                            &mut env.mem,
+                            &mut env.cpu,
+                            "_objc_msgSend",
+                        ) {
+                            Ok(imp) => IMP::Guest(imp),
+                            Err(_) => {
+                                log!(
+                                    "class_getMethodImplementation: unable to create objc_msgSend trampoline for {:?}; returning NULL",
                                     class
-                                )
-                            }),
-                    ),
+                                );
+                                return IMP::guest_null();
+                            }
+                        }
+                    },
                 };
             }
             class = superclass;
