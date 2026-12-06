@@ -187,19 +187,21 @@ pub unsafe trait SafeRead: Sized {
     /// Implementations must ensure the returned value is valid for `Self`.
     unsafe fn read_from_guest_bytes(bytes: *const u8) -> Self {
         let mut value = std::mem::MaybeUninit::<Self>::uninit();
-        std::ptr::copy_nonoverlapping(
-            bytes,
-            value.as_mut_ptr().cast::<u8>(),
-            std::mem::size_of::<Self>(),
-        );
-        value.assume_init()
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                bytes,
+                value.as_mut_ptr().cast::<u8>(),
+                std::mem::size_of::<Self>(),
+            );
+            value.assume_init()
+        }
     }
 }
 // Rust bool only permits the bit patterns 0 and 1. Guest memory is untrusted,
 // so normalize every non-zero guest byte instead of constructing an invalid bool.
 unsafe impl SafeRead for bool {
     unsafe fn read_from_guest_bytes(bytes: *const u8) -> Self {
-        bytes.read() != 0
+        unsafe { bytes.read() != 0 }
     }
 }
 unsafe impl SafeRead for i8 {}
