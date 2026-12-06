@@ -340,21 +340,6 @@ impl Mem {
         self.null_segment_size
     }
 
-    /// Get a pointer to the full 4 GiB mapping for legacy contiguous-memory
-    /// integrations. Sparse backing cannot provide such a pointer.
-    ///
-    /// Safety: You must ensure that this pointer does not outlive the instance
-    /// of [Mem]. You must not use it while a `&mut` is held on some region of
-    /// guest memory.
-    pub unsafe fn direct_memory_access_ptr(&mut self) -> *mut std::ffi::c_void {
-        match &self.backing {
-            MemoryBacking::Contiguous(bytes) => (*bytes).cast(),
-            MemoryBacking::Sparse(_) => {
-                panic!("Direct host pointer access is unavailable for sparse guest memory")
-            }
-        }
-    }
-
     fn bytes(&self) -> &Bytes {
         match &self.backing {
             MemoryBacking::Contiguous(bytes) => unsafe { &**bytes },
