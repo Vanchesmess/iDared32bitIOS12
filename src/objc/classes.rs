@@ -1571,6 +1571,10 @@ pub(super) fn class_copyMethodList(
         env.mem.free(list.cast());
         return Ptr::null();
     }
+    if !out_count.is_null() && env.mem.try_write(out_count, count_u32).is_none() {
+        env.mem.free(list.cast());
+        return Ptr::null();
+    }
     list
 }
 
