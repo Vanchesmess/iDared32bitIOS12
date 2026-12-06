@@ -1394,3 +1394,12 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - `objc_getClass()` now rejects invalid or non-UTF-8 guest class-name pointers without an unchecked C-string read.
 - `class_getSuperclass()` and `class_getInstanceSize()` now handle unknown and placeholder class objects without panicking.
 - Static source review only; compilation and runtime validation remain pending.
+
+
+## Objective-C meta-class and selector APIs
+
+- Added and exported `objc_getMetaClass()`, implemented through the existing class lookup and object-to-metaclass mapping.
+- Added and exported `sel_getUid()` as the selector-registration alias and `sel_isEqual()` as pointer-identity comparison for interned selectors.
+- `sel_registerName()` now uses fallible guest C-string decoding and a fallible selector-name allocation path; invalid names or allocation failures return NULL.
+- Added `ObjC::try_register_host_selector()`; the existing host registration wrapper now returns a null selector on allocation failure instead of publishing an invalid pointer.
+- Static source review only; compilation and runtime validation remain pending.

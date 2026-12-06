@@ -1162,6 +1162,11 @@ pub(super) fn objc_getClass(env: &mut Environment, name: ConstPtr<u8>) -> id {
         .unwrap_or_else(|| panic!("objc_getClass() for unimplemented class {name_str}"))
 }
 
+pub(super) fn objc_getMetaClass(env: &mut Environment, name: ConstPtr<u8>) -> Class {
+    let class = objc_getClass(env, name);
+    object_getClass(env, class)
+}
+
 pub(super) fn class_getName(env: &mut Environment, cls: Class) -> ConstPtr<u8> {
     if cls == nil {
         return Ptr::null();

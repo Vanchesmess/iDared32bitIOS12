@@ -53,6 +53,7 @@ use crate::mem::{ConstPtr, MutPtr};
 use classes::{
     class_copyMethodList, class_copyPropertyList, class_getClassMethod, class_getInstanceMethod,
     class_getInstanceSize, class_getName, class_isMetaClass, class_respondsToSelector,
+    objc_getMetaClass,
     class_getMethodImplementation, class_getProperty, class_getSuperclass, class_replaceMethod,
     objc_getClass, property_getAttributes, property_getName, ClassHostObject, FakeClass,
     UnimplementedClass,
@@ -66,7 +67,7 @@ use methods::{
 };
 use objects::{objc_object, object_getClass, HostObjectEntry};
 use properties::{ivar_list_t, objc_copyStruct, objc_getProperty, objc_setProperty};
-use selectors::{sel_getName, sel_registerName};
+use selectors::{sel_getName, sel_getUid, sel_isEqual, sel_registerName};
 use synchronization::{objc_sync_enter, objc_sync_exit};
 
 /// Typedef for `NSZone *`. This is a [fossil type] found in the signature of
@@ -246,6 +247,7 @@ const FUNCTIONS: FunctionExports = &[
     export_c_func!(objc_msgSend_stret(_, _, _)),
     export_c_func!(objc_msgSendSuper2(_, _)),
     export_c_func!(objc_getClass(_)),
+    export_c_func!(objc_getMetaClass(_)),
     export_c_func!(objc_getProperty(_, _, _, _)),
     export_c_func!(objc_setProperty(_, _, _, _, _, _)),
     export_c_func!(objc_copyStruct(_, _, _, _, _)),
@@ -253,5 +255,7 @@ const FUNCTIONS: FunctionExports = &[
     export_c_func!(objc_sync_exit(_)),
     export_c_func!(object_getClass(_)),
     export_c_func!(sel_getName(_)),
+    export_c_func!(sel_getUid(_)),
+    export_c_func!(sel_isEqual(_, _)),
     export_c_func!(sel_registerName(_)),
 ];

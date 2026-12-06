@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use super::ObjC;
 use crate::abi::{GuestArg, GuestRet};
 use crate::mach_o::MachO;
-use crate::mem::{ConstPtr, Mem, MutPtr, Ptr, SafeRead};
+use crate::mem::{ConstPtr, GuestUSize, Mem, MutPtr, Ptr, SafeRead};
 use crate::Environment;
 
 /// Create a string literal for a selector from Objective-C message syntax
@@ -88,13 +88,37 @@ impl ObjC {
     /// function will allocate a new C string, this function is not the most
     /// efficient route if there's already a constant string in the app binary.
     pub fn register_host_selector(&mut self, name: String, mem: &mut Mem) -> SEL {
-        if let Some(existing) = self.lookup_selector(&name) {
-            return existing;
-        }
+        self.try_register_host_selector(name, mem)
+            .unwrap_or_else(SEL::null)
+    }
 
-        let sel = SEL(mem.alloc_and_write_cstr(name.as_bytes()).cast_const());
-        self.selectors.insert(name, sel);
-        sel
+    /// Fallible variant used by guest-facing selector registration APIs.
+    pub(super) fn try_register_host_selector(
+        &mut self,
+        name: String,
+        mem: &mut Mem,
+    ) -> Option<SEL> {
+        if let Some(existing) = self.lookup_selector(&name) {
+            return Some(existing);
+        }
+        self.selectors.try_reserve(1).ok()?;
+        let allocation_size = name.len().checked_add(1)?;
+        let allocation_size = GuestUSize::try_from(allocation_size).ok()?;
+        let selector_name: MutPtr<u8> = mem.alloc(allocation_size).cast();
+        if selector_name.is_null() {
+            return None;
+        }
+        if mem.copy_to_guest(selector_name.cast(), name.as_bytes()).is_none()
+            || mem
+                .try_write(selector_name + name.len() as GuestUSize, 0)
+                .is_none()
+        {
+            mem.free(selector_name.cast());
+            return None;
+        }
+        let selector = SEL(selector_name.cast_const());
+        self.selectors.insert(name, selector);
+        Some(selector)
     }
 
     /// Register and deduplicate all the selectors of host classes.
@@ -291,12 +315,19 @@ pub(super) fn sel_getName(_env: &mut Environment, sel: SEL) -> ConstPtr<u8> {
 
 /// Standard Objective-C runtime function for selector registration.
 pub(super) fn sel_registerName(env: &mut Environment, name: ConstPtr<u8>) -> SEL {
-    let name = env.mem.cstr_at_utf8_owned(name).unwrap();
+    let Some(name) = env.mem.try_cstr_at_utf8_owned(name) else {
+        log!("sel_registerName: invalid selector name");
+        return SEL::null();
+    };
+    env.objc
+        .try_register_host_selector(name, &mut env.mem)
+        .unwrap_or_else(SEL::null)
+}
 
-    if let Some(existing) = env.objc.lookup_selector(&name) {
-        return existing;
-    }
+pub(super) fn sel_getUid(env: &mut Environment, name: ConstPtr<u8>) -> SEL {
+    sel_registerName(env, name)
+}
 
-    let name = name.to_string();
-    env.objc.register_host_selector(name, &mut env.mem)
+pub(super) fn sel_isEqual(_env: &Environment, first: SEL, second: SEL) -> bool {
+    first == second
 }
