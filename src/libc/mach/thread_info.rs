@@ -81,25 +81,38 @@ fn thread_info(
     thread_info_out: thread_info_t,
     thread_info_out_count: MutPtr<mach_msg_type_number_t>,
 ) -> kern_return_t {
-    if target_act == MACH_PORT_NULL || target_act == MACH_PORT_DEAD || thread_info_out_count.is_null() {
+    if target_act == MACH_PORT_NULL
+        || target_act == MACH_PORT_DEAD
+        || thread_info_out_count.is_null()
+        || !env.mem.is_valid_guest_range(
+            thread_info_out_count.cast_const().cast_void(),
+            guest_size_of::<mach_msg_type_number_t>(),
+        )
+    {
         return KERN_INVALID_ARGUMENT;
     }
     let Some(thread) = env.threads.get((target_act - 1) as usize) else {
         return KERN_INVALID_ARGUMENT;
     };
 
-    let out_size_available = env.mem.read(thread_info_out_count);
+    let Some(out_size_available) = env.mem.try_read(thread_info_out_count) else {
+        return KERN_INVALID_ARGUMENT;
+    };
 
     match flavor {
         THREAD_BASIC_INFO => {
             let out_size_expected =
                 guest_size_of::<thread_basic_info>() / guest_size_of::<integer_t>();
-            if thread_info_out.is_null() || out_size_expected > out_size_available {
+            if thread_info_out.is_null()
+                || out_size_expected > out_size_available
+                || !env.mem.is_valid_guest_range(
+                    thread_info_out.cast_const().cast_void(),
+                    guest_size_of::<thread_basic_info>(),
+                )
+            {
                 return KERN_INVALID_ARGUMENT;
             }
-            env.mem.write(
-                thread_info_out.cast(),
-                thread_basic_info {
+            let info = thread_basic_info {
                     user_time: time_value_t {
                         seconds: 0,
                         microseconds: 0,
@@ -138,27 +151,37 @@ fn thread_info(
                         _ => 0,
                     },
                     sleep_time: 0,
-                },
-            );
-            env.mem.write(thread_info_out_count, out_size_expected);
+                };
+            if env.mem.try_write(thread_info_out.cast(), info).is_none()
+                || env.mem.try_write(thread_info_out_count, out_size_expected).is_none()
+            {
+                return KERN_INVALID_ARGUMENT;
+            }
         }
         THREAD_SCHED_TIMESHARE_INFO => {
             let out_size_expected =
                 guest_size_of::<policy_timeshare_info>() / guest_size_of::<integer_t>();
-            if thread_info_out.is_null() || out_size_expected > out_size_available {
+            if thread_info_out.is_null()
+                || out_size_expected > out_size_available
+                || !env.mem.is_valid_guest_range(
+                    thread_info_out.cast_const().cast_void(),
+                    guest_size_of::<policy_timeshare_info>(),
+                )
+            {
                 return KERN_INVALID_ARGUMENT;
             }
-            env.mem.write(
-                thread_info_out.cast(),
-                policy_timeshare_info {
+            let info = policy_timeshare_info {
                     max_priority: 0,
                     base_priority: 0,
                     cur_priority: 0,
                     depressed: 0,
                     depress_priority: 0,
-                },
-            );
-            env.mem.write(thread_info_out_count, out_size_expected);
+                };
+            if env.mem.try_write(thread_info_out.cast(), info).is_none()
+                || env.mem.try_write(thread_info_out_count, out_size_expected).is_none()
+            {
+                return KERN_INVALID_ARGUMENT;
+            }
         }
         _ => return KERN_INVALID_ARGUMENT,
     }
@@ -172,12 +195,24 @@ type thread_policy_t = MutPtr<integer_t>;
 
 // This is actually from the thread policy file.
 fn thread_policy_set(
-    _env: &mut Environment,
+    env: &mut Environment,
     thread: thread_t,
     flavor: thread_policy_flavor_t,
     policy_info: thread_policy_t,
     count: mach_msg_type_number_t,
 ) -> kern_return_t {
+    if thread == MACH_PORT_NULL
+        || thread == MACH_PORT_DEAD
+        || env.threads.get((thread - 1) as usize).is_none()
+        || policy_info.is_null()
+        || count == 0
+        || !env.mem.is_valid_guest_range(
+            policy_info.cast_const().cast_void(),
+            count.saturating_mul(guest_size_of::<integer_t>()),
+        )
+    {
+        return KERN_INVALID_ARGUMENT;
+    }
     log!(
         "TODO: thread_policy_set({}, {}, {:?}, {}) (ignored)",
         thread,
