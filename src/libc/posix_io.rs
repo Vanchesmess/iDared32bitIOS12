@@ -834,7 +834,10 @@ fn fcntl(
         }
         F_GETLK => {
             let lock_ptr: MutPtr<flock> = args.start().next(env);
-            let mut lock = env.mem.read(lock_ptr);
+            let Some(mut lock) = env.mem.try_read(lock_ptr) else {
+                set_errno(env, EFAULT);
+                return -1;
+            };
 
             if let Err(error_code) = validate_lock(env, fd, &lock) {
                 set_errno(env, error_code);
@@ -851,11 +854,17 @@ fn fcntl(
                 lock
             );
             lock.lock_type = F_UNLCK;
-            env.mem.write(lock_ptr, lock);
+            if env.mem.try_write(lock_ptr, lock).is_none() {
+                set_errno(env, EFAULT);
+                return -1;
+            }
         }
         F_SETLK => {
             let lock_ptr: MutPtr<flock> = args.start().next(env);
-            let lock = env.mem.read(lock_ptr);
+            let Some(lock) = env.mem.try_read(lock_ptr) else {
+                set_errno(env, EFAULT);
+                return -1;
+            };
 
             if let Err(error_code) = validate_lock(env, fd, &lock) {
                 set_errno(env, error_code);
