@@ -9,7 +9,7 @@ use crate::abi::{DotDotDot, VaList};
 use crate::dyld::{export_c_func, FunctionExports};
 use crate::frameworks::foundation::{ns_string, unichar};
 use crate::libc::clocale::{setlocale, LC_CTYPE};
-use crate::libc::errno::set_errno;
+use crate::libc::errno::{set_errno, EFAULT};
 use crate::libc::posix_io::{STDERR_FILENO, STDIN_FILENO, STDOUT_FILENO};
 use crate::libc::stdio::{fwrite, getc, ungetc, EOF, FILE};
 use crate::libc::stdlib::{atof_inner_generic, str_to_int_inner_generic};
@@ -563,6 +563,15 @@ fn vasprintf(
     format: ConstPtr<u8>,
     arg: VaList,
 ) -> i32 {
+    if ret.is_null()
+        || !env.mem.is_valid_guest_range(
+            ret.cast_const().cast_void(),
+            guest_size_of::<MutPtr<u8>>(),
+        )
+    {
+        set_errno(env, EFAULT);
+        return -1;
+    }
     log_dbg!(
         "vasprintf({:?}, {:?} ({:?}), ...)",
         ret,
