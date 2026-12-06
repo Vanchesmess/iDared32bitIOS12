@@ -9,6 +9,15 @@
 
 #include "wrapper.h"
 
+/* ARMReset prefetches before the first run, so install a harmless readable
+ * placeholder. Real instruction fetches use the callbacks installed below. */
+static const uint32_t fetch_placeholder[2];
+
+static void set_placeholder_fetch_region(struct ARMCore *cpu) {
+  cpu->memory.activeRegion = fetch_placeholder;
+  cpu->memory.activeMask = 0;
+}
+
 /* mGBA needs a readable instruction-fetch region during reset. Guest
  * instruction fetch itself is routed through touchHLE's memory callbacks. */
 static void halt(struct ARMCore *cpu, int32_t result) {
