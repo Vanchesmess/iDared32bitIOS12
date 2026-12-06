@@ -231,7 +231,7 @@ pub fn lookup_imp_for_class(
                 .objc
                 .get_host_object(orig_class)
                 .unwrap_or_else(|| panic!(
-                    "Objective-C lookup reached the end of the superclass chain for selector {:?},                      but original class {:?} has no registered host object.",
+                    "Objective-C lookup ended for selector {:?}; original class {:?} has no registered host object.",
                     selector, orig_class
                 ));
             let Some(class_info) = class_host_object
@@ -239,7 +239,7 @@ pub fn lookup_imp_for_class(
                 .downcast_ref::<super::ClassHostObject>()
             else {
                 panic!(
-                    "Objective-C lookup reached the end of the superclass chain for selector {:?},                      but original class {:?} is not a registered class object.",
+                    "Objective-C lookup ended for selector {:?}; original class {:?} is not a registered class object.",
                     selector, orig_class
                 );
             };
