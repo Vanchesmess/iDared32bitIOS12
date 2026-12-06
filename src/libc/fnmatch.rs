@@ -7,6 +7,7 @@
 //! Match a filename or pathname against a shell-style pattern.
 
 use crate::dyld::{export_c_func, FunctionExports};
+use crate::libc::errno::{set_errno, EFAULT, EINVAL};
 use crate::mem::ConstPtr;
 use crate::Environment;
 use std::collections::HashMap;
@@ -55,24 +56,29 @@ pub(super) fn fnmatch(
     string: ConstPtr<u8>,
     flags: i32,
 ) -> i32 {
-    let pattern_str = env.mem.cstr_at_utf8_owned(pattern).unwrap();
-    log_dbg!(
-        "fnmatch({}, {:?}, {})",
-        pattern_str,
-        env.mem.cstr_at_utf8_owned(string),
-        flags
-    );
-
-    assert!(!pattern_str.contains('\\')); // TODO
-    assert!(!pattern_str.contains('?') && !pattern_str.contains('[')); // TODO
-
-    assert_eq!(flags, 0); // TODO
-    let a = env.mem.cstr_at_owned(string);
-    let b = env.mem.cstr_at_owned(pattern);
-
-    let mut mem = HashMap::new();
-    if fnmatch_inner(&a, a.len(), &b, b.len(), &mut mem) {
-        0 // there is a match
+    set_errno(env, 0);
+    let Some(pattern_str) = env.mem.try_cstr_at_utf8_owned(pattern) else {
+        set_errno(env, EFAULT);
+        return FNM_NOMATCH;
+    };
+    let Some(string_bytes) = env.mem.try_cstr_at_owned(string) else {
+        set_errno(env, EFAULT);
+        return FNM_NOMATCH;
+    };
+    if pattern_str.contains('\\') || pattern_str.contains('?') || pattern_str.contains('[') || flags != 0 {
+        set_errno(env, EINVAL);
+        return FNM_NOMATCH;
+    }
+    let pattern_bytes = pattern_str.as_bytes();
+    let mut memo = HashMap::new();
+    if fnmatch_inner(
+        &string_bytes,
+        string_bytes.len(),
+        pattern_bytes,
+        pattern_bytes.len(),
+        &mut memo,
+    ) {
+        0
     } else {
         FNM_NOMATCH
     }
