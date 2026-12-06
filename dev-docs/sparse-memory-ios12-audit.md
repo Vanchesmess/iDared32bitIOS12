@@ -560,3 +560,7 @@ validation has been performed.
 - `ns_invocation.rs`, `ns_method_signature.rs`, and `ns_object.rs`:
   Objective-C method type encodings used by invocation/signature setup and
   diagnostics are now copied into owned UTF-8 strings.
+
+- `cf_url.rs`: `CFURLCreateFromFileSystemRepresentation` now stages the
+  bounded filesystem path buffer before locating its NUL terminator; the
+  original guest pointer is still passed to NSString's copying initializer.
