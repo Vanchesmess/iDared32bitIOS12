@@ -10,7 +10,7 @@ use crate::dyld::{export_c_func, FunctionExports};
 use crate::frameworks::core_foundation::{CFOptionFlags, CFTypeRef};
 use crate::frameworks::foundation::NSTimeInterval;
 use crate::libc::time::{time_t, timestamp_to_calendar_date};
-use crate::mem::SafeRead;
+use crate::mem::{SafeRead, SafeWrite};
 use crate::objc::nil;
 use crate::{impl_GuestRet_for_large_struct, Environment};
 use std::ops::Add;
@@ -38,6 +38,7 @@ pub struct CFGregorianDate {
     pub seconds: f64, // double
 }
 unsafe impl SafeRead for CFGregorianDate {}
+unsafe impl SafeWrite for CFGregorianDate {}
 impl_GuestRet_for_large_struct!(CFGregorianDate);
 impl GuestArg for CFGregorianDate {
     // The year, then month, day, hours and minutes in one word, then seconds.
@@ -73,6 +74,7 @@ pub struct CFGregorianUnits {
     pub seconds: f64, // double
 }
 unsafe impl SafeRead for CFGregorianUnits {}
+unsafe impl SafeWrite for CFGregorianUnits {}
 impl_GuestRet_for_large_struct!(CFGregorianUnits);
 impl GuestArg for CFGregorianUnits {
     const REG_COUNT: usize = 7;
@@ -421,5 +423,17 @@ mod tests {
         // Each result added back gives the first time.
         let (at1, at2) = (at(2057, 3, 1) + 0.25, at(2004, 2, 29));
         assert_eq!(add_gregorian_units(at2, diff(at1, at2, all)), at1);
+    }
+}
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::*;
+
+    #[test]
+    fn packed_cf_calendar_records_are_safe_to_write() {
+        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<CFGregorianDate>();
+        assert_safe_write::<CFGregorianUnits>();
     }
 }
