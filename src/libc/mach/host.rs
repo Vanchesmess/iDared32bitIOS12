@@ -67,10 +67,14 @@ fn host_page_size(
     host: host_t,
     out_page_size: MutPtr<vm_size_t>,
 ) -> kern_return_t {
-    if host != MACH_HOST_SELF || out_page_size.is_null() {
+    if host != MACH_HOST_SELF
+        || !env.mem.is_valid_guest_range(out_page_size.cast(), guest_size_of::<vm_size_t>())
+    {
         return KERN_INVALID_ARGUMENT;
     }
-    env.mem.write(out_page_size, PAGE_SIZE);
+    if env.mem.try_write(out_page_size, PAGE_SIZE).is_none() {
+        return KERN_INVALID_ARGUMENT;
+    }
     KERN_SUCCESS
 }
 
@@ -84,11 +88,20 @@ fn host_statistics(
     if host != MACH_HOST_SELF
         || flavor != HOST_VM_INFO
         || host_info_out.is_null()
-        || host_info_out_count.is_null()
+        || !env.mem.is_valid_guest_range(
+            host_info_out.cast(),
+            guest_size_of::<vm_statistics>(),
+        )
+        || !env.mem.is_valid_guest_range(
+            host_info_out_count.cast(),
+            guest_size_of::<mach_msg_type_number_t>(),
+        )
     {
         return KERN_INVALID_ARGUMENT;
     }
-    let out_size_available = env.mem.read(host_info_out_count);
+    let Some(out_size_available) = env.mem.try_read(host_info_out_count) else {
+        return KERN_INVALID_ARGUMENT;
+    };
     let out_size_expected = guest_size_of::<vm_statistics>() / guest_size_of::<natural_t>();
     if out_size_expected > out_size_available {
         return KERN_INVALID_ARGUMENT;
@@ -102,9 +115,7 @@ fn host_statistics(
     // it can fit. A larger free count value means more allocations, making the
     // startup time longer.
     // TODO: approximate size of current memory allocations and return them?
-    env.mem.write(
-        host_info_out.cast(),
-        vm_statistics {
+    let statistics = vm_statistics {
             free_count: FREE_COUNT,
             active_count: ACTIVE_COUNT,
             inactive_count: INACTIVE_COUNT,
@@ -120,8 +131,10 @@ fn host_statistics(
             purgeable_count: 0,
             purges: 0,
             speculative_count: 0,
-        },
-    );
+        };
+    if env.mem.try_write(host_info_out.cast(), statistics).is_none() {
+        return KERN_INVALID_ARGUMENT;
+    }
     KERN_SUCCESS
 }
 
