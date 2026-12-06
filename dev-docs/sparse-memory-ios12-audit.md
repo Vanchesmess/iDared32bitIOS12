@@ -1083,3 +1083,18 @@ This is a targeted source audit, not a whole-libc proof. Some internal libc rout
 - `readlink` logging no longer dereferences the guest path for a function that is currently an unconditional unsupported-operation stub.
 
 Remaining work: `stdio` still has multiple FILE-pointer, stream-state, buffer-range, and checked-size paths that need a dedicated pass. These changes have not been compiled or run in Codemagic or on-device.
+
+
+## Follow-up: stdio and guest C-string hardening
+
+- Added `Mem::try_cstr_at_owned` and `try_cstr_at_utf8_owned`. They read guest C strings in bounded chunks and return `None` for invalid guest ranges, unterminated address-space tails, invalid UTF-8 (for the UTF-8 variant), or host allocation failure instead of panicking.
+- `open_direct` now uses the fallible UTF-8 C-string reader and reports `EFAULT` for an invalid or non-UTF-8 path.
+- `stdio` FILE handles are checked against the guest memory range and stream registry before the primary stream operations proceed. Invalid handles return libc-style failure values and set `EFAULT`; cross-thread stream-lock conflicts no longer assert.
+- `fread` and `fwrite` use checked item-size multiplication and validate the full guest buffer range before I/O. Host buffers for stdout/stderr use fallible reservation, and invalid guest copies return errors rather than panicking.
+- `fgets` validates the destination extent and now reads at most `size - 1` bytes, preserving space for the NUL terminator.
+- `fopen`, `fputs`, `puts`, and `remove` use fallible guest C-string reads. Invalid fopen modes return `EINVAL` instead of panicking.
+- `fgetc` and `fputc` handle guest allocation failures; `ungetc` rejects invalid character values and failed seeks without assertions.
+- `fseek`, `fsetpos`, and `fgetpos` validate arguments and use fallible position-pointer access. `ftell` reports `EOVERFLOW` when the position cannot fit its return type.
+- `tmpfile` now handles guest filename/FILE allocation and initialization failures without assertions or unwraps; unlink failure is logged rather than panicking.
+
+Limitations: some stdio operations still rely on internal invariants after the shared FILE validation helper, and the opaque FILE ABI remains intentionally unchanged. This source pass has not been compiled, unit-tested, run through Codemagic, or exercised on the iPad.
