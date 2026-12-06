@@ -58,10 +58,7 @@ type VAddr = u32;
 // touchHLE_cpu_read/write_* functions being exported from Rust, but those are
 // in the main crate.
 extern "C" {
-    pub fn touchHLE_MgbaWrapper_new(
-        direct_memory_access_ptr: *mut std::ffi::c_void,
-        null_page_count: usize,
-    ) -> *mut touchHLE_MgbaWrapper;
+    pub fn touchHLE_MgbaWrapper_new() -> *mut touchHLE_MgbaWrapper;
     pub fn touchHLE_MgbaWrapper_delete(cpu: *mut touchHLE_MgbaWrapper);
     pub fn touchHLE_MgbaWrapper_regs_const(cpu: *const touchHLE_MgbaWrapper) -> *const u32;
     pub fn touchHLE_MgbaWrapper_regs_mut(cpu: *mut touchHLE_MgbaWrapper) -> *mut u32;
@@ -72,13 +69,6 @@ extern "C" {
     pub fn touchHLE_MgbaWrapper_last_undefined_opcode(cpu: *const touchHLE_MgbaWrapper) -> u32;
     /// The last CP15 access the core does not model, or zero, clearing it.
     pub fn touchHLE_MgbaWrapper_take_unknown_cp15(cpu: *mut touchHLE_MgbaWrapper) -> u32;
-    /// Points instruction fetch at the guest's memory. Must be called with a
-    /// valid mapping before the first `run_or_step`; see the comment in
-    /// `lib.c`.
-    pub fn touchHLE_MgbaWrapper_set_fetch_region(
-        cpu: *mut touchHLE_MgbaWrapper,
-        guest_memory_base: *mut std::ffi::c_void,
-    );
     /// Exchanges the core's state with `context`, leaving the old state
     /// there.
     pub fn touchHLE_MgbaWrapper_swap_context(
