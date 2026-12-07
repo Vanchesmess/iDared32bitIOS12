@@ -485,6 +485,30 @@ impl Dyld {
             // offset that should be applied to the external symbol's address.
             // It is often 0, but not always.
             let offset: u32 = mem.read(ptr_ptr).to_bits();
+
+            // Darwin's dyld_stub_binder is the resolver used by the original
+            // lazy-binding machinery. touchHLE/iDared rewrites every
+            // __symbol_stub entry in setup_lazy_linking() and resolves the
+            // corresponding __la_symbol_ptr itself on first call. Therefore
+            // a relocation for dyld_stub_binder is intentionally unused when
+            // it points into __la_symbol_ptr; leaving it unresolved is safe
+            // because the emulator replaces that slot before the stub jumps
+            // through it.
+            let is_lazy_symbol_pointer = bin
+                .get_section(SectionType::LazySymbolPointers)
+                .is_some_and(|section| {
+                    ptr_ptr.to_bits() >= section.addr
+                        && ptr_ptr.to_bits() < section.addr.saturating_add(section.size)
+                });
+            if name == "dyld_stub_binder" && is_lazy_symbol_pointer {
+                log_dbg!(
+                    "Ignoring dyld_stub_binder relocation in emulator-managed lazy pointer at {:#x} in {:?}",
+                    ptr_ptr.to_bits(),
+                    bin.name
+                );
+                continue;
+            }
+
             let target: ConstVoidPtr = if let Some(name) = name.strip_prefix("_OBJC_CLASS_$_") {
                 objc.link_class(name, /* is_metaclass: */ false, mem)
                     .cast()
