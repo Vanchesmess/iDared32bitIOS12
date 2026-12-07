@@ -868,6 +868,14 @@ pub fn from_vec(env: &mut Environment, objects: Vec<id>) -> id {
     array
 }
 
+/// Like [from_vec], but for CFArray instances created with NULL callbacks.
+/// The elements are opaque pointers and must not be retained or released.
+pub fn non_retaining_from_vec(env: &mut Environment, objects: Vec<id>) -> id {
+    let array: id = msg_class![env; _touchHLE_NSArray_non_retaining alloc];
+    env.objc.borrow_mut::<ArrayHostObject>(array).array = objects;
+    array
+}
+
 /// Shortcut for host code, roughly equivalent to
 /// `[[NSMutableArray alloc] initWithObjects:count]` but without copying.
 /// The elements should already be "retained by" the `Vec`.
