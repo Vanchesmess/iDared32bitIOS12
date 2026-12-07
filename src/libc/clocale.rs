@@ -24,6 +24,8 @@ pub const LC_MESSAGES: LocaleCategory = 6;
 #[derive(Default)]
 pub struct State {
     locale: std::collections::HashMap<LocaleCategory, MutPtr<u8>>,
+    /// Shared storage for Darwin's exported __mb_cur_max data symbol.
+    mb_cur_max: Option<MutPtr<i32>>,
 }
 
 pub fn setlocale(
@@ -55,7 +57,15 @@ pub fn setlocale(
 /// Darwin's libstdc++ imports this data symbol from libSystem. Expose a
 /// guest-side integer rather than leaving the external relocation as NULL.
 fn get_mb_cur_max(env: &mut Environment) -> ConstVoidPtr {
-    env.mem.alloc_and_write(1i32).cast().cast_const()
+    let value = match env.libc_state.clocale.mb_cur_max {
+        Some(value) => value,
+        None => {
+            let value = env.mem.alloc_and_write(1i32);
+            env.libc_state.clocale.mb_cur_max = Some(value);
+            value
+        }
+    };
+    value.cast().cast_const()
 }
 
 pub const CONSTANTS: ConstantExports = &[(
