@@ -128,6 +128,7 @@ pub struct CFDictionaryKeyCallBacks {
     pub hash: GuestFunction,      // CFHashCode (*hash)(const void *val)
 }
 unsafe impl SafeRead for CFDictionaryKeyCallBacks {}
+unsafe impl crate::mem::SafeWrite for CFDictionaryKeyCallBacks {}
 
 #[repr(C, packed)]
 pub struct CFDictionaryValueCallBacks {
@@ -138,6 +139,7 @@ pub struct CFDictionaryValueCallBacks {
     pub equal: GuestFunction,     // Boolean (*equal)(const void *val1, const void *val2)
 }
 unsafe impl SafeRead for CFDictionaryValueCallBacks {}
+unsafe impl crate::mem::SafeWrite for CFDictionaryValueCallBacks {}
 
 /// The choice of implementing CFDictionary as subclass
 /// of NSDictionary is not a hard truth but a reflection

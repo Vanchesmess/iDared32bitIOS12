@@ -187,6 +187,7 @@ pub struct NSRange {
     pub length: NSUInteger,
 }
 unsafe impl crate::mem::SafeRead for NSRange {}
+unsafe impl crate::mem::SafeWrite for NSRange {}
 crate::abi::impl_GuestRet_for_large_struct!(NSRange);
 impl crate::abi::GuestArg for NSRange {
     const REG_COUNT: usize = 2;

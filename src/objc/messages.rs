@@ -484,6 +484,7 @@ pub struct objc_super {
     pub class: Class,
 }
 unsafe impl SafeRead for objc_super {}
+unsafe impl crate::mem::SafeWrite for objc_super {}
 
 /// Variant of `objc_msgSend` for supercalls. See [objc_msgSend_inner].
 ///

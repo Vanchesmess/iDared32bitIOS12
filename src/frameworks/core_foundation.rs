@@ -86,7 +86,7 @@ use crate::abi::GuestArg;
 use crate::dyld::{ConstantExports, FunctionExports, HostConstant};
 use crate::environment::Environment;
 use crate::frameworks::foundation::ns_string::to_rust_string;
-use crate::mem::SafeRead;
+use crate::mem::{SafeRead, SafeWrite};
 use crate::objc::id;
 use crate::{export_c_func, impl_GuestRet_for_large_struct, msg};
 
@@ -100,6 +100,7 @@ pub struct CFRange {
 }
 
 unsafe impl SafeRead for CFRange {}
+unsafe impl SafeWrite for CFRange {}
 impl_GuestRet_for_large_struct!(CFRange);
 impl GuestArg for CFRange {
     const REG_COUNT: usize = 2;

@@ -29,6 +29,7 @@ pub struct NSFastEnumerationState {
     pub extra: [u32; 5],
 }
 unsafe impl SafeRead for NSFastEnumerationState {}
+unsafe impl crate::mem::SafeWrite for NSFastEnumerationState {}
 
 pub const CLASSES: ClassExports = objc_classes! {
 
