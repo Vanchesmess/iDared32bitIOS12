@@ -322,12 +322,42 @@ impl Mem {
     /// allocated lazily, avoiding a single 4 GiB virtual-memory reservation
     /// that is not available on some iOS devices.
     pub fn new() -> Mem {
+        let size = std::mem::size_of::<Bytes>() + HOST_SLACK_SIZE;
+        let backing = match unsafe { crate::mem::host::allocate_memory(size) } {
+            Ok(ptr) if ptr as usize & PAGE_SIZE_ALIGN_MASK as usize == 0 => {
+                MemoryBacking::Contiguous(ptr as *mut Bytes)
+            }
+            Ok(ptr) => {
+                // Do not leak a mapping if a host allocator ever returns an
+                // address that cannot preserve guest-page alignment.
+                let _ = unsafe { crate::mem::host::free_memory(ptr, size) };
+                log!("Host memory mapping was not guest-page aligned; using sparse guest memory");
+                MemoryBacking::Sparse(SparsePageStore::new())
+            }
+            Err(error) => {
+                log!("Could not reserve contiguous guest memory; using sparse guest memory: {error}");
+                MemoryBacking::Sparse(SparsePageStore::new())
+            }
+        };
+
         let vm_allocator = VMAllocator::new(0, Self::MAIN_THREAD_STACK_LOW_END);
 
         Mem {
-            backing: MemoryBacking::Sparse(SparsePageStore::new()),
+            backing,
             null_segment_size: 0,
             vm_allocator,
+            heap_allocator: None,
+            zero_memory_on_free: true,
+        }
+    }
+
+    /// Construct sparse-backed guest memory directly. The runtime uses this
+    /// backend automatically when a full contiguous mapping is unavailable.
+    fn new_sparse() -> Mem {
+        Mem {
+            backing: MemoryBacking::Sparse(SparsePageStore::new()),
+            null_segment_size: 0,
+            vm_allocator: VMAllocator::new(0, Self::MAIN_THREAD_STACK_LOW_END),
             heap_allocator: None,
             zero_memory_on_free: true,
         }
@@ -1138,14 +1168,16 @@ mod sparse_backing_tests {
     use super::*;
 
     #[test]
-    fn runtime_memory_uses_sparse_backing_without_a_contiguous_reservation() {
-        let memory = Mem::new();
-        assert!(matches!(&memory.backing, MemoryBacking::Sparse(_)));
+    fn runtime_memory_supports_guest_reads_and_writes() {
+        let mut memory = Mem::new();
+        let address = MutPtr::<u32>::from_bits(PAGE_SIZE * 4 + 12);
+        memory.write(address, 0x1234_abcd);
+        assert_eq!(memory.read(address.cast_const()), 0x1234_abcd);
     }
 
     #[test]
     fn fallible_borrowed_slice_accessors_do_not_panic_in_sparse_mode() {
-        let mut mem = Mem::new();
+        let mut mem = Mem::new_sparse();
         let address = ConstVoidPtr::from_bits(PAGE_SIZE * 2);
 
         assert!(mem.get_bytes_fallible(address, 4).is_none());
@@ -1154,7 +1186,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn sparse_mem_normalizes_noncanonical_guest_bool_values() {
-        let mut mem = Mem::new();
+        let mut mem = Mem::new_sparse();
         let ptr = MutPtr::<u8>::from_bits(0x1200);
         mem.copy_to_guest(ptr.cast_void(), &[0xff]).unwrap();
         assert!(mem.read(ptr.cast()));
@@ -1164,7 +1196,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn sparse_mem_reads_and_writes_unaligned_scalars_across_pages() {
-        let mut mem = Mem::new();
+        let mut mem = Mem::new_sparse();
         let ptr: MutPtr<u32> = Ptr::from_bits(PAGE_SIZE - 2);
 
         mem.write(ptr, 0x1234_abcd);
@@ -1177,7 +1209,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn sparse_mem_preserves_null_segment_checks() {
-        let mut mem = Mem::new();
+        let mut mem = Mem::new_sparse();
         mem.set_null_segment_size(PAGE_SIZE);
 
         assert!(mem
@@ -1193,7 +1225,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn fallible_typed_access_rejects_invalid_guest_ranges_without_panicking() {
-        let mut mem = Mem::new();
+        let mut mem = Mem::new_sparse();
         mem.set_null_segment_size(PAGE_SIZE);
 
         let null_page: MutPtr<u32> = Ptr::from_bits(PAGE_SIZE - 2);
@@ -1220,7 +1252,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn sparse_mem_c_strings_can_cross_page_boundaries() {
-        let mut mem = Mem::new();
+        let mut mem = Mem::new_sparse();
         let ptr: MutPtr<u8> = Ptr::from_bits(PAGE_SIZE - 2);
         mem.copy_to_guest(ptr.cast(), b"hello\0").unwrap();
 
@@ -1230,7 +1262,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn sparse_wide_strings_can_cross_page_boundaries() {
-        let mut mem = Mem::new();
+        let mut mem = Mem::new_sparse();
         let ptr: MutPtr<wchar_t> = Ptr::from_bits(PAGE_SIZE - 4);
         mem.write(ptr, 'A' as wchar_t);
         mem.write(ptr + 1, '🧭' as wchar_t);
@@ -1242,7 +1274,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn sparse_vm_reservations_and_free_preserve_zero_backing() {
-        let mut mem = Mem::new();
+        let mut mem = Mem::new_sparse();
         let reserved_base = PAGE_SIZE * 16;
         mem.reserve(reserved_base, PAGE_SIZE);
 
@@ -1282,7 +1314,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn sparse_allocation_helpers_write_guest_values_and_c_strings() {
-        let mut mem = Mem::new();
+        let mut mem = Mem::new_sparse();
 
         let value = mem.alloc_and_write(0x1234_abcd_u32);
         assert!(!value.is_null());
@@ -1295,7 +1327,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn allocation_helpers_return_null_when_guest_heap_is_exhausted() {
-        let mut mem = Mem::new();
+        let mut mem = Mem::new_sparse();
         mem.set_null_segment_size(Mem::MAIN_THREAD_STACK_LOW_END);
 
         assert!(mem.alloc_and_write(0x1234_u32).is_null());
@@ -1304,7 +1336,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn sparse_memmove_and_heap_zeroing_use_sparse_pages() {
-        let mut mem = Mem::new();
+        let mut mem = Mem::new_sparse();
         let source: MutVoidPtr = Ptr::from_bits(0x2000);
         mem.copy_to_guest(source, &[1, 2, 3, 4, 5, 6]).unwrap();
         mem.memmove(
