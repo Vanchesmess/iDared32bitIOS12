@@ -647,7 +647,7 @@ impl CGBitmapContextDrawer<'_> {
         }
         put_pixel(
             &self.bitmap_info,
-            self.pixels,
+            &mut self.pixels,
             coords,
             color,
             blend,

@@ -277,7 +277,7 @@ fn wcsftime(
         set_errno(env, ENOMEM);
         return 0;
     }
-    let result = strftime(env, c_output.cast_mut(), max_size, c_format.cast_const(), time_ptr);
+    let result = strftime(env, c_output, max_size, c_format.cast_const(), time_ptr);
     env.mem.free(c_format.cast());
     if result > 0 {
         let converted = mbstowcs(env, wcs, c_output.cast_const(), max_size);
