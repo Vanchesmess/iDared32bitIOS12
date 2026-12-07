@@ -247,7 +247,7 @@ pub fn printf_inner<const NS_LOG: bool, F: Fn(&Mem, GuestUSize) -> u8>(
                             let str = env.mem.cstr_at_utf8_owned(c_string).unwrap();
                             write!(&mut res, "{str:>pad_width$}").unwrap();
                         } else {
-                            res.extend_from_slice(env.mem.cstr_at_owned(c_string));
+                            res.extend_from_slice(&env.mem.cstr_at_owned(c_string));
                         }
                     } else {
                         assert!(precision.is_none());
