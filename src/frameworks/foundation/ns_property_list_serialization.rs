@@ -61,7 +61,7 @@ pub const CLASSES: ClassExports = objc_classes! {
           errorDescription:(MutPtr<id>)error_string { // NSString **
     let slice = ns_data::to_rust_slice(env, data);
 
-    if let Ok(root) = Value::from_reader_xml(Cursor::new(slice)) {
+    if let Ok(root) = Value::from_reader_xml(Cursor::new(&slice[..])) {
         assert!(root.as_array().is_some() || root.as_dictionary().is_some());
         if !format.is_null() {
             env.mem.write(format, NSPropertyListXMLFormat_v1_0);
@@ -70,7 +70,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         return autorelease(env, property_list)
     }
 
-    if let Ok(root) = Value::from_reader(Cursor::new(slice)) {
+    if let Ok(root) = Value::from_reader(Cursor::new(&slice[..])) {
         assert!(root.as_array().is_some() || root.as_dictionary().is_some());
         if !format.is_null() {
             env.mem.write(format, NSPropertyListBinaryFormat_v1_0);

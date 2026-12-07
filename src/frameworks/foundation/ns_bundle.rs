@@ -585,8 +585,8 @@ fn load_strings_as_standard_format(env: &mut Environment, dict_url: id) -> id {
     let res: id = msg_class![env; NSMutableDictionary new];
     let data: id = msg_class![env; NSData dataWithContentsOfURL:dict_url];
     assert!(data != nil); // TODO
-    let pairs = decode_strings_file(ns_data::to_rust_slice(env, data))
-        .and_then(|text| parse_strings_file(&text));
+    let data_bytes = ns_data::to_rust_slice(env, data);
+    let pairs = decode_strings_file(&data_bytes).and_then(|text| parse_strings_file(&text));
     // Like on iOS, a file that can't be parsed gives an empty table, so
     // lookups return their key.
     let pairs = pairs.unwrap_or_else(|e| {

@@ -88,10 +88,10 @@ pub const CLASSES: ClassExports = objc_classes! {
 - (bool)parse {
     let data = env.objc.borrow::<NSXMLParserHostObject>(this).data;
     assert_ne!(data, nil);
-    let bytes: ConstVoidPtr = msg![env; data bytes];
+    let bytes_ptr: ConstVoidPtr = msg![env; data bytes];
     let length: NSUInteger = msg![env; data length];
     let mut bytes = vec![0; length as usize];
-    env.mem.copy_from_guest(bytes.cast(), &mut bytes).unwrap();
+    env.mem.copy_from_guest(bytes_ptr, &mut bytes).unwrap();
     log_dbg!("Parsing {:?}", String::from_utf8_lossy(&bytes));
 
     // TODO: support partial parsing of XML
