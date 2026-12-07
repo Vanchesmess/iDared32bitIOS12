@@ -259,31 +259,14 @@ pub fn user_data_base_path() -> Cow<'static, Path> {
 
     #[cfg(target_os = "ios")]
     {
-        // SDL's folder for the app is only used to find Documents.
-        let mut pref_path = PathBuf::from(
-            sdl2::filesystem::pref_path("idared32bit-emu.com", "iDared 32bit").unwrap(),
-        );
-
-        // iDared 32bit
-        pref_path.pop();
-        // idared32bit-emu.com
-        pref_path.pop();
-        // Application Support
-        pref_path.pop();
-        // Older versions used touchHLE's names, and SDL made empty folders
-        // for them, which are removed.
-        static REMOVE_OLD: std::sync::Once = std::sync::Once::new();
-        REMOVE_OLD.call_once(|| {
-            let old = pref_path.join("touchhle.org");
-            let _ = std::fs::remove_dir(old.join("touchHLE"));
-            let _ = std::fs::remove_dir(old);
-        });
-        // Library
-        pref_path.pop();
-
-        pref_path.push("Documents");
-
-        return Cow::from(pref_path);
+        // On iOS, HOME is the data-container root of the currently running
+        // app. Use it directly instead of deriving Documents from SDL's
+        // Application Support preference path: SDL's preference directory
+        // can belong to a separately named container and is not the app's
+        // user-visible Documents directory.
+        let home = std::env::var_os("HOME")
+            .expect("iOS did not provide the app data-container HOME directory");
+        return Cow::Owned(PathBuf::from(home).join("Documents"));
     }
 }
 
