@@ -257,9 +257,20 @@ fn shm_open(env: &mut Environment, name: ConstPtr<u8>, oflag: i32, _dots: DotDot
 }
 
 fn mprotect(env: &mut Environment, addr: MutVoidPtr, len: GuestUSize, prot: i32) -> i32 {
-    log!("TODO: mprotect({:?}, {}, {}) -> -1", addr, len, prot);
-    set_errno(env, ENOTSUP);
-    -1
+    // Guest memory is backed by the emulator's own address space, which does
+    // not currently enforce per-page read/write/execute permissions. Still
+    // validate the POSIX arguments and mapped range so libgcc's unwinder can
+    // safely request its normal page-protection transitions.
+    if len == 0 || addr.to_bits() % PAGE_SIZE != 0 || prot & !0x7 != 0 {
+        set_errno(env, EINVAL);
+        return -1;
+    }
+    if !env.mem.is_valid_guest_range(addr.cast_const(), len) {
+        set_errno(env, ENOMEM);
+        return -1;
+    }
+    log_dbg!("mprotect({:?}, {}, {}) accepted (guest page permissions are not enforced)", addr, len, prot);
+    0
 }
 
 pub const FUNCTIONS: FunctionExports = &[
