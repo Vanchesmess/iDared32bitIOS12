@@ -269,7 +269,12 @@ fn mprotect(env: &mut Environment, addr: MutVoidPtr, len: GuestUSize, prot: i32)
         set_errno(env, ENOMEM);
         return -1;
     }
-    log_dbg!("mprotect({:?}, {}, {}) accepted (guest page permissions are not enforced)", addr, len, prot);
+    log_dbg!(
+        "mprotect({:?}, {}, {}) accepted (guest page permissions are not enforced)",
+        addr,
+        len,
+        prot
+    );
     0
 }
 
