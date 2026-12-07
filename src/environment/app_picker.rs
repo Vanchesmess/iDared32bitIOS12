@@ -469,7 +469,7 @@ const CLASSES: ClassExports = objc_classes! {
     env.objc.borrow_mut::<AppPickerDelegateHostObject>(this).file_browser_close = true;
 }
 - (())fileBrowserItemTapped:(id)button {
-    let index: isize = msg![env; button tag];
+    let index: i32 = msg![env; button tag];
     if index >= 0 {
         env.objc.borrow_mut::<AppPickerDelegateHostObject>(this).file_browser_item = Some(index as usize);
     }
@@ -1655,7 +1655,7 @@ fn build_file_browser(env: &mut Environment, delegate: id, frame: CGRect, root: 
             origin: CGPoint { x: 8.0, y: index as f32 * ROW },
             size: CGSize { width: (frame.size.width - 16.0).max(80.0), height: ROW - 2.0 },
         })];
-        () = msg![env; button setTag:(index as isize)];
+        () = msg![env; button setTag:(index as i32)];
         let selector = env.objc.lookup_selector("fileBrowserItemTapped:").unwrap();
         () = msg![env; button addTarget:delegate action:selector forControlEvents:UIControlEventTouchUpInside];
         () = msg![env; scroll addSubview:button];
