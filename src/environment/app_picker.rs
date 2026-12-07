@@ -1060,6 +1060,7 @@ fn app_picker_inner(
             host_obj.file_browser_path = Some(root);
             host_obj.file_browser_items = items;
             host_obj.file_browser_view = view;
+            drop(host_obj);
             () = msg![env; main_view addSubview:view];
             continue;
         }
@@ -1095,6 +1096,7 @@ fn app_picker_inner(
                     host_obj.file_browser_path = Some(parent);
                     host_obj.file_browser_items = items;
                     host_obj.file_browser_view = view;
+                    drop(host_obj);
                     () = msg![env; main_view addSubview:view];
                 }
             }
@@ -1110,6 +1112,7 @@ fn app_picker_inner(
                     host_obj.file_browser_path = Some(selected);
                     host_obj.file_browser_items = items;
                     host_obj.file_browser_view = view;
+                    drop(host_obj);
                     () = msg![env; main_view addSubview:view];
                 } else {
                     match import_game_into_games(&selected, &root) {
@@ -1125,6 +1128,7 @@ fn app_picker_inner(
                             let mut host_obj = env.objc.borrow_mut::<AppPickerDelegateHostObject>(delegate);
                             host_obj.file_browser_items = items;
                             host_obj.file_browser_view = view;
+                            drop(host_obj);
                             () = msg![env; main_view addSubview:view];
                         }
                     }
