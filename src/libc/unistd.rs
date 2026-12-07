@@ -157,7 +157,7 @@ fn gethostname(env: &mut Environment, name: MutPtr<u8>, namelen: GuestUSize) -> 
         set_errno(env, EFAULT);
         return -1;
     }
-    if env.mem.copy_to_guest(name.cast_const().cast_void(), hostname.as_bytes()).is_none()
+    if env.mem.copy_to_guest(name.cast_void(), hostname.as_bytes()).is_none()
         || env.mem.try_write(name + len, b'\0').is_none()
     {
         set_errno(env, EFAULT);

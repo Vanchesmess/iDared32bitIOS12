@@ -27,7 +27,7 @@ unsafe impl SafeRead for in_addr {}
 unsafe impl SafeWrite for in_addr {}
 
 fn inet_addr(env: &mut Environment, str: ConstPtr<u8>) -> in_addr_t {
-    let Some(inet_addr_str) = env.mem.cstr_at_utf8_owned(str) else {
+    let Ok(inet_addr_str) = env.mem.cstr_at_utf8_owned(str) else {
         return u32::MAX;
     };
     let Ok(address) = inet_addr_str.parse::<Ipv4Addr>() else {
@@ -39,7 +39,7 @@ fn inet_addr(env: &mut Environment, str: ConstPtr<u8>) -> in_addr_t {
 }
 
 fn inet_aton(env: &mut Environment, cp: ConstPtr<u8>, pin: MutPtr<in_addr>) -> i32 {
-    let Some(str) = env.mem.cstr_at_utf8_owned(cp.cast()) else {
+    let Ok(str) = env.mem.cstr_at_utf8_owned(cp.cast()) else {
         return 0;
     };
     log_dbg!("inet_aton '{}'", str);
@@ -102,7 +102,7 @@ fn inet_pton(env: &mut Environment, af: i32, src: ConstPtr<u8>, dst: MutVoidPtr)
         set_errno(env, EINVAL);
         return -1;
     }
-    let Some(str) = env.mem.cstr_at_utf8_owned(src.cast()) else {
+    let Ok(str) = env.mem.cstr_at_utf8_owned(src.cast()) else {
         set_errno(env, EINVAL);
         return 0;
     };
