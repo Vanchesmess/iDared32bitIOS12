@@ -458,7 +458,7 @@ pub fn extend_stack_for_args(total_word_count: usize, regs: &mut [u32]) -> u32 {
             );
             // Make subsequent fallible argument writes fail rather than wrap
             // around and corrupt an unrelated guest address.
-            regs[Cpu::SP] = 0;
+            regs[Cpu::SP] = u32::MAX;
         }
     }
     old
@@ -838,6 +838,31 @@ mod abi_argument_layout_tests {
         assert_eq!(<u64 as GuestArg>::ALIGNMENT, 2);
         assert_eq!(<i64 as GuestArg>::ALIGNMENT, 2);
         assert_eq!(<f64 as GuestArg>::ALIGNMENT, 2);
+    }
+
+    #[test]
+    fn stack_word_pointer_rejects_guest_address_overflow() {
+        use super::stack_word_ptr;
+        use crate::mem::Ptr;
+
+        assert_eq!(stack_word_ptr(Ptr::from_bits(0x1000), 0).unwrap().to_bits(), 0x1000);
+        assert_eq!(stack_word_ptr(Ptr::from_bits(0x1000), 2).unwrap().to_bits(), 0x1008);
+        assert!(stack_word_ptr(Ptr::from_bits(u32::MAX - 3), 1).is_none());
+        assert!(stack_word_ptr(Ptr::from_bits(0x1000), usize::MAX).is_none());
+    }
+
+    #[test]
+    fn extending_guest_stack_detects_underflow_without_wrapping() {
+        use super::extend_stack_for_args;
+        use crate::cpu::Cpu;
+
+        let mut regs = [0u32; 16];
+        regs[Cpu::SP] = 4;
+
+        let old_sp = extend_stack_for_args(5, &mut regs);
+
+        assert_eq!(old_sp, 4);
+        assert_eq!(regs[Cpu::SP], u32::MAX);
     }
 
     #[test]
