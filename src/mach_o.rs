@@ -62,6 +62,8 @@ pub struct MachO {
 
 #[derive(Debug)]
 pub struct Section {
+    /// Segment name containing this section (e.g. "__TEXT" or "__DATA").
+    pub segment_name: String,
     /// Section name.
     pub name: String,
     /// Section address in memory.
@@ -655,6 +657,7 @@ impl MachO {
             .map(|section| {
                 let section = &**section;
 
+                let segment_name = section.segname.clone();
                 let name = section.sectname.clone();
                 let addr: u32 = TryInto::<u32>::try_into(section.addr).unwrap() + slide;
                 let size: u32 = section.size.try_into().unwrap();
@@ -692,6 +695,7 @@ impl MachO {
                 });
 
                 Section {
+                    segment_name,
                     name,
                     addr,
                     size,
