@@ -79,6 +79,11 @@ const CLASSES: ClassExports = objc_classes! {
 };
 
 const CONSTANTS: ConstantExports = &[
+    ("_kCLErrorDomain", HostConstant::NSString("kCLErrorDomain")),
+    (
+        "_kCLDistanceFilterNone",
+        HostConstant::Custom(|env| env.mem.alloc_and_write(-1f64).cast().cast_const()),
+    ),
     (
         "_kCLHeadingFilterNone",
         HostConstant::Custom(|env| env.mem.alloc_and_write(-1f64).cast().cast_const()),
