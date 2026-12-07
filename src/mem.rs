@@ -323,27 +323,25 @@ impl Mem {
     /// that is not available on some iOS devices.
     pub fn new() -> Mem {
         let size = std::mem::size_of::<Bytes>() + HOST_SLACK_SIZE;
-        let backing = match unsafe { crate::mem::host::allocate_memory(size) } {
-            Ok(ptr) if ptr as usize & PAGE_SIZE_ALIGN_MASK as usize == 0 => {
-                MemoryBacking::Contiguous(ptr as *mut Bytes)
-            }
+        let ptr = match unsafe { crate::mem::host::allocate_memory(size) } {
+            Ok(ptr) if ptr as usize & PAGE_SIZE_ALIGN_MASK as usize == 0 => ptr,
             Ok(ptr) => {
                 // Do not leak a mapping if a host allocator ever returns an
                 // address that cannot preserve guest-page alignment.
                 let _ = unsafe { crate::mem::host::free_memory(ptr, size) };
                 log!("Host memory mapping was not guest-page aligned; using sparse guest memory");
-                MemoryBacking::Sparse(SparsePageStore::new())
+                return Self::new_sparse();
             }
             Err(error) => {
                 log!("Could not reserve contiguous guest memory; using sparse guest memory: {error}");
-                MemoryBacking::Sparse(SparsePageStore::new())
+                return Self::new_sparse();
             }
         };
 
         let vm_allocator = VMAllocator::new(0, Self::MAIN_THREAD_STACK_LOW_END);
 
         Mem {
-            backing,
+            backing: MemoryBacking::Contiguous(ptr as *mut Bytes),
             null_segment_size: 0,
             vm_allocator,
             heap_allocator: None,
