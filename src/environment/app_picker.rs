@@ -437,11 +437,11 @@ const CLASSES: ClassExports = objc_classes! {
 }
 
 - (())openFileManager {
-    let host_obj = env.objc.borrow_mut::<AppPickerDelegateHostObject>(this);
     if std::env::consts::OS == "ios" {
-        host_obj.file_browser_open = true;
+        env.objc.borrow_mut::<AppPickerDelegateHostObject>(this).file_browser_open = true;
         return;
     }
+    let _ = env.objc.borrow_mut::<AppPickerDelegateHostObject>(this);
 
     match paths::url_for_opening_user_data_dir() {
         Ok(url) => {
@@ -1591,7 +1591,8 @@ fn update_icon_grid(
 /// Native UIKit file browser used by the iOS 12 legacy picker.
 fn build_file_browser(env: &mut Environment, delegate: id, frame: CGRect, root: &Path, current: &Path) -> (id, Vec<PathBuf>) {
     let view: id = msg_class![env; UIView alloc];
-    let view: id = msg![env; view initWithFrame:frame];
+    let view_frame = CGRect { origin: CGPoint { x: 0.0, y: 0.0 }, size: frame.size };
+    let view: id = msg![env; view initWithFrame:view_frame];
     let bg: id = msg_class![env; UIColor darkGrayColor];
     () = msg![env; view setBackgroundColor:bg];
 
