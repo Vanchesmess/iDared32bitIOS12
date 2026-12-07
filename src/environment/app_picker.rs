@@ -1637,7 +1637,10 @@ fn build_file_browser(env: &mut Environment, delegate: id, frame: CGRect, root: 
     if let Ok(entries) = std::fs::read_dir(current) {
         for entry in entries.flatten() {
             let path = entry.path();
-            let Ok(kind) = entry.file_type() else { continue };
+            let kind = match entry.file_type() {
+                Ok(kind) => kind,
+                Err(_) => continue,
+            };
             if kind.is_symlink() { continue; }
             let is_ipa = path.extension().and_then(OsStr::to_str).map_or(false, |e| e.eq_ignore_ascii_case("ipa"));
             if kind.is_dir() || (kind.is_file() && is_ipa) { items.push(path); }
