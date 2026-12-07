@@ -745,7 +745,7 @@ fn rename(env: &mut Environment, old: ConstPtr<u8>, new: ConstPtr<u8>) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    let (Ok(old), Ok(new)) = (
+    let (Some(old), Some(new)) = (
         env.mem.try_cstr_at_utf8_owned(old),
         env.mem.try_cstr_at_utf8_owned(new),
     ) else {

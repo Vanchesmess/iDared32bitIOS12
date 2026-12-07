@@ -396,7 +396,7 @@ fn __assert_rtn(
     expr: ConstPtr<u8>,
 ) {
     let cstr = |env: &Environment, s: ConstPtr<u8>| {
-        String::from_utf8_lossy(env.mem.cstr_at_owned(s)).into_owned()
+        String::from_utf8_lossy(&env.mem.cstr_at_owned(s)).into_owned()
     };
     let expr = cstr(env, expr);
     let file = cstr(env, file);
@@ -458,7 +458,7 @@ fn strtof(env: &mut Environment, nptr: ConstPtr<u8>, endptr: MutPtr<ConstPtr<u8>
         return 0.0;
     }
     let (number, length) = atof_inner(env, nptr).unwrap_or((0.0, 0));
-    if !endptr.is_null() && env.mem.try_write(endptr, nptr + length).is_none() {
+    if !endptr.is_null() && env.mem.try_write(endptr, (nptr + length).cast_mut()).is_none() {
         set_errno(env, EFAULT);
         return 0.0;
     }

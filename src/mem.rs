@@ -418,7 +418,7 @@ impl Mem {
     /// This API deliberately does not expose a borrowed guest-memory slice,
     /// so its implementation can later be changed to walk non-contiguous
     /// guest pages without changing callers.
-    pub fn copy_from_guest(&self, addr: ConstVoidPtr, dest: &mut [u8]) -> Option<()> {
+    pub fn copy_from_guest<const MUT: bool>(&self, addr: Ptr<std::ffi::c_void, MUT>, dest: &mut [u8]) -> Option<()> {
         if addr.to_bits() < self.null_segment_size {
             return None;
         }
@@ -591,7 +591,7 @@ impl Mem {
     /// space and does not overlap the protected null segment. This validates
     /// address arithmetic and the backing-store boundary; it is not a page
     /// protection or allocation-map check.
-    pub fn is_valid_guest_range(&self, addr: ConstVoidPtr, size: GuestUSize) -> bool {
+    pub fn is_valid_guest_range<const MUT: bool>(&self, addr: Ptr<std::ffi::c_void, MUT>, size: GuestUSize) -> bool {
         let start = addr.to_bits();
         if start < self.null_segment_size {
             return false;

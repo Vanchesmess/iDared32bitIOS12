@@ -99,7 +99,7 @@ fn getaddrinfo(
         return EAI_FAIL;
     }
 
-    let Some(service) = env.mem.cstr_at_utf8_owned(serv_name) else {
+    let Ok(service) = env.mem.cstr_at_utf8_owned(serv_name) else {
         return EAI_FAIL;
     };
     let Ok(port) = service.parse::<u16>() else {
@@ -152,7 +152,7 @@ fn freeaddrinfo(env: &mut Environment, addrinfo: MutPtr<addrinfo>) {
 }
 
 fn gethostbyname(env: &mut Environment, name: ConstPtr<u8>) -> MutPtr<hostent> {
-    let Some(name_str) = env.mem.cstr_at_utf8_owned(name) else {
+    let Ok(name_str) = env.mem.cstr_at_utf8_owned(name) else {
         return Ptr::null();
     };
     // A numeric address needs no lookup, so it works even in airplane mode.
