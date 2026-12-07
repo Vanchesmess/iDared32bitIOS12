@@ -14,6 +14,27 @@ mod media_query;
 mod movie_player;
 mod music_player;
 
+use crate::dyld::{ConstantExports, HostConstant};
+
+/// Common MPMediaItem dictionary keys used by legacy media APIs.
+pub const CONSTANTS: ConstantExports = &[
+    ("_MPMediaItemPropertyArtist", HostConstant::NSString("artist")),
+    ("_MPMediaItemPropertyIsCompilation", HostConstant::NSString("isCompilation")),
+    ("_MPMediaItemPropertyPlaybackDuration", HostConstant::NSString("playbackDuration")),
+    ("_MPMediaItemPropertyMediaType", HostConstant::NSString("mediaType")),
+    ("_MPMediaItemPropertyGenre", HostConstant::NSString("genre")),
+    ("_MPMediaItemPropertyAlbumTrackNumber", HostConstant::NSString("albumTrackNumber")),
+    ("_MPMediaItemPropertyAlbumArtist", HostConstant::NSString("albumArtist")),
+    ("_MPMediaItemPropertyAlbumTrackCount", HostConstant::NSString("albumTrackCount")),
+    ("_MPMediaItemPropertyTitle", HostConstant::NSString("title")),
+    ("_MPMediaItemPropertyLyrics", HostConstant::NSString("lyrics")),
+    ("_MPMediaItemPropertyComposer", HostConstant::NSString("composer")),
+    ("_MPMediaItemPropertyAlbumTitle", HostConstant::NSString("albumTitle")),
+    ("_MPMediaItemPropertyPersistentID", HostConstant::NSString("persistentID")),
+    ("_MPMediaItemPropertyDiscNumber", HostConstant::NSString("discNumber")),
+    ("_MPMediaItemPropertyDiscCount", HostConstant::NSString("discCount")),
+];
+
 pub const DYLIB: crate::dyld::HostDylib = crate::dyld::HostDylib {
     path: "/System/Library/Frameworks/MediaPlayer.framework/MediaPlayer",
     aliases: &[],
@@ -27,7 +48,7 @@ pub const DYLIB: crate::dyld::HostDylib = crate::dyld::HostDylib {
         media_playlist::CLASSES,
         media_query::CLASSES,
     ],
-    constant_exports: &[movie_player::CONSTANTS, music_player::CONSTANTS],
+    constant_exports: &[CONSTANTS, movie_player::CONSTANTS, music_player::CONSTANTS],
     function_exports: &[],
 };
 
