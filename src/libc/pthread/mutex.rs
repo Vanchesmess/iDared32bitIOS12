@@ -130,6 +130,7 @@ fn check_or_register_mutex(
     mutex: MutPtr<pthread_mutex_t>,
 ) -> Result<(), i32> {
     let magic: u32 = env.mem.read(mutex.cast());
+    log!("pthread mutex inspect: address={:?}, magic={:#010x}, thread={}", mutex, magic, env.current_thread);
     // This is a statically-initialized mutex, we need to register it, and
     // change the magic number in the process.
     if magic == MAGIC_MUTEX_STATIC {
@@ -155,6 +156,7 @@ pub fn pthread_mutex_lock(env: &mut Environment, mutex: MutPtr<pthread_mutex_t>)
     };
     let mutex_data = env.mem.read(mutex);
     let mutex_id = mutex_data.mutex_id;
+    log!("pthread_mutex_lock: address={:?}, id={}, thread={}", mutex, mutex_id, env.current_thread);
     log_dbg!("About to lock mutex #{} ({:#x})", mutex_id, mutex.to_bits());
     env.lock_mutex(mutex_id).err().unwrap_or(0)
 }
