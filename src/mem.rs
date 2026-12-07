@@ -1149,7 +1149,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn sparse_mem_reads_and_writes_unaligned_scalars_across_pages() {
-        let mut mem = Mem::new_sparse_for_tests();
+        let mut mem = Mem::new();
         let ptr: MutPtr<u32> = Ptr::from_bits(PAGE_SIZE - 2);
 
         mem.write(ptr, 0x1234_abcd);
@@ -1162,7 +1162,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn sparse_mem_preserves_null_segment_checks() {
-        let mut mem = Mem::new_sparse_for_tests();
+        let mut mem = Mem::new();
         mem.set_null_segment_size(PAGE_SIZE);
 
         assert!(mem
@@ -1178,7 +1178,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn fallible_typed_access_rejects_invalid_guest_ranges_without_panicking() {
-        let mut mem = Mem::new_sparse_for_tests();
+        let mut mem = Mem::new();
         mem.set_null_segment_size(PAGE_SIZE);
 
         let null_page: MutPtr<u32> = Ptr::from_bits(PAGE_SIZE - 2);
@@ -1205,7 +1205,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn sparse_mem_c_strings_can_cross_page_boundaries() {
-        let mut mem = Mem::new_sparse_for_tests();
+        let mut mem = Mem::new();
         let ptr: MutPtr<u8> = Ptr::from_bits(PAGE_SIZE - 2);
         mem.copy_to_guest(ptr.cast(), b"hello\0").unwrap();
 
@@ -1215,7 +1215,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn sparse_wide_strings_can_cross_page_boundaries() {
-        let mut mem = Mem::new_sparse_for_tests();
+        let mut mem = Mem::new();
         let ptr: MutPtr<wchar_t> = Ptr::from_bits(PAGE_SIZE - 4);
         mem.write(ptr, 'A' as wchar_t);
         mem.write(ptr + 1, '🧭' as wchar_t);
@@ -1227,7 +1227,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn sparse_vm_reservations_and_free_preserve_zero_backing() {
-        let mut mem = Mem::new_sparse_for_tests();
+        let mut mem = Mem::new();
         let reserved_base = PAGE_SIZE * 16;
         mem.reserve(reserved_base, PAGE_SIZE);
 
@@ -1267,7 +1267,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn sparse_allocation_helpers_write_guest_values_and_c_strings() {
-        let mut mem = Mem::new_sparse_for_tests();
+        let mut mem = Mem::new();
 
         let value = mem.alloc_and_write(0x1234_abcd_u32);
         assert!(!value.is_null());
@@ -1280,7 +1280,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn allocation_helpers_return_null_when_guest_heap_is_exhausted() {
-        let mut mem = Mem::new_sparse_for_tests();
+        let mut mem = Mem::new();
         mem.set_null_segment_size(Mem::MAIN_THREAD_STACK_LOW_END);
 
         assert!(mem.alloc_and_write(0x1234_u32).is_null());
@@ -1289,7 +1289,7 @@ mod sparse_backing_tests {
 
     #[test]
     fn sparse_memmove_and_heap_zeroing_use_sparse_pages() {
-        let mut mem = Mem::new_sparse_for_tests();
+        let mut mem = Mem::new();
         let source: MutVoidPtr = Ptr::from_bits(0x2000);
         mem.copy_to_guest(source, &[1, 2, 3, 4, 5, 6]).unwrap();
         mem.memmove(
