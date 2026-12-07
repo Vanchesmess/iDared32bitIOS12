@@ -25,7 +25,7 @@ pub type CFMutableArrayRef = super::CFTypeRef;
 /// this callback set to retaining NSMutableArray behavior, so the guest only
 /// needs a stable, non-null ABI-compatible table address.
 fn get_type_array_callbacks(env: &mut Environment) -> crate::mem::ConstVoidPtr {
-    let callbacks = env.mem.alloc(5 * std::mem::size_of::<u32>()).cast::<u32>();
+    let callbacks = env.mem.alloc(20).cast::<u32>();
     for index in 0..5 {
         env.mem.write(callbacks + index, 0);
     }
