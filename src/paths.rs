@@ -191,6 +191,11 @@ pub fn apps_dir() -> &'static str {
     "Games"
 }
 
+/// Name of the directory where users can stage apps before importing them.
+pub fn imports_dir() -> &'static str {
+    "Imports"
+}
+
 /// Name of the file intended for the user's own options.
 pub fn user_options_file() -> &'static str {
     "Options.txt"
@@ -440,6 +445,24 @@ pub fn prepopulate_user_data_dir() {
         std::fs::read_to_string(&apps_dir_readme).is_ok_and(|s| s == OLD_APPS_DIR_README);
     if !apps_dir_readme.is_file() || outdated {
         create_file(&apps_dir_readme, content);
+    }
+
+    let imports_dir = base_path.join(imports_dir());
+    if !imports_dir.is_dir() {
+        match std::fs::create_dir(&imports_dir) {
+            Ok(()) => {
+                log!("Created: {}", imports_dir.display());
+            }
+            Err(e) => {
+                log!("Warning: Couldn't create {}: {}", imports_dir.display(), e);
+            }
+        }
+    }
+
+    let imports_readme = imports_dir.join("README.txt");
+    let imports_content = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/Imports/README.txt"));
+    if !imports_readme.is_file() {
+        create_file(&imports_readme, imports_content);
     }
 
     let user_options = base_path.join(user_options_file());
