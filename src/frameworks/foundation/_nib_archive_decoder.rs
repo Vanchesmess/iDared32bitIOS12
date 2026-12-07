@@ -55,7 +55,25 @@ pub const CLASSES: ClassExports = objc_classes! {
     let length: NSUInteger = msg![env; data length];
     let bytes: ConstVoidPtr = msg![env; data bytes];
 
-    let archive: NIBArchive = NIBArchive::from_bytes(env.mem.bytes_at(bytes.cast(), length)).unwrap();
+    // NSData's guest bytes are not guaranteed to be contiguous in the host
+    // address space when guest memory uses sparse pages. Copy the archive
+    // into owned host storage before handing it to the NIB parser.
+    let Ok(host_length) = usize::try_from(length) else {
+        log!("NIB archive is too large for host address space");
+        return nil;
+    };
+    let mut archive_bytes = Vec::new();
+    if archive_bytes.try_reserve_exact(host_length).is_err() {
+        log!("Could not allocate host storage for NIB archive");
+        return nil;
+    }
+    archive_bytes.resize(host_length, 0);
+    if env.mem.copy_from_guest(bytes, &mut archive_bytes).is_none() {
+        log!("NIB archive references an invalid guest-memory range");
+        return nil;
+    }
+
+    let archive: NIBArchive = NIBArchive::from_bytes(&archive_bytes).unwrap();
 
     // for (i, object) in archive.objects().iter().enumerate() {
     //     let class_name = object.class_name(archive.class_names()).name();
