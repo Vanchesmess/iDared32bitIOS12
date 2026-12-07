@@ -515,7 +515,9 @@ impl Mem {
     }
 
     /// Get a pointer for reading an array of `count` elements of type `T`.
-    /// Only use this for interfacing with unsafe C-like APIs.
+    /// Only use this for interfacing with unsafe C-like APIs and only with
+    /// contiguous backing. Sparse-backed callers must stage data with
+    /// `copy_from_guest` instead.
     ///
     /// The `count` argument is purely for bounds-checking and does not affect
     /// the result.
@@ -1139,6 +1141,15 @@ mod sparse_backing_tests {
     fn runtime_memory_uses_sparse_backing_without_a_contiguous_reservation() {
         let memory = Mem::new();
         assert!(matches!(&memory.backing, MemoryBacking::Sparse(_)));
+    }
+
+    #[test]
+    fn fallible_borrowed_slice_accessors_do_not_panic_in_sparse_mode() {
+        let mut mem = Mem::new();
+        let address = ConstVoidPtr::from_bits(PAGE_SIZE * 2);
+
+        assert!(mem.get_bytes_fallible(address, 4).is_none());
+        assert!(mem.get_bytes_fallible_mut(address, 4).is_none());
     }
 
     #[test]
