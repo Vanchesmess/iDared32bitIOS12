@@ -1712,13 +1712,13 @@ impl Environment {
             // diagnostics must never trigger a second panic if PC is invalid.
             if thumb {
                 for offset in [-8i32, -6, -4, -2, 0, 2, 4, 6] {
-                    let address = pc.wrapping_add_signed(offset);
+                    let address = pc.wrapping_add(offset as u32);
                     let value = self.mem.try_read(mem::ConstPtr::<u16>::from_bits(address));
                     log!("Thumb [{:#010x}] = {:?}", address, value);
                 }
             } else {
                 for offset in [-12i32, -8, -4, 0, 4, 8] {
-                    let address = pc.wrapping_add_signed(offset);
+                    let address = pc.wrapping_add(offset as u32);
                     let value = self.mem.try_read(mem::ConstPtr::<u32>::from_bits(address));
                     log!("ARM   [{:#010x}] = {:?}", address, value);
                 }
