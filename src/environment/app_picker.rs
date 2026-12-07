@@ -46,6 +46,11 @@ use crate::Environment;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
+enum PickerResult {
+    App(PathBuf, Vec<String>),
+    Reload,
+}
+
 struct AppInfo {
     path: PathBuf,
     display_name: String,
@@ -83,7 +88,16 @@ pub fn app_picker(options: Options) -> Result<(PathBuf, Vec<String>), String> {
             }
         }
     }
-    show_app_picker_gui(options, apps)
+    let mut apps = apps;
+    loop {
+        match show_app_picker_gui(options.clone(), apps)? {
+            PickerResult::App(path, args) => {
+                *LAST_PICKED.lock().unwrap() = Some(path.clone());
+                return Ok((path, args));
+            }
+            PickerResult::Reload => apps = find_apps(&options),
+        }
+    }
 }
 
 fn find_apps(options: &Options) -> Result<Vec<AppInfo>, String> {
@@ -254,9 +268,16 @@ fn enumerate_apps(
     Ok(apps)
 }
 
-#[derive(Default)]
 struct AppPickerDelegateHostObject {
     grid_tapped_point: Option<CGPoint>,
+    file_browser_open: bool,
+    file_browser_back: bool,
+    file_browser_close: bool,
+    file_browser_item: Option<usize>,
+    file_browser_root: Option<PathBuf>,
+    file_browser_path: Option<PathBuf>,
+    file_browser_items: Vec<PathBuf>,
+    file_browser_view: id,
     requested_page: Option<usize>,
     prev_page: bool,
     next_page: bool,
@@ -270,6 +291,32 @@ struct AppPickerDelegateHostObject {
     quick_option_choice: Option<id>,
     /// The quick option switch (`UISwitch*`) that was changed.
     quick_option_switch: Option<id>,
+}
+impl Default for AppPickerDelegateHostObject {
+    fn default() -> Self {
+        Self {
+            grid_tapped_point: None,
+            file_browser_open: false,
+            file_browser_back: false,
+            file_browser_close: false,
+            file_browser_item: None,
+            file_browser_root: None,
+            file_browser_path: None,
+            file_browser_items: Vec::new(),
+            file_browser_view: nil,
+            requested_page: None,
+            prev_page: false,
+            next_page: false,
+            copyright_show: false,
+            copyright_hide: false,
+            copyright_prev: false,
+            copyright_next: false,
+            quick_options_show: false,
+            quick_options_hide: false,
+            quick_option_choice: None,
+            quick_option_switch: None,
+        }
+    }
 }
 impl HostObject for AppPickerDelegateHostObject {}
 
@@ -390,8 +437,11 @@ const CLASSES: ClassExports = objc_classes! {
 }
 
 - (())openFileManager {
-    // Assert (see above).
-    let _ = env.objc.borrow_mut::<AppPickerDelegateHostObject>(this);
+    let host_obj = env.objc.borrow_mut::<AppPickerDelegateHostObject>(this);
+    if std::env::consts::OS == "ios" {
+        host_obj.file_browser_open = true;
+        return;
+    }
 
     match paths::url_for_opening_user_data_dir() {
         Ok(url) => {
@@ -409,6 +459,19 @@ const CLASSES: ClassExports = objc_classes! {
             }
         },
         Err(e) => echo!("Couldn't open file manager: {}", e),
+    }
+}
+
+- (())fileBrowserGoBack {
+    env.objc.borrow_mut::<AppPickerDelegateHostObject>(this).file_browser_back = true;
+}
+- (())fileBrowserClose {
+    env.objc.borrow_mut::<AppPickerDelegateHostObject>(this).file_browser_close = true;
+}
+- (())fileBrowserItemTapped:(id)button {
+    let index: isize = msg![env; button tag];
+    if index >= 0 {
+        env.objc.borrow_mut::<AppPickerDelegateHostObject>(this).file_browser_item = Some(index as usize);
     }
 }
 
@@ -611,7 +674,7 @@ const CLASSES: ClassExports = objc_classes! {
 fn show_app_picker_gui(
     options: Options,
     apps: Result<Vec<AppInfo>, String>,
-) -> Result<(PathBuf, Vec<String>), String> {
+) -> Result<PickerResult, String> {
     let icon = {
         // iDared 32bit has one icon for every branding.
         let bytes: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/res/icon.png"));
@@ -630,7 +693,7 @@ fn show_app_picker_gui(
 fn app_picker_inner(
     env: &mut Environment,
     mut apps: Result<Vec<AppInfo>, String>,
-) -> (PathBuf, Vec<String>) {
+) -> PickerResult {
     let mut option_args = Vec::new();
     // Note that objects are generally not released in this code, because they
     // don't need to be: the entire Environment is thrown away at the end.
@@ -1108,8 +1171,11 @@ fn app_picker_inner(
     // Apply user-specified overrides
     option_args.extend(quick_option_args(&quick_option_values));
 
-    // Return the environment so some parts of it can be salvaged.
-    (app_path, option_args)
+    // The caller can reopen the picker after an import.
+    match picked {
+        PickerResult::App(path) => PickerResult::App(path, option_args),
+        PickerResult::Reload => PickerResult::Reload,
+    }
 }
 
 const ICON_SIZE: CGSize = CGSize {
