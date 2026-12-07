@@ -1645,11 +1645,11 @@ fn build_file_browser(env: &mut Environment, delegate: id, frame: CGRect, root: 
     }
     items.sort_by_key(|p| {
         let app = p.extension().and_then(OsStr::to_str).map_or(false, |e| e.eq_ignore_ascii_case("app"));
-        (!(p.is_dir() && !app), p.file_name().unwrap_or_default().to_string_lossy().to_lowercase())
+        (!(p.is_dir() && !app), p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default())
     });
     const ROW: f32 = 46.0;
     for (index, path) in items.iter().enumerate() {
-        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let name = path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
         let is_app = path.extension().and_then(OsStr::to_str).map_or(false, |e| e.eq_ignore_ascii_case("app"));
         let label = if path.is_dir() && !is_app { format!("{}/", name) } else { name.into_owned() };
         let button: id = msg_class![env; UIButton buttonWithType:UIButtonTypeRoundedRect];
