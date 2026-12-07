@@ -597,7 +597,7 @@ fn copy_type_encoding_to_guest(mem: &mut Mem, bytes: &[u8]) -> MutPtr<u8> {
 }
 
 /// Returns the selector represented by a Method record.
-pub(super) fn method_getName(env: &Environment, method: ConstPtr<method_t>) -> SEL {
+pub(super) fn method_getName(env: &mut Environment, method: ConstPtr<method_t>) -> SEL {
     let Some(method) = env.mem.try_read(method) else {
         return SEL::null();
     };
@@ -612,7 +612,7 @@ pub(super) fn method_getName(env: &Environment, method: ConstPtr<method_t>) -> S
 }
 
 /// Returns the number of encoded arguments, including self and _cmd.
-pub(super) fn method_getNumberOfArguments(env: &Environment, method: ConstPtr<method_t>) -> u32 {
+pub(super) fn method_getNumberOfArguments(env: &mut Environment, method: ConstPtr<method_t>) -> u32 {
     let Some(method) = env.mem.try_read(method) else {
         return 0;
     };
@@ -724,7 +724,7 @@ mod type_encoding_tests {
 /// A Method is an opaque guest pointer. Invalid pointers return NULL rather
 /// than turning a reflection query into a host panic.
 pub(super) fn method_getTypeEncoding(
-    env: &Environment,
+    env: &mut Environment,
     method: ConstPtr<method_t>,
 ) -> ConstPtr<u8> {
     env.mem
@@ -735,7 +735,7 @@ pub(super) fn method_getTypeEncoding(
 
 /// Returns the guest IMP currently exposed by a Method record.
 pub(super) fn method_getImplementation(
-    env: &Environment,
+    env: &mut Environment,
     method: ConstPtr<method_t>,
 ) -> GuestIMP {
     env.mem

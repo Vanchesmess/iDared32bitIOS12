@@ -1459,7 +1459,7 @@ pub(super) fn class_replaceMethod(
 
 /// Returns whether a class or metaclass responds to a selector.
 pub(super) fn class_respondsToSelector(
-    env: &Environment,
+    env: &mut Environment,
     cls: Class,
     name: SEL,
 ) -> bool {
@@ -1481,7 +1481,7 @@ pub(super) fn class_respondsToSelector(
 }
 
 /// Reports whether a runtime class object is a metaclass.
-pub(super) fn class_isMetaClass(env: &Environment, cls: Class) -> bool {
+pub(super) fn class_isMetaClass(env: &mut Environment, cls: Class) -> bool {
     if cls == nil {
         return false;
     }

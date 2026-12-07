@@ -328,6 +328,6 @@ pub(super) fn sel_getUid(env: &mut Environment, name: ConstPtr<u8>) -> SEL {
     sel_registerName(env, name)
 }
 
-pub(super) fn sel_isEqual(_env: &Environment, first: SEL, second: SEL) -> bool {
+pub(super) fn sel_isEqual(_env: &mut Environment, first: SEL, second: SEL) -> bool {
     first == second
 }
