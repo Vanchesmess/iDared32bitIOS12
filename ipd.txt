@@ -1,0 +1,1113 @@
+=== APP ===
+
+zsh: no such file or directory: /usr/libexec/PlistBuddy
+=== BUNDLE ID ===
+
+=== DATA CONTAINER ===
+/var/mobile/Containers/Data/Application/02195E34-C4B6-4537-8EAA-851642BA5421
+=== DOCUMENTS ===
+total 8
+drwxr-xr-x 4 mobile mobile 128 Nov 27 00:56 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 27 00:56 ../
+-rw-r--r-- 1 mobile mobile  10 Nov 27 00:56 349AB627-19C4-4A6D-B92C-425BFCBD3365swrve_install.txt
+-rw-r--r-- 1 mobile mobile  10 Nov 27 00:56 swrve_install.txt
+=== GAMES ===
+/var/mobile/Containers/Data/Application/02A77470-862C-468D-AB6D-74473E63F460
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 21 14:44 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 21 14:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/02CDFCC4-035C-4E08-8BDF-E89E6AB54BB2
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/03D3739E-2130-47D3-B852-8A67300C1540
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/042B2127-32D7-473E-9951-6F289BEB28C3
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 20 13:57 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 20 13:57 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/060168A3-3FA8-4FAA-B4C2-CACD26B8E0A2
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 4 mobile mobile 128 Nov 26 11:42 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 21 01:58 ../
+drwxrwxr-x 4 mobile mobile 128 Nov 26 23:29 Inbox/
+drwxr-xr-x 2 mobile mobile  64 Nov 21 02:39 Plugins/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/0805C189-26B0-4F9F-BC55-319BD3AE44BE
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/088AE6FB-B7DC-4C9E-BFBE-E2E4484DDB1A
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/0C17F0EA-6EB3-4DD7-88D8-23D237DA398F
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 3 mobile mobile  96 Oct 25 18:37 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 15 20:01 ../
+drwxr-xr-x 2 mobile mobile  64 Oct 25 18:37 Offline/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/0CA61232-FB3D-415C-8EC5-1BCA798554F7
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 14 13:14 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 14 13:14 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/106F394B-E4AB-44BD-ABF6-26C5463E2E7A
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/1226F089-003C-4039-AA79-27972733C190
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/125DAC55-9DA5-4DB6-9ACB-E8187D741053
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/12D3D56C-3E28-4D80-933F-E6E3F015F194
+=== DOCUMENTS ===
+total 36
+drwxr-xr-x 8 mobile mobile   256 Dec  1 15:10 ./
+drwxr-xr-x 7 mobile mobile   224 Nov 28 02:46 ../
+-rw-r--r-- 1 mobile mobile   181 Dec  1 15:10 collections.plist
+-rw-r--r-- 1 mobile mobile  1058 Dec  1 15:10 comments.plist
+-rw-r--r-- 1 mobile mobile 13457 Dec  1 15:10 icons.plist
+-rw-r--r-- 1 mobile mobile   181 Dec  1 15:10 readlater.plist
+-rw-r--r-- 1 mobile mobile   181 Dec  1 15:10 seen.plist
+-rw-r--r-- 1 mobile mobile   181 Dec  1 15:10 subcolors.plist
+=== GAMES ===
+/var/mobile/Containers/Data/Application/13462D8E-63E8-434F-93DC-AC50AF2F59A5
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:47 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:47 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/14C07BC7-88AF-4F06-BB5D-99D86D8BC451
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 3 mobile mobile  96 Oct 21 00:56 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 17 00:37 ../
+drwxr-xr-x 8 mobile mobile 256 Nov 20 19:33 legacy/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/14C3E226-6756-4433-8592-7EF98C0DFF17
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 25 17:55 ./
+drwxr-xr-x 8 mobile mobile 256 Oct 25 17:55 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/164B5AD4-7FB1-443E-89F9-B218A9092503
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/195514E0-CF81-4DB4-A547-C78345B9DACA
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/1BAF9818-C674-4301-A987-93E2E3A2D1AE
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:47 ./
+drwxr-xr-x 8 mobile mobile 256 Oct 26 13:00 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/1C25882A-3D45-4D7B-94BA-051E130541EC
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/1C49C680-5444-4BC3-AE0F-90BFFBC88D8C
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:46 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:46 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/1F1C1A27-FB1E-4EC2-A7A6-2C8FBEFC5119
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/215ABFCE-F674-4CB8-AB56-7F9571B88B3E
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 27 23:30 ./
+drwxr-xr-x 8 mobile mobile 256 Oct 27 23:31 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/25578121-F4B9-444F-A35C-EA13B4073435
+=== DOCUMENTS ===
+total 4
+drwxr-xr-x 6 mobile mobile 192 Nov 27 00:41 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 27 00:40 ../
+-rw-r--r-- 1 mobile mobile  61 Nov 27 00:43 bootstrap_settings.json
+drwxr-xr-x 2 mobile mobile  64 Nov 27 00:40 crash/
+drwxr-xr-x 3 mobile mobile  96 Nov 27 00:40 games/
+drwxr-xr-x 6 mobile mobile 192 Nov 27 00:41 internal/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/2592B528-E2F4-405F-AA54-66DD69E36C99
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 30 23:20 ./
+drwxr-xr-x 8 mobile mobile 256 Nov 30 23:21 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/25EB613D-4ED8-4EE4-A7EC-8E9466D462A5
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:46 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:46 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/26A6FC7E-8A33-4A84-ACA1-B0CEFE54074D
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/2A44B59E-7768-404E-B310-9DA3D09973C2
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/2A976C70-25D2-4254-9DA8-0B31DC845F8D
+=== DOCUMENTS ===
+total 4
+drwxr-xr-x 4 mobile mobile 128 Nov 22 02:52 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 22 02:50 ../
+drwxr-xr-x 2 mobile mobile  64 Nov 22 02:50 downloads/
+-rw-r--r-- 1 mobile mobile 249 Nov 22 02:52 history.plist
+=== GAMES ===
+/var/mobile/Containers/Data/Application/2C74EB6D-6AA0-4C41-803E-4109502C0C78
+=== DOCUMENTS ===
+total 20
+drwxr-xr-x 3 mobile mobile    96 Nov 30 01:19 ./
+drwxr-xr-x 7 mobile mobile   224 Nov 20 15:50 ../
+-rw-r--r-- 1 mobile mobile 20480 Nov 30 01:19 com.semisecretsoftware.Canabalt.sqlite3
+=== GAMES ===
+/var/mobile/Containers/Data/Application/2C90C897-8543-49A6-ACC2-D3306E215BBF
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 27 17:17 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 27 17:17 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/2C9566AE-2E13-423D-8F51-37629C88C278
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:47 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:47 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/2C97F0BF-2BA9-4F71-B8D7-92F7B3FAC75B
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:47 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:47 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/2E8AE068-7D6C-4256-8C73-5D9DC4B70664
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 5 mobile mobile 160 Nov 27 00:55 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 26 17:09 ../
+drwxr-xr-x 3 mobile mobile  96 Nov 26 17:09 mongodb-realm/
+drwxr-xr-x 4 mobile mobile 128 Nov 27 00:55 settings/
+drwxr-xr-x 4 mobile mobile 128 Nov 26 17:09 vectorMaps/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/2EF5E14B-C7FB-48ED-A12C-01D5BECDFF8C
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 20 13:03 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 20 13:03 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/31018E71-12EA-43DF-BF45-46347C01028D
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 20 21:49 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 20 21:49 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/32E59E72-12EA-4723-BC03-9FC945D220B2
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 3 mobile mobile  96 Oct 14 12:38 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 14 12:38 ../
+drwxr-xr-x 2 mobile mobile  64 Oct 14 12:38 Downloads/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/33060091-BABE-44E7-862B-472480EAE301
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/37ED60ED-FCC3-4DAF-B588-AAF86DDBEF70
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 17 00:01 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 17 00:01 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/39919A1B-2DA8-437B-95A3-1BF4BDC3309A
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 3 mobile mobile  96 Oct 16 00:20 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 16 00:20 ../
+-rw-r--r-- 1 mobile mobile   0 Oct 16 00:20 Поместите\ сюда\ медиаобъекты,\ чтобы\ добавить\ их
+=== GAMES ===
+/var/mobile/Containers/Data/Application/39A0A1D3-F7D7-436B-BDB1-D5F99C66C92C
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 17 23:01 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 17 23:01 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/3C0A66DB-92E0-4BB0-A44E-AD2DCE55C2CE
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Dec  7 21:37 ./
+drwxr-xr-x 7 mobile mobile 224 Dec  7 21:37 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/3C9190F5-1F65-4BAD-8BCD-F823A00EC56C
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 11 00:10 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 11 00:10 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/3D586258-25B8-42AC-A42A-5A1F4FE78F23
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 27 18:39 ./
+drwxr-xr-x 9 mobile mobile 288 Nov 27 18:40 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/3F86E8F1-C47A-48F5-AFEB-9F79BA2B0E4A
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 17 00:11 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 17 00:11 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/42E3CE8C-EFB8-4972-BB0F-78FDA0D77481
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 27 01:53 ./
+drwxr-xr-x 8 mobile mobile 256 Nov 27 01:54 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/4367E201-10EB-4437-B174-BDE462AB3C6D
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/43CCDE4B-7D1E-4174-A060-9684D4CA5680
+=== DOCUMENTS ===
+total 812
+drwxr-xr-x 9 mobile mobile    288 Nov 19 04:48 ./
+drwxr-xr-x 7 mobile mobile    224 Oct 19 22:52 ../
+-rw-r--r-- 1 mobile mobile    593 Nov 19 04:48 AdjustIoActivityState
+-rw-r--r-- 1 mobile mobile    236 Nov 19 04:48 AdjustIoPackageQueue
+-rw-r--r-- 1 mobile mobile 201820 Oct 19 23:27 GTA3sf1.b
+-rw-r--r-- 1 mobile mobile 201820 Oct 20 00:47 GTA3sf2.b
+-rw-r--r-- 1 mobile mobile 201820 Oct 31 01:29 GTA3sf3.b
+-rw-r--r-- 1 mobile mobile 201820 Oct 31 01:29 GTA3sf9.b
+-rw-r--r-- 1 mobile mobile   2187 Oct 31 01:29 gta3.set
+=== GAMES ===
+/var/mobile/Containers/Data/Application/45BAD9C3-9478-43BD-9812-5756BDC1EDB6
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 14 13:35 ./
+drwxr-xr-x 8 mobile mobile 256 Oct 14 13:35 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/47833EDB-B0EE-42A9-9ED3-22E8AE1E512D
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/4794C0DD-A8D9-4896-B76F-D7A3FC37F36B
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/4922F073-4035-4169-83C3-0592B10DCE58
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 25 21:30 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 25 21:30 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/4B2DF5E2-E44B-4EEE-B592-4FB86A59E646
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 27 16:55 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 27 16:55 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/4B36310A-3292-45AB-9799-2A719236F9E1
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:46 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:46 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/4C3AB752-9DFC-4029-9F06-C74AEA07E7E2
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 8 mobile mobile 256 Oct 10 23:52 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/5026E813-0D7C-452C-AA19-B6BE39F7F8A1
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 19 22:52 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 19 22:52 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/5065EF38-0B35-4B02-B933-4B4A3EDF095E
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/50C3B4C5-32C6-4A6B-9E88-DFBCC7700C87
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/5511E5DE-5315-4BFD-89CC-7A7C7C3226C8
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 14 11:03 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 14 11:03 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/55612E38-4D39-4A93-9E55-CD16E89A6486
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 5 mobile mobile 160 Nov 27 17:28 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 27 17:28 ../
+drwxr-xr-x 6 mobile mobile 192 Nov 27 17:28 .realm/
+drwxr-xr-x 2 mobile mobile  64 Nov 27 17:28 App/
+drwxr-xr-x 2 mobile mobile  64 Nov 27 18:21 Книги/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/5572E3ED-369F-44A6-AF4C-394344EBED9C
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:47 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:48 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/562205C7-3AE1-4A3A-8CC7-50B678529658
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 28 21:21 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 28 21:21 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/56DC1357-ED49-43D8-8A41-AA8044F44B45
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/572CC6C8-2A0B-4381-BD31-0383BD0E5C97
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/583554BE-8B8D-4A1B-895E-803A0474B94E
+=== DOCUMENTS ===
+total 25624
+drwxr-xr-x 6 mobile mobile      192 Oct 25 02:08 ./
+drwxr-xr-x 7 mobile mobile      224 Oct 15 20:38 ../
+-rw-r--r-- 1 mobile mobile        2 Oct 25 02:08 .blink_last_crash_signal
+-rw-r--r-- 1 mobile mobile     3828 Oct 25 02:08 blink_boot.log
+-rw-r--r-- 1 mobile mobile     8418 Oct 25 02:08 blink_boot_prev.log
+-rw-r--r-- 1 mobile mobile 25254886 Oct 25 02:08 content_shell_full.log
+=== GAMES ===
+/var/mobile/Containers/Data/Application/589882C7-1ECC-4936-BE5C-812EF64B5A26
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 20 21:59 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 25 00:08 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/5DCF77BB-11E4-4FA2-929C-E02278738F0E
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/5FA8780D-A6E5-495B-9598-3849D5A3CADD
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 18 21:55 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 18 21:55 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/5FD43C9E-AFA4-4135-999F-ACF277542EC1
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 26 18:01 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 26 18:01 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/61B6C26D-0594-461E-9968-9015640888C9
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:47 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:48 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/662F3E14-3FA1-42A7-8123-7F0FA3E360FA
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Dec  1 02:19 ./
+drwxr-xr-x 7 mobile mobile 224 Dec  1 02:19 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/67368350-2E8D-4CA3-8B38-33F52A84F1D6
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 18 21:46 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 18 21:46 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/676A0458-08DF-41B4-913B-64CB3CE6C9AA
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 3 mobile mobile  96 Nov 27 01:52 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 25 23:03 ../
+drwxr-xr-x 4 mobile mobile 128 Nov 27 01:52 RewindDownloads/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/69B49CFC-4BE9-4A61-9A3A-2583C2D22DD5
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 22 02:23 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 22 02:23 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/69B634AA-B366-4DA0-863F-98790C7066DB
+=== DOCUMENTS ===
+total 3624
+drwxr-xr-x 6 mobile mobile     192 Nov 27 17:27 ./
+drwxr-xr-x 7 mobile mobile     224 Nov 27 17:27 ../
+-rw-r--r-- 1 mobile mobile  731014 May 26  2026 Lermontov_Geroy-nashego-vremeni.new.69892.fb2
+-rw-r--r-- 1 mobile mobile 1466683 May 26  2026 Petrov_Ostap-Bender_1_Dvenadcat-stulev.new.105610.fb2
+-rw-r--r-- 1 mobile mobile  546521 May 26  2026 Pushkin_Dubrovskiy.new.253788.fb2
+-rw-r--r-- 1 mobile mobile  956418 May 26  2026 Sobaka\ Baskierviliei-Artur\ Konan\ Doil.new.fb2
+=== GAMES ===
+/var/mobile/Containers/Data/Application/6AA60B44-02F7-423A-A942-891B2364E2A5
+=== DOCUMENTS ===
+total 96
+drwxr-xr-x 5 mobile mobile   160 Oct 21 00:29 ./
+drwxr-xr-x 7 mobile mobile   224 Oct 10 23:44 ../
+-rw-r--r-- 1 mobile mobile 49152 Oct 21 00:29 FMIP.sqlite
+-rw-r--r-- 1 mobile mobile 32768 Oct 21 00:29 FMIP.sqlite-shm
+-rw-r--r-- 1 mobile mobile 12392 Oct 21 00:29 FMIP.sqlite-wal
+=== GAMES ===
+/var/mobile/Containers/Data/Application/6C367BE9-354A-4A2B-9D24-2CEA7FFDA50E
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:47 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:47 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/74422DD3-BBBA-494B-97C9-857226117CD0
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/74E91A8A-0069-4914-BEA8-1D1F39D6213A
+=== DOCUMENTS ===
+total 40
+drwxr-xr-x 8 mobile mobile   256 Dec  7 21:43 ./
+drwxr-xr-x 7 mobile mobile   224 Dec  5 22:40 ../
+drwxr-xr-x 5 mobile mobile   160 Dec  7 21:43 Games/
+-rw-r--r-- 1 mobile mobile  1587 Dec  7 21:43 Log.previous.txt
+-rw-r--r-- 1 mobile mobile 14015 Dec  7 21:44 Log.txt
+-rw-r--r-- 1 mobile mobile 14397 Dec  5 22:40 OPTIONS_HELP.txt
+-rw-r--r-- 1 mobile mobile   608 Dec  5 22:40 Options.txt
+drwxr-xr-x 4 mobile mobile   128 Dec  7 21:43 Saves/
+=== GAMES ===
+total 43012
+drwxr-xr-x 5 mobile mobile      160 Dec  7 21:43 ./
+drwxr-xr-x 8 mobile mobile      256 Dec  7 21:43 ../
+-rw-r--r-- 1 mobile mobile 23646722 Dec  7 14:00 Duke3D_1.4.ipa
+-rw-r--r-- 1 mobile mobile       91 Dec  5 22:40 README.txt
+-rw-r--r-- 1 mobile mobile 19448683 Dec  7 13:51 South_Park_v1.4.0_os32.ipa
+/var/mobile/Containers/Data/Application/75175778-66AA-41B9-B5A4-28B23A1E43B5
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 17 19:15 ./
+drwxr-xr-x 8 mobile mobile 256 Oct 17 19:16 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/759F09DE-EC4B-4BD3-9087-78B24858EFED
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/776C0204-18C7-4F01-84C9-EEEC185A2E08
+=== DOCUMENTS ===
+total 2244
+drwxr-xr-x 3 mobile mobile      96 Nov 30 23:29 ./
+drwxr-xr-x 7 mobile mobile     224 Oct 25 00:45 ../
+-rw-r--r-- 1 mobile mobile 2295221 Dec  1 15:02 saved_items_boltosaur
+=== GAMES ===
+/var/mobile/Containers/Data/Application/77936E47-3C75-4BE9-B929-2CDC9DECF7A1
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 5 mobile mobile 160 Nov 27 00:55 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 26 16:50 ../
+drwxr-xr-x 7 mobile mobile 224 Nov 26 16:50 Books/
+drwxr-xr-x 2 mobile mobile  64 Nov 26 16:50 Fonts/
+drwxr-xr-x 2 mobile mobile  64 Nov 27 00:55 Temporary/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/78CE1FF0-BCA0-4859-A29F-91D76097BBF4
+=== DOCUMENTS ===
+total 1696
+drwxr-xr-x 7 mobile mobile    224 Nov 27 17:24 ./
+drwxr-xr-x 7 mobile mobile    224 Nov 27 17:24 ../
+-rw-r--r-- 1 mobile mobile 318727 Jul  4  2016 A\ Study\ in\ Scarlet.epub
+-rw-r--r-- 1 mobile mobile 379880 Jul  4  2016 Metropolis.epub
+-rw-r--r-- 1 mobile mobile 344631 Jul  4  2016 The\ War\ of\ the\ Worlds.epub
+-rw-r--r-- 1 mobile mobile 301720 Jul  4  2016 The\ Wonderful\ Wizard\ of\ Oz.epub
+-rw-r--r-- 1 mobile mobile 384176 Jul  4  2016 Treasure\ Island.epub
+=== GAMES ===
+/var/mobile/Containers/Data/Application/7932BBA6-2577-4B02-A854-F90EAF79E43F
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:46 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:46 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/7BFFCC26-CB7B-46D8-B04B-AA780333D91E
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/7C88669E-C583-478A-BA76-D1339F2E2619
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 20 15:50 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 20 15:50 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/7D7C11ED-324E-4D64-9546-261CB22BB293
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 6 mobile mobile 192 Oct 24 17:49 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 24 17:49 ../
+drwxr-xr-x 2 mobile mobile  64 Oct 24 17:49 com.atebits.tweetie.application-state/
+drwxr-xr-x 4 mobile mobile 128 Oct 24 17:50 com.atebits.tweetie.authorizationmanager/
+drwxr-xr-x 3 mobile mobile  96 Oct 24 17:50 com.atebits.tweetie.configuration/
+drwxr-xr-x 2 mobile mobile  64 Oct 24 17:49 com.twitter.TFSFeatureSwitches.config/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/7D9CF0DA-5356-4097-9538-B1D6950943E1
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/7EB5B070-E7F2-45A9-A0EE-AAEBD68E9334
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:46 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:46 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/7FB14023-C45C-4145-A881-013CF94610A3
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 20 21:48 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 20 21:48 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/81F0A1DF-D0FD-4690-8496-63911379D275
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 26 03:13 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 26 03:13 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/856A89A5-90D8-4B57-8117-7EE5B4CCAA00
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/86358A91-5C28-4C8F-9670-15ABD7F1D245
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 19 18:17 ./
+drwxr-xr-x 8 mobile mobile 256 Oct 19 18:17 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/868886C4-3A34-46C0-84FB-C66C73F3D442
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/89CFF884-90BA-43EA-9959-C4BA083D2C56
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/8D29F15A-998D-42E3-8FD0-4047DF65FAE8
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 25 21:34 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 25 21:34 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/910F5222-11EC-4FC1-8E34-8DBEB0B7E9BE
+=== DOCUMENTS ===
+total 460
+drwxr-xr-x 5 mobile mobile    160 Nov 27 01:28 ./
+drwxr-xr-x 7 mobile mobile    224 Oct 10 23:47 ../
+-rw-r--r-- 1 mobile mobile 303104 Nov 27 01:28 state.sqlite
+-rw-r--r-- 1 mobile mobile  32768 Nov 27 01:28 state.sqlite-shm
+-rw-r--r-- 1 mobile mobile  86552 Nov 27 01:28 state.sqlite-wal
+=== GAMES ===
+/var/mobile/Containers/Data/Application/91D5DE44-3DD8-4C8E-986F-CEE366912E11
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 4 mobile mobile 128 Nov 30 13:43 $App/
+drwxr-xr-x 4 mobile mobile 128 Nov 27 17:48 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 27 17:35 ../
+drwxr-xr-x 6 mobile mobile 192 Nov 27 17:35 Books/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/92EC225E-D1F1-416E-ABFF-0EFB53C9CE20
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 20 18:06 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 20 18:06 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/945B440C-B8A1-4431-A05F-9085A61CFBCE
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/96724FFB-334D-4642-ADD2-AC1676AB11CC
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:59 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:59 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/97B55837-C01E-4A0F-B0E7-64D9E47937A3
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Dec  1 01:59 ./
+drwxr-xr-x 7 mobile mobile 224 Dec  1 01:59 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/9ACE8609-DF14-4051-BF2C-968D1926B563
+=== DOCUMENTS ===
+total 20
+drwxr-xr-x 7 mobile mobile   224 Nov  3 11:39 ./
+drwxr-xr-x 7 mobile mobile   224 Nov  3 11:38 ../
+-rw-r--r-- 1 mobile mobile  1955 Nov  3 11:38 482e68a88c0bf335cc423136c7a29681
+-rw-r--r-- 1 mobile mobile   394 Nov  3 11:39 LocalURLsCache
+drwxr-xr-x 2 mobile mobile    64 Nov  3 11:38 MBTmpTransfer/
+drwxr-xr-x 2 mobile mobile    64 Nov  3 11:38 MBTransfer/
+-rw-r--r-- 1 mobile mobile 12288 Nov  3 11:38 Transfer.db
+=== GAMES ===
+/var/mobile/Containers/Data/Application/9DDA22FF-C7BC-4B93-93AE-C6B7D20144C2
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/9F9F25E5-BC05-4C99-A1F9-58D0E7B3A980
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 5 mobile mobile 160 Nov 14 20:24 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 23 00:00 ../
+drwxr-xr-x 7 mobile mobile 224 Nov 14 20:25 Books/
+drwxr-xr-x 2 mobile mobile  64 Oct 23 00:00 Fonts/
+drwxr-xr-x 2 mobile mobile  64 Nov 14 20:24 Temporary/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/A0D2DD5B-8A04-46E2-9388-CD28769AD013
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:46 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:46 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/A2284795-CE79-44E2-86C4-8C2C8CE23EE8
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/A45358AD-2EC3-4A1C-A6E9-39130518E484
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 20 13:02 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 20 13:02 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/A5497928-A4AF-4503-9CB9-1F82157F3D12
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 15 18:59 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 15 18:59 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/A6757B7D-ED42-49B6-BB3D-24911B2D75C9
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 3 mobile mobile  96 Oct 25 00:42 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 25 00:42 ../
+drwxr-xr-x 3 mobile mobile  96 Oct 25 20:14 .localytics/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/AAC8CBD4-EAEA-473E-9FA0-4E9DA2B2CFD2
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 17 18:49 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 17 18:49 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/ACA7960A-5445-4652-A4C7-E075F989973F
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/AD4222B7-8C6D-434D-A0E4-EECA1828FEA2
+=== DOCUMENTS ===
+total 24
+drwxr-xr-x 7 mobile mobile   224 Oct 25 00:44 ./
+drwxr-xr-x 7 mobile mobile   224 Oct 25 00:44 ../
+drwxr-xr-x 5 mobile mobile   160 Oct 25 20:15 an/
+-rw-r--r-- 1 mobile mobile 16384 Oct 25 00:44 default.realm
+-rw-r--r-- 1 mobile mobile  1184 Oct 25 20:15 default.realm.lock
+drwxr-xr-x 6 mobile mobile   192 Oct 25 00:44 default.realm.management/
+prw------- 1 mobile mobile     0 Oct 25 00:44 default.realm.note|
+=== GAMES ===
+/var/mobile/Containers/Data/Application/AE963DA8-510E-4E1B-B780-4088E4771121
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/B2FCFC1A-C432-4151-B95B-B8C2B1CAA82C
+=== DOCUMENTS ===
+total 1040
+drwxr-xr-x 5 mobile mobile     160 Nov 25 21:29 ./
+drwxr-xr-x 7 mobile mobile     224 Oct 19 18:17 ../
+-rw------- 1 mobile mobile 1048576 Nov 27 18:36 default.isar
+-rw------- 1 mobile mobile   16384 Nov 27 18:36 default.isar.lock
+drwxr-xr-x 2 mobile mobile      64 Nov 25 21:29 downloads/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/B5B5F93F-2EC9-448A-BEDA-FA535D2A3173
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/C06669D6-2B11-4C8B-9598-A7A786F13B85
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/C2CB6BD1-BFA7-4011-A264-B9361411EC3B
+=== DOCUMENTS ===
+total 56900
+drwxr-xr-x 8 mobile mobile      256 Dec  7 21:37 ./
+drwxr-xr-x 8 mobile mobile      256 Oct 14 13:34 ../
+drwxr-xr-x 2 mobile mobile       64 Oct 15 20:45 .Trash/
+-rw-r--r-- 1 mobile mobile 23646722 Dec  7 14:00 Duke3D_1.4.ipa
+-rw-r--r-- 1 mobile mobile 13323943 Nov 30 22:35 Slide_iOS12.ipa
+-rw-r--r-- 1 mobile mobile 19448683 Dec  7 13:51 South_Park_v1.4.0_os32.ipa
+-rw-r--r-- 1 mobile mobile    59166 Dec  1 15:01 com.apollopatcher.plus_0.2.0_iphoneos-arm.deb
+-rw-r--r-- 1 mobile mobile     7830 Nov 30 23:19 com.chatgpt.dystopiabridge_0.3.0_iphoneos-arm.deb
+=== GAMES ===
+/var/mobile/Containers/Data/Application/C33392F4-6627-48CE-948E-F24D9841DF22
+=== DOCUMENTS ===
+total 8
+drwxr-xr-x 4 mobile mobile 128 Nov 28 16:03 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 14 11:05 ../
+-rwxrwxrwx 1 mobile mobile 164 Nov 28 16:03 config.plist*
+-rwxrwxrwx 1 mobile mobile 367 Oct 15 19:49 trigon.plist*
+=== GAMES ===
+/var/mobile/Containers/Data/Application/C45ABB0F-CAA2-481F-9989-5A16DD5DEFBB
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 27 01:55 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 27 01:55 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/C57467D6-30FE-47EC-8DAC-D048609EDC55
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 18 21:31 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 18 21:31 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/C58ABF4B-0822-44EB-9A84-482C15114891
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/C639E171-F1D2-445D-8F10-AAD5F05ECDF9
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/C6938E85-17AF-4D8F-993B-CFA491754B07
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 22 02:25 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 22 02:25 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/C79A6957-A3DA-45A6-A913-98AF0011040B
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 26 02:56 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 26 02:56 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/C8DD42D8-0200-473B-A4F6-66271031FA94
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 27 18:14 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 27 18:14 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/C8E05E27-B7E1-442B-AAFD-96EF1A28D88E
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 3 mobile mobile  96 Nov 20 13:59 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 20 12:52 ../
+drwxr-xr-x 2 mobile mobile  64 Nov 20 13:59 markerForInstalled.txt/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/C9A6B087-D681-480F-9A69-28C9930AF7A7
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/CBF27385-C6CA-4B50-8207-DA2E7D4EE0DE
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 4 mobile mobile 128 Oct 25 17:55 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 25 17:55 ../
+drwxr-xr-x 2 mobile mobile  64 Oct 25 17:55 Медиа/
+drwxr-xr-x 2 mobile mobile  64 Oct 25 17:55 Документы/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/CC41AF0B-9BC8-4EAD-8471-7C3F686A467E
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/CC9B2E1A-E47F-4646-ACD2-C7F13D52844F
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 3 mobile mobile  96 Nov 23 21:08 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 22 21:39 ../
+drwxr-xr-x 2 mobile mobile  64 Nov 23 21:08 Plugins/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/CF4AB0C9-70BA-40F3-AD59-6DD768F479BA
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 21 14:44 ./
+drwxr-xr-x 7 mobile mobile 224 Nov 21 14:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/CF5FCD6C-6E97-43F0-AF8D-CC55111993FA
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov  3 11:38 ./
+drwxr-xr-x 8 mobile mobile 256 Nov  3 11:38 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/D029F226-4B50-4A18-AF9C-3087837E8756
+=== DOCUMENTS ===
+total 1348
+drwxr-xr-x 7 mobile mobile    224 Nov 30 13:24 #metadata#/
+drwxr-xr-x 6 mobile mobile    192 Nov 30 13:34 ./
+drwxr-xr-x 7 mobile mobile    224 Nov 30 13:21 ../
+-rw-r--r-- 1 mobile mobile 400390 Apr 15  2021 stoker_dracula.epub
+-rw-r--r-- 1 mobile mobile 501123 Apr 15  2021 tolstoy_karenina_t1.fbz
+-rw-r--r-- 1 mobile mobile 474871 Apr 15  2021 tolstoy_karenina_t2.fbz
+=== GAMES ===
+/var/mobile/Containers/Data/Application/D163DEC5-51A3-4A6A-A370-80B13A444948
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov  3 11:26 ./
+drwxr-xr-x 8 mobile mobile 256 Nov  3 11:27 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/D4F5D5D0-FE16-42B9-B4EB-F0A67FA94377
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 18 01:48 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 18 01:48 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/D5D21C02-43E5-4BB9-BAC9-B08C917B5B76
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/D5FBBAE7-1A30-46A0-8445-F41AEB35D591
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:46 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:46 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/D62A1A2E-DB98-4400-9D6E-DCF0007E625A
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 11 00:17 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 11 00:17 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/D76A5D39-90DA-4E20-8661-1BE4FB66F457
+=== DOCUMENTS ===
+total 4
+drwxr-xr-x 3 mobile mobile  96 Nov 27 11:01 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 11 00:00 ../
+-rwxrwxrwx 1 mobile mobile 164 Nov 27 11:01 config.plist*
+=== GAMES ===
+/var/mobile/Containers/Data/Application/D7F39366-B405-47C7-815E-BE957898C33A
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:47 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:47 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/D8A6E2BA-F93D-4C60-B93D-603C7C683886
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/DADC165E-B58B-4A48-A49A-0C65405B16A0
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Dec  3 23:54 ./
+drwxr-xr-x 7 mobile mobile 224 Dec  3 23:54 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/DB4A798F-CAC6-4DA1-BDD2-160B8D691438
+=== DOCUMENTS ===
+total 12
+drwxr-xr-x 4 mobile mobile  128 Oct 23 23:59 ./
+drwxr-xr-x 7 mobile mobile  224 Oct 15 19:00 ../
+drwxr-xr-x 2 mobile mobile   64 Oct 15 19:00 downloads/
+-rw-r--r-- 1 mobile mobile 9307 Oct 23 23:59 history.plist
+=== GAMES ===
+/var/mobile/Containers/Data/Application/DCB4A320-44F0-458C-BF7B-62E910C33BCA
+=== DOCUMENTS ===
+total 136
+drwxr-xr-x 15 mobile mobile   480 Nov 27 01:46 ./
+drwxr-xr-x  8 mobile mobile   256 Oct 14 13:26 ../
+drwxr-xr-x  2 mobile mobile    64 Oct 14 13:27 395534643/
+drwxr-xr-x 11 mobile mobile   352 Oct 14 13:26 BCCloudAsset-iBooks/
+drwxr-xr-x  3 mobile mobile    96 Oct 14 13:33 BCCloudKit-iBooks/
+drwxr-xr-x  3 mobile mobile    96 Oct 14 13:26 BCCloudKit-iBooksSecure/
+drwxr-xr-x  5 mobile mobile   160 Oct 14 13:26 BCRecentlyOpenedBooksDB/
+-rw-r--r--  1 mobile mobile   286 Oct 14 13:26 BDSICloudIdentityToken.plist
+drwxr-xr-x  5 mobile mobile   160 Oct 14 13:26 BKLibrary/
+-rw-r--r--  1 mobile mobile   464 Oct 14 13:26 BKLibraryAssetStatusController
+drwxr-xr-x  5 mobile mobile   160 Oct 14 13:26 BKSeriesDatabase/
+drwxr-xr-x  5 mobile mobile   160 Oct 14 13:26 BKSnapshotManager/
+-rw-r--r--  1 mobile mobile 73728 Nov 27 01:46 com.apple.app-analytics.books-bag.db
+drwxr-xr-x  2 mobile mobile    64 Nov 27 01:46 com.apple.app-analytics.books-bag.upload-dropbox/
+drwxr-xr-x  5 mobile mobile   160 Oct 14 13:26 storeFiles/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/E182CA02-35E3-4EB4-8CFA-D1D8A5B65068
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/E2522802-6FE3-4CE2-83FE-787AAEFEFEAD
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 19 18:19 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 19 18:19 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/E5AD39BE-A294-4E0F-B53F-B503A78961DC
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/E6FAC9E4-6B6D-4BB3-97A3-0040E88A5522
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 14 13:34 ./
+drwxr-xr-x 8 mobile mobile 256 Oct 14 13:34 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/E709A4A2-0806-4CCD-A444-C616FDAD9933
+=== DOCUMENTS ===
+total 188
+drwxr-xr-x 5 mobile mobile   160 Nov 29 15:38 ./
+drwxr-xr-x 7 mobile mobile   224 Oct 24 17:43 ../
+-rw-r--r-- 1 mobile mobile 78442 Oct 26 16:13 RedditLegacyDiag.log
+-rw-r--r-- 1 mobile mobile 55473 Oct 26 17:56 RedditTokenEndpointTest.log
+drwxr-xr-x 5 mobile mobile   160 Nov 27 14:42 release02/
+=== GAMES ===
+/var/mobile/Containers/Data/Application/EA1C52BE-3F6C-46AE-8432-44D43C2C3E57
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/EC09BB12-F737-43D5-9036-0DC653D459E7
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 27 23:31 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 27 23:31 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/ECFA671A-3FB4-4C14-A20C-C0FE972F0D26
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:44 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:44 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/F06724D6-8AEA-41B4-B592-2D5137CFE843
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 17 21:55 ./
+drwxr-xr-x 8 mobile mobile 256 Oct 17 21:56 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/F0C1315A-CFC8-4A34-806D-4595504A83A5
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 14 13:26 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 14 13:26 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/F1A43D01-6169-48A8-A74B-86E4F46D11BD
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:46 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:46 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/F337FE86-79D2-431D-B233-885F5C31A60C
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 10 23:59 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 10 23:59 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/F8EDC05A-48D4-446F-9CCD-ED340816702E
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Oct 14 12:23 ./
+drwxr-xr-x 7 mobile mobile 224 Oct 14 12:23 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/FAA4D874-1943-45FD-A2A9-9DFEDDCF9829
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov 30 21:18 ./
+drwxr-xr-x 8 mobile mobile 256 Nov 30 21:21 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/FADB6FB1-450B-4C27-872C-1F5DC886F955
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 2 mobile mobile  64 Nov  3 23:46 ./
+drwxr-xr-x 7 mobile mobile 224 Nov  3 23:46 ../
+=== GAMES ===
+/var/mobile/Containers/Data/Application/FBE714D5-FD68-4933-ACA6-FAB628C55501
+=== DOCUMENTS ===
+total 0
+drwxr-xr-x 3 mobile mobile  96 Dec  1 02:09 ./
+drwxr-xr-x 8 mobile mobile 256 Dec  1 02:01 ../
+drwxrwxr-x 3 mobile mobile  96 Dec  1 02:04 Inbox/
+=== GAMES ===
