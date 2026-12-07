@@ -1046,7 +1046,7 @@ fn app_picker_inner(
     let mut current_page_idx = 0;
     // If an app is picked, this loop returns. If the user quits touchHLE, the
     // process exits.
-    let picked = loop {
+    let picked_path = loop {
         run_run_loop_single_iteration(env, main_run_loop);
         let host_obj = env.objc.borrow_mut::<AppPickerDelegateHostObject>(delegate);
         let open_browser = std::mem::take(&mut host_obj.file_browser_open);
@@ -1116,7 +1116,7 @@ fn app_picker_inner(
                         Ok(()) => {
                             echo!("Imported {} into Games.", selected.display());
                             if browser_view != nil { () = msg![env; browser_view removeFromSuperview]; }
-                            break PickerResult::Reload;
+                            break None;
                         }
                         Err(error) => {
                             echo!("Couldn't import {}: {}", selected.display(), error);
@@ -1197,7 +1197,7 @@ fn app_picker_inner(
 
                 let app_path = &apps.as_ref().unwrap()[app_idx].path;
                 echo!("Picked: {}", app_path.display());
-                break PickerResult::App(app_path.clone());
+                break Some(app_path.clone());
             }
             continue;
         }
@@ -1256,9 +1256,9 @@ fn app_picker_inner(
     option_args.extend(quick_option_args(&quick_option_values));
 
     // The caller can reopen the picker after an import.
-    match picked {
-        PickerResult::App(path) => PickerResult::App(path, option_args),
-        PickerResult::Reload => PickerResult::Reload,
+    match picked_path {
+        Some(path) => PickerResult::App(path, option_args),
+        None => PickerResult::Reload,
     }
 }
 
