@@ -280,9 +280,8 @@ pub struct Mem {
     pub(super) zero_memory_on_free: bool,
 }
 
-#[allow(dead_code)] // Some sparse-store helpers are used only by unit tests.
 enum MemoryBacking {
-    /// Legacy contiguous mapping. The runtime no longer selects this backend.
+    /// Fast contiguous mapping for hosts that can reserve the full guest range.
     Contiguous(*mut Bytes),
     /// Lazily allocated 4 KiB guest pages. No contiguous 4 GiB mapping.
     Sparse(SparsePageStore),
@@ -318,9 +317,9 @@ impl Mem {
 
     /// Create a fresh instance of guest memory.
     ///
-    /// The guest still sees the complete 32-bit address space. Host pages are
-    /// allocated lazily, avoiding a single 4 GiB virtual-memory reservation
-    /// that is not available on some iOS devices.
+    /// The guest always sees the complete 32-bit address space. Prefer a
+    /// contiguous fast path when the host can reserve it; otherwise fall back
+    /// to lazily allocated pages without requiring a 4 GiB host mapping.
     pub fn new() -> Mem {
         let size = std::mem::size_of::<Bytes>() + HOST_SLACK_SIZE;
         let ptr = match unsafe { crate::mem::host::allocate_memory(size) } {
