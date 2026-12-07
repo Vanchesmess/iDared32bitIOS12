@@ -30,6 +30,7 @@ fn pthread_once(
     init_routine: GuestFunction, // void (*init_routine)(void)
 ) -> i32 {
     let pthread_once_t { magic, init } = env.mem.read(once_control);
+    log!("pthread_once: control={:?}, magic={:#010x}, state={:#010x}, routine={:?}, thread={}", once_control, magic, init, init_routine, env.current_thread);
     assert!(magic == MAGIC_ONCE);
     match init {
         0 => {
@@ -44,6 +45,7 @@ fn pthread_once(
             };
             env.mem.write(once_control, new_once);
             () = init_routine.call_from_host(env, ());
+            log!("pthread_once: init routine {:?} returned; control={:?}", init_routine, once_control);
             log_dbg!("Init routine {:?} done", init_routine);
         }
         0xFFFFFFFF => {
