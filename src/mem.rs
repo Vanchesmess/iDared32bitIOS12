@@ -450,9 +450,12 @@ impl Mem {
         if addr.to_bits() < self.null_segment_size {
             return None;
         }
-        self.bytes()
-            .get(addr.to_bits() as usize..)?
-            .get(..count as usize)
+        match &self.backing {
+            MemoryBacking::Contiguous(bytes) => unsafe { &**bytes }
+                .get(addr.to_bits() as usize..)?
+                .get(..count as usize),
+            MemoryBacking::Sparse(_) => None,
+        }
     }
     /// Special version of [Self::bytes_at_mut] that returns [None] rather than
     /// panicking on failure. Only for use by [crate::gdb::GdbServer].
@@ -464,9 +467,12 @@ impl Mem {
         if addr.to_bits() < self.null_segment_size {
             return None;
         }
-        self.bytes_mut()
-            .get_mut(addr.to_bits() as usize..)?
-            .get_mut(..count as usize)
+        match &mut self.backing {
+            MemoryBacking::Contiguous(bytes) => unsafe { &mut **bytes }
+                .get_mut(addr.to_bits() as usize..)?
+                .get_mut(..count as usize),
+            MemoryBacking::Sparse(_) => None,
+        }
     }
 
     /// Get a slice for reading `count` bytes. This is the basic primitive for
