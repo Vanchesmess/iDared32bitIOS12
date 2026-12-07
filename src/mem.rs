@@ -258,9 +258,8 @@ pub const PAGE_SIZE_ALIGN_MASK: GuestUSize = 0xfff;
 
 /// The type that owns the guest memory and provides accessors for it.
 pub struct Mem {
-    /// Guest memory backing. The contiguous mapping remains the default until
-    /// all host integrations have been migrated away from borrowed slices and
-    /// raw pointers; sparse mode is exercised independently by unit tests.
+    /// Guest memory backing. Runtime memory uses sparse pages; the contiguous
+    /// variant remains as a transitional backend for legacy pointer APIs.
     backing: MemoryBacking,
 
     /// The size of the __PAGE_ZERO segment, where pointer accesses are trapped
@@ -319,25 +318,15 @@ impl Mem {
     pub const SECONDARY_THREAD_DEFAULT_STACK_SIZE: GuestUSize = 512 * 1024;
 
     /// Create a fresh instance of guest memory.
+    ///
+    /// The guest still sees the complete 32-bit address space. Host pages are
+    /// allocated lazily, avoiding a single 4 GiB virtual-memory reservation
+    /// that is not available on some iOS devices.
     pub fn new() -> Mem {
-        let size = std::mem::size_of::<Bytes>() + HOST_SLACK_SIZE;
-
-        let ptr = unsafe { crate::mem::host::allocate_memory(size) }.unwrap_or_else(|e| {
-            panic!("Couldn't reserve 4 GiB of address space for the emulated device: {e}")
-        });
-
-        assert_eq!(
-            ptr as usize & PAGE_SIZE_ALIGN_MASK as usize,
-            0,
-            "Failed to align host memory with guest memory"
-        );
-
-        let bytes = ptr as *mut Bytes;
-
         let vm_allocator = VMAllocator::new(0, Self::MAIN_THREAD_STACK_LOW_END);
 
         Mem {
-            backing: MemoryBacking::Contiguous(bytes),
+            backing: MemoryBacking::Sparse(SparsePageStore::new()),
             null_segment_size: 0,
             vm_allocator,
             heap_allocator: None,
@@ -390,19 +379,6 @@ impl Mem {
             MemoryBacking::Sparse(_) => {
                 panic!("Contiguous mutable guest slice requested from sparse guest memory")
             }
-        }
-    }
-
-    /// Construct sparse-backed guest memory for focused unit tests while the
-    /// default runtime remains on the contiguous backend during migration.
-    #[cfg(test)]
-    fn new_sparse_for_tests() -> Mem {
-        Mem {
-            backing: MemoryBacking::Sparse(SparsePageStore::new()),
-            null_segment_size: 0,
-            vm_allocator: VMAllocator::new(0, Self::MAIN_THREAD_STACK_LOW_END),
-            heap_allocator: None,
-            zero_memory_on_free: true,
         }
     }
 
@@ -1156,8 +1132,14 @@ mod sparse_backing_tests {
     use super::*;
 
     #[test]
+    fn runtime_memory_uses_sparse_backing_without_a_contiguous_reservation() {
+        let memory = Mem::new();
+        assert!(matches!(&memory.backing, MemoryBacking::Sparse(_)));
+    }
+
+    #[test]
     fn sparse_mem_normalizes_noncanonical_guest_bool_values() {
-        let mut mem = Mem::new_sparse_for_tests();
+        let mut mem = Mem::new();
         let ptr = MutPtr::<u8>::from_bits(0x1200);
         mem.copy_to_guest(ptr.cast_void(), &[0xff]).unwrap();
         assert!(mem.read(ptr.cast()));
