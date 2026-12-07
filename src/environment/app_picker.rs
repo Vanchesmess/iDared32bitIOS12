@@ -1056,8 +1056,8 @@ fn app_picker_inner(
             let root = paths::user_data_base_path();
             let (view, items) = build_file_browser(env, delegate, app_frame, &root, &root);
             let mut host_obj = env.objc.borrow_mut::<AppPickerDelegateHostObject>(delegate);
-            host_obj.file_browser_root = Some(root.clone());
-            host_obj.file_browser_path = Some(root);
+            host_obj.file_browser_root = Some(root.to_path_buf());
+            host_obj.file_browser_path = Some(root.to_path_buf());
             host_obj.file_browser_items = items;
             host_obj.file_browser_view = view;
             drop(host_obj);
