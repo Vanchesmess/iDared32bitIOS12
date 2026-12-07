@@ -8,13 +8,15 @@
 //! Only a small subset of allocators is currently supported.
 
 use crate::dyld::{ConstantExports, HostConstant};
-use crate::mem::{ConstPtr, Ptr, SafeRead};
+use crate::mem::{ConstPtr, Ptr, SafeRead, SafeWrite};
 
 // CFAllocator is an opaque struct.
 // It doesn't need to be a CFTypeRef compatible (seems so?),
 // so it's just a struct without Obj-C counterpart.
+#[repr(transparent)]
 pub struct CFAllocatorHostObject(CFAllocatorType);
 unsafe impl SafeRead for CFAllocatorHostObject {}
+unsafe impl SafeWrite for CFAllocatorHostObject {}
 
 impl CFAllocatorHostObject {
     pub fn is_system_default(&self) -> bool {

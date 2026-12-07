@@ -8,7 +8,7 @@
 use super::wchar::wchar_t;
 use crate::abi::GuestFunction;
 use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
-use crate::mem::{ConstVoidPtr, MutVoidPtr, Ptr, SafeRead};
+use crate::mem::{ConstVoidPtr, MutVoidPtr, Ptr, SafeRead, SafeWrite};
 use crate::Environment;
 
 /// Called by inlined `tolower()` on Darwin
@@ -65,6 +65,7 @@ struct RuneLocale {
     charclass: MutVoidPtr, // type should be pointer to RuneCharClass
 }
 unsafe impl SafeRead for RuneLocale {}
+unsafe impl SafeWrite for RuneLocale {}
 
 fn get_default_rune_locale(env: &mut Environment) -> ConstVoidPtr {
     let mut runetype = [0u32; LOOKUP_TABLE_SIZE];

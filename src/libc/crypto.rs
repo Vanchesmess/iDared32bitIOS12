@@ -129,6 +129,7 @@ struct CC_SHA256_CTX {
     wbuf: [u8; 64],
 }
 unsafe impl SafeRead for CC_SHA256_CTX {}
+unsafe impl crate::mem::SafeWrite for CC_SHA256_CTX {}
 
 impl CC_SHA256_CTX {
     fn len_bits(&self) -> u64 {

@@ -42,6 +42,7 @@ pub struct objc_object {
     pub(super) isa: Class,
 }
 unsafe impl SafeRead for objc_object {}
+unsafe impl crate::mem::SafeWrite for objc_object {}
 
 /// Generic pointer to an Objective-C object (including classes or metaclasses).
 ///

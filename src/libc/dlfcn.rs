@@ -6,7 +6,7 @@
 //! `dlfcn.h` (`dlopen()` and friends)
 
 use crate::dyld::{export_c_func, FunctionExports};
-use crate::mem::{ConstPtr, ConstVoidPtr, MutPtr, MutVoidPtr, Ptr, SafeRead};
+use crate::mem::{ConstPtr, ConstVoidPtr, MutPtr, MutVoidPtr, Ptr, SafeRead, SafeWrite};
 use crate::Environment;
 use std::collections::HashMap;
 
@@ -28,6 +28,7 @@ struct Dl_info {
     dli_saddr: ConstVoidPtr,
 }
 unsafe impl SafeRead for Dl_info {}
+unsafe impl SafeWrite for Dl_info {}
 
 fn is_known_library(path: &str) -> bool {
     crate::dyld::DYLIB_LIST
