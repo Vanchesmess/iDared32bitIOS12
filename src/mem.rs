@@ -1283,6 +1283,28 @@ mod sparse_backing_tests {
     }
 
     #[test]
+    fn sparse_allocation_helpers_write_guest_values_and_c_strings() {
+        let mut mem = Mem::new_sparse_for_tests();
+
+        let value = mem.alloc_and_write(0x1234_abcd_u32);
+        assert!(!value.is_null());
+        assert_eq!(mem.read(value.cast_const()), 0x1234_abcd_u32);
+
+        let string = mem.alloc_and_write_cstr(b"sparse string");
+        assert!(!string.is_null());
+        assert_eq!(mem.cstr_at_owned(string), b"sparse string");
+    }
+
+    #[test]
+    fn allocation_helpers_return_null_when_guest_heap_is_exhausted() {
+        let mut mem = Mem::new_sparse_for_tests();
+        mem.set_null_segment_size(Mem::MAIN_THREAD_STACK_LOW_END);
+
+        assert!(mem.alloc_and_write(0x1234_u32).is_null());
+        assert!(mem.alloc_and_write_cstr(b"cannot allocate").is_null());
+    }
+
+    #[test]
     fn sparse_memmove_and_heap_zeroing_use_sparse_pages() {
         let mut mem = Mem::new_sparse_for_tests();
         let source: MutVoidPtr = Ptr::from_bits(0x2000);
