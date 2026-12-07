@@ -154,36 +154,50 @@ fn find_apps(options: &Options) -> Result<Vec<AppInfo>, String> {
     }
 }
 
-/// Moves .ipa files left in the main folder, e.g. by the Files app, into the
-/// Games folder, where they're looked for.
+/// Moves loose .ipa files from the user data root and Imports into Games,
+/// where the app picker enumerates them. This lets users stage games in Files.
 #[cfg(any(target_os = "ios", target_os = "android"))]
 fn move_loose_ipas(apps_dir: &Path) {
-    let Ok(entries) = std::fs::read_dir(paths::user_data_base_path()) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let is_ipa = path
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("ipa"));
-        if !is_ipa || !path.is_file() {
-            continue;
-        }
-        let dest = apps_dir.join(entry.file_name());
-        if dest.exists() {
-            log!(
-                "Not moving {} into {}, which already has a file of that name.",
-                path.display(),
-                paths::apps_dir(),
-            );
-            continue;
-        }
-        match std::fs::rename(&path, &dest) {
-            Ok(()) => {
-                log!("Moved {} into {}.", path.display(), paths::apps_dir());
-            }
+    let base_path = paths::user_data_base_path();
+    let sources = [
+        base_path.to_path_buf(),
+        base_path.join(paths::imports_dir()),
+    ];
+
+    for source_dir in &sources {
+        let entries = match std::fs::read_dir(source_dir) {
+            Ok(entries) => entries,
             Err(e) => {
-                log!("Warning: Couldn't move {}: {}", path.display(), e);
+                log!("Warning: Couldn't scan import directory {}: {}", source_dir.display(), e);
+                continue;
+            }
+        };
+
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let is_ipa = path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("ipa"));
+            if !is_ipa || !path.is_file() {
+                continue;
+            }
+
+            let dest = apps_dir.join(entry.file_name());
+            if dest.exists() {
+                log!(
+                    "Not moving {} into {}, which already has a file of that name.",
+                    path.display(),
+                    paths::apps_dir(),
+                );
+                continue;
+            }
+            match std::fs::rename(&path, &dest) {
+                Ok(()) => {
+                    log!("Moved {} into {}.", path.display(), paths::apps_dir());
+                }
+                Err(e) => {
+                    log!("Warning: Couldn't move {}: {}", path.display(), e);
+                }
             }
         }
     }
