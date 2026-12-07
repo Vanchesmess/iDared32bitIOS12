@@ -280,10 +280,9 @@ pub struct Mem {
     pub(super) zero_memory_on_free: bool,
 }
 
-#[allow(dead_code)] // Sparse backing is enabled by the runtime only after the migration is complete.
+#[allow(dead_code)] // Some sparse-store helpers are used only by unit tests.
 enum MemoryBacking {
-    /// Existing contiguous mapping, retained while legacy pointer/slice APIs
-    /// are still needed by some host integrations.
+    /// Legacy contiguous mapping. The runtime no longer selects this backend.
     Contiguous(*mut Bytes),
     /// Lazily allocated 4 KiB guest pages. No contiguous 4 GiB mapping.
     Sparse(SparsePageStore),
@@ -392,8 +391,7 @@ impl Mem {
     /// Copy bytes from guest memory into a host-owned buffer.
     ///
     /// This API deliberately does not expose a borrowed guest-memory slice,
-    /// so its implementation can later be changed to walk non-contiguous
-    /// guest pages without changing callers.
+    /// so it works with both contiguous and non-contiguous guest pages.
     pub fn copy_from_guest<const MUT: bool>(&self, addr: Ptr<std::ffi::c_void, MUT>, dest: &mut [u8]) -> Option<()> {
         if addr.to_bits() < self.null_segment_size {
             return None;
