@@ -23,6 +23,7 @@ pub use allocator::{HeapAllocator, VMAllocError};
 
 use crate::libc::wchar::wchar_t;
 use crate::mem::allocator::VMAllocator;
+use crate::mem::sparse::SparsePageStore;
 
 /// Equivalent of `usize` for guest memory.
 pub type GuestUSize = u32;
@@ -880,7 +881,7 @@ impl Mem {
         let freed = self.vm_allocator.deallocate(ptr.to_bits(), size);
         // VM allocations are always 0 initialized.
         // TODO: Can this be done with vm_advise/equivalents
-        self.fill_guest(Ptr::from_bits(freed.base).cast(), freed.size.get(), 0)
+        self.fill_guest(MutVoidPtr::from_bits(freed.base), freed.size.get(), 0)
             .unwrap();
     }
 
@@ -942,7 +943,7 @@ impl Mem {
             let remaining = (u32::MAX as u64 + 1 - u64::from(cursor)) as usize;
             assert!(remaining != 0, "Unterminated C string reaches end of guest address space");
             let count = remaining.min(CHUNK_SIZE);
-            self.copy_from_guest(Ptr::from_bits(cursor).cast(), &mut chunk[..count])
+            self.copy_from_guest(ConstVoidPtr::from_bits(cursor), &mut chunk[..count])
                 .unwrap_or_else(|| Self::null_check_fail(cursor, count as GuestUSize));
 
             if let Some(end) = chunk[..count].iter().position(|byte| *byte == 0) {
@@ -1003,7 +1004,7 @@ impl Mem {
         &self,
         ptr: Ptr<u8, MUT>,
     ) -> Result<String, Vec<u8>> {
-        String::from_utf8(self.cstr_at_owned(ptr))
+        String::from_utf8(self.cstr_at_owned(ptr)).map_err(|error| error.into_bytes())
     }
 
     /// Get a C string (null-terminated) as a slice. The null terminator is not
@@ -1036,7 +1037,7 @@ impl Mem {
             assert!(remaining_bytes >= 4, "Unterminated wide string reaches end of guest address space");
             let count = (remaining_bytes / 4).min(CHUNK_UNITS);
             let byte_count = count * 4;
-            self.copy_from_guest(Ptr::from_bits(cursor).cast(), &mut chunk[..byte_count])
+            self.copy_from_guest(ConstVoidPtr::from_bits(cursor), &mut chunk[..byte_count])
                 .unwrap_or_else(|| Self::null_check_fail(cursor, byte_count as GuestUSize));
 
             let mut terminated = false;

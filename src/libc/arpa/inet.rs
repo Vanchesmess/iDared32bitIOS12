@@ -8,7 +8,7 @@
 use crate::libc::errno::{set_errno, EINVAL};
 use crate::libc::netdb::socklen_t;
 use crate::libc::sys::socket::AF_INET;
-use crate::mem::{ConstPtr, ConstVoidPtr, GuestUSize, MutPtr, MutVoidPtr, SafeRead};
+use crate::mem::{ConstPtr, ConstVoidPtr, GuestUSize, MutPtr, MutVoidPtr, Ptr, SafeRead, SafeWrite};
 use crate::{export_c_func, Environment};
 
 use crate::dyld::FunctionExports;
@@ -24,6 +24,7 @@ struct in_addr {
     s_addr: in_addr_t,
 }
 unsafe impl SafeRead for in_addr {}
+unsafe impl SafeWrite for in_addr {}
 
 fn inet_addr(env: &mut Environment, str: ConstPtr<u8>) -> in_addr_t {
     let Some(inet_addr_str) = env.mem.cstr_at_utf8_owned(str) else {
