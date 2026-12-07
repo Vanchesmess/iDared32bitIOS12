@@ -11,7 +11,7 @@
 use super::cf_allocator::{kCFAllocatorDefault, CFAllocatorRef};
 use super::{CFIndex, CFRange};
 use crate::abi::{CallFromHost, GuestFunction};
-use crate::dyld::{export_c_func, FunctionExports};
+use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
 use crate::frameworks::foundation::NSUInteger;
 use crate::mem::{ConstVoidPtr, MutVoidPtr};
 use crate::objc::{id, msg, msg_class, Class};
@@ -21,6 +21,22 @@ use crate::Environment;
 pub type CFArrayRef = super::CFTypeRef;
 pub type CFMutableArrayRef = super::CFTypeRef;
 
+/// The standard CFArray callbacks table. Our CFArray implementation maps
+/// this callback set to retaining NSMutableArray behavior, so the guest only
+/// needs a stable, non-null ABI-compatible table address.
+fn get_type_array_callbacks(env: &mut Environment) -> crate::mem::ConstVoidPtr {
+    let callbacks = env.mem.alloc(5 * std::mem::size_of::<u32>()).cast::<u32>();
+    for index in 0..5 {
+        env.mem.write(callbacks + index, 0);
+    }
+    callbacks.cast().cast_const()
+}
+
+pub const CONSTANTS: ConstantExports = &[(
+    "_kCFTypeArrayCallBacks",
+    HostConstant::Custom(get_type_array_callbacks),
+)];
+
 fn CFArrayCreateMutable(
     env: &mut Environment,
     allocator: CFAllocatorRef,
@@ -29,9 +45,15 @@ fn CFArrayCreateMutable(
 ) -> CFMutableArrayRef {
     assert!(allocator == kCFAllocatorDefault || env.mem.read(allocator).is_system_default()); // unimplemented
     assert!(capacity == 0); // TODO: fixed capacity support
-    assert!(callbacks.is_null()); // TODO: support retaining etc
 
-    msg_class![env; _touchHLE_NSMutableArray_non_retaining new]
+    if callbacks.is_null() {
+        msg_class![env; _touchHLE_NSMutableArray_non_retaining new]
+    } else {
+        // CFType callbacks retain and release Objective-C-compatible values.
+        // The regular NSMutableArray implementation provides that ownership
+        // behavior for the standard kCFTypeArrayCallBacks table.
+        msg_class![env; NSMutableArray new]
+    }
 }
 
 fn CFArrayCreateMutableCopy(
