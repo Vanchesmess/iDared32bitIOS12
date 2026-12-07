@@ -11,7 +11,7 @@
 //! Being aware of this concept will make common types like `NSArray` and
 //! `NSString` easier to understand.
 
-use crate::dyld::{export_c_func, FunctionExports};
+use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
 use crate::objc::id;
 use crate::Environment;
 
@@ -71,6 +71,23 @@ pub mod ns_user_defaults;
 pub mod ns_value;
 pub mod ns_xml_parser;
 
+/// NSString keys used by NSHTTPCookie property dictionaries.
+const HTTP_COOKIE_CONSTANTS: ConstantExports = &[
+    ("_NSHTTPCookieComment", HostConstant::NSString("Comment")),
+    ("_NSHTTPCookieCommentURL", HostConstant::NSString("CommentURL")),
+    ("_NSHTTPCookieDiscard", HostConstant::NSString("Discard")),
+    ("_NSHTTPCookieDomain", HostConstant::NSString("Domain")),
+    ("_NSHTTPCookieExpires", HostConstant::NSString("Expires")),
+    ("_NSHTTPCookieMaximumAge", HostConstant::NSString("Max-Age")),
+    ("_NSHTTPCookieName", HostConstant::NSString("Name")),
+    ("_NSHTTPCookieOriginURL", HostConstant::NSString("OriginURL")),
+    ("_NSHTTPCookiePath", HostConstant::NSString("Path")),
+    ("_NSHTTPCookiePort", HostConstant::NSString("Port")),
+    ("_NSHTTPCookieSecure", HostConstant::NSString("Secure")),
+    ("_NSHTTPCookieValue", HostConstant::NSString("Value")),
+    ("_NSHTTPCookieVersion", HostConstant::NSString("Version")),
+];
+
 pub const DYLIB: crate::dyld::HostDylib = crate::dyld::HostDylib {
     path: "/System/Library/Frameworks/Foundation.framework/Foundation",
     aliases: &[],
@@ -129,6 +146,7 @@ pub const DYLIB: crate::dyld::HostDylib = crate::dyld::HostDylib {
         ns_xml_parser::CLASSES,
     ],
     constant_exports: &[
+        HTTP_COOKIE_CONSTANTS,
         ns_calendar::CONSTANTS,
         ns_error::CONSTANTS,
         ns_exception::CONSTANTS,
