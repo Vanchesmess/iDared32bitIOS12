@@ -9,6 +9,7 @@
 //! likely to use UIKit in very simple and limited ways, so this implementation
 //! will probably take a lot of shortcuts.
 
+use crate::dyld::{ConstantExports, HostConstant};
 use crate::{msg, Environment};
 use std::time::{Duration, Instant};
 
@@ -33,6 +34,17 @@ pub mod ui_screen;
 pub mod ui_touch;
 pub mod ui_view;
 pub mod ui_view_controller;
+
+const AD_BANNER_CONSTANTS: ConstantExports = &[
+    (
+        "_ADBannerContentSizeIdentifier320x50",
+        HostConstant::NSString("ADBannerContentSizeIdentifier320x50"),
+    ),
+    (
+        "_ADBannerContentSizeIdentifier480x32",
+        HostConstant::NSString("ADBannerContentSizeIdentifier480x32"),
+    ),
+];
 
 pub const DYLIB: crate::dyld::HostDylib = crate::dyld::HostDylib {
     path: "/System/Library/Frameworks/UIKit.framework/UIKit",
@@ -82,6 +94,8 @@ pub const DYLIB: crate::dyld::HostDylib = crate::dyld::HostDylib {
         ui_view_controller::ui_tab_bar_controller::CLASSES,
     ],
     constant_exports: &[
+        AD_BANNER_CONSTANTS,
+        ui_pasteboard::CONSTANTS,
         ui_application::CONSTANTS,
         ui_device::CONSTANTS,
         ui_view::ui_control::ui_text_field::CONSTANTS,
