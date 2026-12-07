@@ -1709,8 +1709,19 @@ fn import_game_into_games(source: &Path, root: &Path) -> Result<(), String> {
             suffix += 1;
         }
     }
-    if source.is_dir() { copy_directory_without_symlinks(&source, &destination).map_err(|e| e.to_string())?; }
-    else { std::fs::copy(&source, &destination).map_err(|e| e.to_string())?; }
+    let copy_result = if source.is_dir() {
+        copy_directory_without_symlinks(&source, &destination)
+    } else {
+        std::fs::copy(&source, &destination).map(|_| ())
+    };
+    if let Err(error) = copy_result {
+        if destination.is_dir() {
+            let _ = std::fs::remove_dir_all(&destination);
+        } else {
+            let _ = std::fs::remove_file(&destination);
+        }
+        return Err(error.to_string());
+    }
     Ok(())
 }
 
