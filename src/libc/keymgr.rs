@@ -18,9 +18,11 @@ pub struct State {
 }
 
 fn get_and_lock_processwide_ptr_inner(env: &mut Environment, key: i32) -> Result<MutVoidPtr, i32> {
+    log!("KeyMgr get-and-lock: key={}, thread={}", key, env.current_thread);
     match env.libc_state.keymgr.processwide_ptrs.entry(key) {
         Entry::Vacant(entry) => {
             entry.insert((Ptr::null(), Some(env.current_thread)));
+            log!("KeyMgr key {} first access: returning NULL with lock held", key);
             Ok(Ptr::null())
         }
         Entry::Occupied(mut entry) => {
@@ -31,6 +33,7 @@ fn get_and_lock_processwide_ptr_inner(env: &mut Environment, key: i32) -> Result
             assert!(entry.1.is_none());
 
             entry.1 = Some(env.current_thread);
+            log!("KeyMgr key {} existing pointer {:?}: lock acquired", key, entry.0);
             Ok(entry.0)
         }
     }
@@ -64,6 +67,7 @@ fn _keymgr_set_and_unlock_processwide_ptr(env: &mut Environment, key: i32, ptr: 
     // TODO: error handling
     assert_eq!(entry.1, Some(env.current_thread));
     *entry = (ptr, None);
+    log!("KeyMgr set-and-unlock: key={}, pointer={:?}", key, ptr);
     0 // success
 }
 
@@ -77,6 +81,7 @@ fn _keymgr_unlock_processwide_ptr(env: &mut Environment, key: i32) -> i32 {
     // TODO: error handling
     assert_eq!(entry.1, Some(env.current_thread));
     entry.1 = None;
+    log!("KeyMgr unlock: key={}", key);
     0 // success
 }
 
