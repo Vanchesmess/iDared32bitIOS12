@@ -197,7 +197,7 @@ fn CGImageCreateWithJPEGDataProvider(
     assert!(decode.is_null());
 
     let bytes = cg_data_provider::copy_bytes(env, source);
-    let Ok(image) = Image::from_bytes(bytes) else {
+    let Ok(image) = Image::from_bytes(&bytes) else {
         // Docs don't say what happens on failure, but this would make sense.
         return nil;
     };

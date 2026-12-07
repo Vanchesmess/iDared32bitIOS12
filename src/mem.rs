@@ -978,7 +978,7 @@ impl Mem {
                 return None;
             }
             let count = remaining.min(CHUNK_SIZE);
-            self.copy_from_guest(Ptr::from_bits(cursor).cast(), &mut chunk[..count])?;
+            self.copy_from_guest(Ptr::<std::ffi::c_void, false>::from_bits(cursor), &mut chunk[..count])?;
             if let Some(end) = chunk[..count].iter().position(|byte| *byte == 0) {
                 result.try_reserve(end).ok()?;
                 result.extend_from_slice(&chunk[..end]);

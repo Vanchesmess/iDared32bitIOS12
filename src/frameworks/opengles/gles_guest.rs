@@ -187,7 +187,7 @@ fn glGetBooleanv(env: &mut Environment, pname: GLenum, params: MutPtr<GLboolean>
             unsafe { gles.GetBooleanv(pname, std::ptr::null_mut()) };
             return;
         }
-        let mut values = match stage_guest_values::<GLboolean>(mem, params.cast(), 16) {
+        let mut values = match stage_guest_values::<GLboolean, _>(mem, params.cast(), 16) {
             Some(values) => values,
             None => { log_once!("Warning: glGetBooleanv skipped because its output could not be staged."); return; }
         };
@@ -205,7 +205,7 @@ fn glGetFloatv(env: &mut Environment, pname: GLenum, params: MutPtr<GLfloat>) {
             unsafe { gles.GetFloatv(pname, std::ptr::null_mut()) };
             return;
         }
-        let mut values = match stage_guest_values::<GLfloat>(mem, params.cast(), 16) {
+        let mut values = match stage_guest_values::<GLfloat, _>(mem, params.cast(), 16) {
             Some(values) => values,
             None => { log_once!("Warning: glGetFloatv skipped because its output could not be staged."); return; }
         };
@@ -245,7 +245,7 @@ fn glGetIntegerv(env: &mut Environment, pname: GLenum, params: MutPtr<GLint>) {
                     unsafe { gles.GetIntegerv(pname, std::ptr::null_mut()) };
                     return;
                 }
-                let mut values = match stage_guest_values::<GLint>(mem, params.cast(), 16) {
+                let mut values = match stage_guest_values::<GLint, _>(mem, params.cast(), 16) {
                     Some(values) => values,
                     None => { log_once!("Warning: glGetIntegerv skipped because its output could not be staged."); return; }
                 };
@@ -300,7 +300,7 @@ fn glGetTexEnviv(env: &mut Environment, target: GLenum, pname: GLenum, params: M
             unsafe { gles.GetTexEnviv(target, pname, std::ptr::null_mut()) };
             return;
         }
-        let mut values = match stage_guest_values::<GLint>(mem, params.cast(), 16) {
+        let mut values = match stage_guest_values::<GLint, _>(mem, params.cast(), 16) {
             Some(values) => values,
             None => { log_once!("Warning: glGetTexEnviv skipped because its output could not be staged."); return; }
         };
@@ -316,7 +316,7 @@ fn glGetTexEnvfv(env: &mut Environment, target: GLenum, pname: GLenum, params: M
             unsafe { gles.GetTexEnvfv(target, pname, std::ptr::null_mut()) };
             return;
         }
-        let mut values = match stage_guest_values::<GLfloat>(mem, params.cast(), 16) {
+        let mut values = match stage_guest_values::<GLfloat, _>(mem, params.cast(), 16) {
             Some(values) => values,
             None => { log_once!("Warning: glGetTexEnvfv skipped because its output could not be staged."); return; }
         };
@@ -398,7 +398,7 @@ fn glColorMask(
 fn glClipPlanef(env: &mut Environment, plane: GLenum, equation: ConstPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
         let values = if equation.is_null() { None } else {
-            match stage_guest_values::<GLfloat>(mem, equation.cast(), 4) {
+            match stage_guest_values::<GLfloat, _>(mem, equation.cast(), 4) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glClipPlanef skipped because guest parameters could not be staged."); return; }
             }
@@ -409,7 +409,7 @@ fn glClipPlanef(env: &mut Environment, plane: GLenum, equation: ConstPtr<GLfloat
 fn glClipPlanex(env: &mut Environment, plane: GLenum, equation: ConstPtr<GLfixed>) {
     with_ctx_and_mem(env, |gles, mem| {
         let values = if equation.is_null() { None } else {
-            match stage_guest_values::<GLfixed>(mem, equation.cast(), 4) {
+            match stage_guest_values::<GLfixed, _>(mem, equation.cast(), 4) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glClipPlanex skipped because guest parameters could not be staged."); return; }
             }
@@ -520,7 +520,7 @@ fn glPointParameterx(env: &mut Environment, pname: GLenum, param: GLfixed) {
 fn glPointParameterfv(env: &mut Environment, pname: GLenum, params: ConstPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
         let values = if params.is_null() { None } else {
-            match stage_guest_values::<GLfloat>(mem, params.cast(), 4) {
+            match stage_guest_values::<GLfloat, _>(mem, params.cast(), 4) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glPointParameterfv skipped because guest parameters could not be staged."); return; }
             }
@@ -531,7 +531,7 @@ fn glPointParameterfv(env: &mut Environment, pname: GLenum, params: ConstPtr<GLf
 fn glPointParameterxv(env: &mut Environment, pname: GLenum, params: ConstPtr<GLfixed>) {
     with_ctx_and_mem(env, |gles, mem| {
         let values = if params.is_null() { None } else {
-            match stage_guest_values::<GLfixed>(mem, params.cast(), 4) {
+            match stage_guest_values::<GLfixed, _>(mem, params.cast(), 4) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glPointParameterxv skipped because guest parameters could not be staged."); return; }
             }
@@ -550,7 +550,7 @@ fn glFogx(env: &mut Environment, pname: GLenum, param: GLfixed) {
 fn glFogfv(env: &mut Environment, pname: GLenum, params: ConstPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
         let values = if params.is_null() { None } else {
-            match stage_guest_values::<GLfloat>(mem, params.cast(), 4) {
+            match stage_guest_values::<GLfloat, _>(mem, params.cast(), 4) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glFogfv skipped because guest parameters could not be staged."); return; }
             }
@@ -561,7 +561,7 @@ fn glFogfv(env: &mut Environment, pname: GLenum, params: ConstPtr<GLfloat>) {
 fn glFogxv(env: &mut Environment, pname: GLenum, params: ConstPtr<GLfixed>) {
     with_ctx_and_mem(env, |gles, mem| {
         let values = if params.is_null() { None } else {
-            match stage_guest_values::<GLfixed>(mem, params.cast(), 4) {
+            match stage_guest_values::<GLfixed, _>(mem, params.cast(), 4) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glFogxv skipped because guest parameters could not be staged."); return; }
             }
@@ -582,7 +582,7 @@ fn glLightx(env: &mut Environment, light: GLenum, pname: GLenum, param: GLfixed)
 fn glLightfv(env: &mut Environment, light: GLenum, pname: GLenum, params: ConstPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
         let values = if params.is_null() { None } else {
-            match stage_guest_values::<GLfloat>(mem, params.cast(), 4) {
+            match stage_guest_values::<GLfloat, _>(mem, params.cast(), 4) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glLightfv skipped because guest parameters could not be staged."); return; }
             }
@@ -593,7 +593,7 @@ fn glLightfv(env: &mut Environment, light: GLenum, pname: GLenum, params: ConstP
 fn glLightxv(env: &mut Environment, light: GLenum, pname: GLenum, params: ConstPtr<GLfixed>) {
     with_ctx_and_mem(env, |gles, mem| {
         let values = if params.is_null() { None } else {
-            match stage_guest_values::<GLfixed>(mem, params.cast(), 4) {
+            match stage_guest_values::<GLfixed, _>(mem, params.cast(), 4) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glLightxv skipped because guest parameters could not be staged."); return; }
             }
@@ -610,7 +610,7 @@ fn glLightModelx(env: &mut Environment, pname: GLenum, param: GLfixed) {
 fn glLightModelfv(env: &mut Environment, pname: GLenum, params: ConstPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
         let values = if params.is_null() { None } else {
-            match stage_guest_values::<GLfloat>(mem, params.cast(), 4) {
+            match stage_guest_values::<GLfloat, _>(mem, params.cast(), 4) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glLightModelfv skipped because guest parameters could not be staged."); return; }
             }
@@ -621,7 +621,7 @@ fn glLightModelfv(env: &mut Environment, pname: GLenum, params: ConstPtr<GLfloat
 fn glLightModelxv(env: &mut Environment, pname: GLenum, params: ConstPtr<GLfixed>) {
     with_ctx_and_mem(env, |gles, mem| {
         let values = if params.is_null() { None } else {
-            match stage_guest_values::<GLfixed>(mem, params.cast(), 4) {
+            match stage_guest_values::<GLfixed, _>(mem, params.cast(), 4) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glLightModelxv skipped because guest parameters could not be staged."); return; }
             }
@@ -642,7 +642,7 @@ fn glMaterialx(env: &mut Environment, face: GLenum, pname: GLenum, param: GLfixe
 fn glMaterialfv(env: &mut Environment, face: GLenum, pname: GLenum, params: ConstPtr<GLfloat>) {
     with_ctx_and_mem(env, |gles, mem| {
         let values = if params.is_null() { None } else {
-            match stage_guest_values::<GLfloat>(mem, params.cast(), 4) {
+            match stage_guest_values::<GLfloat, _>(mem, params.cast(), 4) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glMaterialfv skipped because guest parameters could not be staged."); return; }
             }
@@ -653,7 +653,7 @@ fn glMaterialfv(env: &mut Environment, face: GLenum, pname: GLenum, params: Cons
 fn glMaterialxv(env: &mut Environment, face: GLenum, pname: GLenum, params: ConstPtr<GLfixed>) {
     with_ctx_and_mem(env, |gles, mem| {
         let values = if params.is_null() { None } else {
-            match stage_guest_values::<GLfixed>(mem, params.cast(), 4) {
+            match stage_guest_values::<GLfixed, _>(mem, params.cast(), 4) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glMaterialxv skipped because guest parameters could not be staged."); return; }
             }
@@ -696,7 +696,7 @@ fn glDeleteBuffers(env: &mut Environment, n: GLsizei, buffers: ConstPtr<GLuint>)
                 return;
             }
         };
-        let values = match stage_guest_values::<GLuint>(mem, buffers.cast(), count) {
+        let values = match stage_guest_values::<GLuint, _>(mem, buffers.cast(), count) {
             Some(values) => values,
             None => {
                 log_once!("Warning: glDeleteBuffers skipped because guest names could not be staged.");
@@ -1718,7 +1718,7 @@ fn glLoadMatrixf(env: &mut Environment, m: ConstPtr<GLfloat>) {
             unsafe { gles.LoadMatrixf(std::ptr::null()) };
             return;
         }
-        let values = match stage_guest_values::<GLfloat>(mem, m.cast(), 16) {
+        let values = match stage_guest_values::<GLfloat, _>(mem, m.cast(), 16) {
             Some(values) => values,
             None => { log_once!("Warning: glLoadMatrixf skipped because its matrix could not be staged."); return; }
         };
@@ -1731,7 +1731,7 @@ fn glLoadMatrixx(env: &mut Environment, m: ConstPtr<GLfixed>) {
             unsafe { gles.LoadMatrixx(std::ptr::null()) };
             return;
         }
-        let values = match stage_guest_values::<GLfixed>(mem, m.cast(), 16) {
+        let values = match stage_guest_values::<GLfixed, _>(mem, m.cast(), 16) {
             Some(values) => values,
             None => { log_once!("Warning: glLoadMatrixx skipped because its matrix could not be staged."); return; }
         };
@@ -1744,7 +1744,7 @@ fn glMultMatrixf(env: &mut Environment, m: ConstPtr<GLfloat>) {
             unsafe { gles.MultMatrixf(std::ptr::null()) };
             return;
         }
-        let values = match stage_guest_values::<GLfloat>(mem, m.cast(), 16) {
+        let values = match stage_guest_values::<GLfloat, _>(mem, m.cast(), 16) {
             Some(values) => values,
             None => { log_once!("Warning: glMultMatrixf skipped because its matrix could not be staged."); return; }
         };
@@ -1757,7 +1757,7 @@ fn glMultMatrixx(env: &mut Environment, m: ConstPtr<GLfixed>) {
             unsafe { gles.MultMatrixx(std::ptr::null()) };
             return;
         }
-        let values = match stage_guest_values::<GLfixed>(mem, m.cast(), 16) {
+        let values = match stage_guest_values::<GLfixed, _>(mem, m.cast(), 16) {
             Some(values) => values,
             None => { log_once!("Warning: glMultMatrixx skipped because its matrix could not be staged."); return; }
         };
@@ -1933,7 +1933,7 @@ fn glDeleteTextures(env: &mut Environment, n: GLsizei, textures: ConstPtr<GLuint
                 return;
             }
         };
-        let values = match stage_guest_values::<GLuint>(mem, textures.cast(), count) {
+        let values = match stage_guest_values::<GLuint, _>(mem, textures.cast(), count) {
             Some(values) => values,
             None => {
                 log_once!("Warning: glDeleteTextures skipped because guest names could not be staged.");
@@ -1989,7 +1989,7 @@ fn glTexParameteriv(env: &mut Environment, target: GLenum, pname: GLenum, params
     }
     with_ctx_and_mem(env, |gles, mem| unsafe {
         let values = if params.is_null() { None } else {
-            match stage_guest_values::<GLint>(mem, params.cast(), 1) {
+            match stage_guest_values::<GLint, _>(mem, params.cast(), 1) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glTexParameteriv skipped because guest parameters could not be staged."); return; }
             }
@@ -2009,7 +2009,7 @@ fn glTexParameterfv(
     }
     with_ctx_and_mem(env, |gles, mem| unsafe {
         let values = if params.is_null() { None } else {
-            match stage_guest_values::<GLfloat>(mem, params.cast(), 1) {
+            match stage_guest_values::<GLfloat, _>(mem, params.cast(), 1) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glTexParameterfv skipped because guest parameters could not be staged."); return; }
             }
@@ -2029,7 +2029,7 @@ fn glTexParameterxv(
     }
     with_ctx_and_mem(env, |gles, mem| unsafe {
         let values = if params.is_null() { None } else {
-            match stage_guest_values::<GLfixed>(mem, params.cast(), 1) {
+            match stage_guest_values::<GLfixed, _>(mem, params.cast(), 1) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glTexParameterxv skipped because guest parameters could not be staged."); return; }
             }
@@ -2254,7 +2254,7 @@ fn glTexEnvfv(env: &mut Environment, target: GLenum, pname: GLenum, params: Cons
     // TODO: GL_POINT_SPRITE_OES
     with_ctx_and_mem(env, |gles, mem| {
         let values = if params.is_null() { None } else {
-            match stage_guest_values::<GLfloat>(mem, params.cast(), 4) {
+            match stage_guest_values::<GLfloat, _>(mem, params.cast(), 4) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glTexEnvfv skipped because guest parameters could not be staged."); return; }
             }
@@ -2267,7 +2267,7 @@ fn glTexEnvxv(env: &mut Environment, target: GLenum, pname: GLenum, params: Cons
     assert!(target == gles11::TEXTURE_ENV);
     with_ctx_and_mem(env, |gles, mem| {
         let values = if params.is_null() { None } else {
-            match stage_guest_values::<GLfixed>(mem, params.cast(), 4) {
+            match stage_guest_values::<GLfixed, _>(mem, params.cast(), 4) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glTexEnvxv skipped because guest parameters could not be staged."); return; }
             }
@@ -2280,7 +2280,7 @@ fn glTexEnviv(env: &mut Environment, target: GLenum, pname: GLenum, params: Cons
     assert!(target == gles11::TEXTURE_ENV);
     with_ctx_and_mem(env, |gles, mem| {
         let values = if params.is_null() { None } else {
-            match stage_guest_values::<GLint>(mem, params.cast(), 4) {
+            match stage_guest_values::<GLint, _>(mem, params.cast(), 4) {
                 Some(values) => Some(values),
                 None => { log_once!("Warning: glTexEnviv skipped because guest parameters could not be staged."); return; }
             }
@@ -2426,7 +2426,7 @@ fn glGetFramebufferAttachmentParameterivOES(
             unsafe { gles.GetFramebufferAttachmentParameterivOES(target, attachment, pname, std::ptr::null_mut()) };
             return;
         }
-        let mut values = match stage_guest_values::<GLint>(mem, params.cast(), 1) {
+        let mut values = match stage_guest_values::<GLint, _>(mem, params.cast(), 1) {
             Some(values) => values,
             None => { log_once!("Warning: glGetFramebufferAttachmentParameterivOES skipped because its output could not be staged."); return; }
         };
@@ -2448,7 +2448,7 @@ fn glGetRenderbufferParameterivOES(
             unsafe { gles.GetRenderbufferParameterivOES(target, pname, std::ptr::null_mut()) };
             return;
         }
-        let mut values = match stage_guest_values::<GLint>(mem, params.cast(), 1) {
+        let mut values = match stage_guest_values::<GLint, _>(mem, params.cast(), 1) {
             Some(values) => values,
             None => { log_once!("Warning: glGetRenderbufferParameterivOES skipped because its output could not be staged."); return; }
         };
@@ -2475,7 +2475,7 @@ fn glDeleteFramebuffersOES(env: &mut Environment, n: GLsizei, framebuffers: Cons
                 return;
             }
         };
-        let values = match stage_guest_values::<GLuint>(mem, framebuffers.cast(), count) {
+        let values = match stage_guest_values::<GLuint, _>(mem, framebuffers.cast(), count) {
             Some(values) => values,
             None => {
                 log_once!("Warning: glDeleteFramebuffersOES skipped because guest names could not be staged.");
@@ -2494,7 +2494,7 @@ fn glDeleteRenderbuffersOES(env: &mut Environment, n: GLsizei, renderbuffers: Co
                 return;
             }
         };
-        let values = match stage_guest_values::<GLuint>(mem, renderbuffers.cast(), count) {
+        let values = match stage_guest_values::<GLuint, _>(mem, renderbuffers.cast(), count) {
             Some(values) => values,
             None => {
                 log_once!("Warning: glDeleteRenderbuffersOES skipped because guest names could not be staged.");
@@ -2533,7 +2533,7 @@ fn glGetBufferParameteriv(
             unsafe { gles.GetBufferParameteriv(target, pname, std::ptr::null_mut()) };
             return;
         }
-        let mut values = match stage_guest_values::<GLint>(mem, params.cast(), 1) {
+        let mut values = match stage_guest_values::<GLint, _>(mem, params.cast(), 1) {
             Some(values) => values,
             None => { log_once!("Warning: glGetBufferParameteriv skipped because its output could not be staged."); return; }
         };

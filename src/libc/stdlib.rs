@@ -459,7 +459,7 @@ fn strtof(env: &mut Environment, nptr: ConstPtr<u8>, endptr: MutPtr<ConstPtr<u8>
         return 0.0;
     }
     let (number, length) = atof_inner(env, nptr).unwrap_or((0.0, 0));
-    if !endptr.is_null() && env.mem.try_write(endptr, (nptr + length).cast_mut()).is_none() {
+    if !endptr.is_null() && env.mem.try_write(endptr, (nptr + length)).is_none() {
         set_errno(env, EFAULT);
         return 0.0;
     }
@@ -564,7 +564,7 @@ fn wcstoul(
     env.mem.free(temp.cast());
     match parsed {
         Ok((value, length)) => {
-            if !endptr.is_null() && env.mem.try_write(endptr, nptr + length).is_none() {
+            if !endptr.is_null() && env.mem.try_write(endptr, (nptr + length).cast_mut()).is_none() {
                 set_errno(env, EFAULT); return 0;
             }
             value
