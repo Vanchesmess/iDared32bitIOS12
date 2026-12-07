@@ -717,9 +717,9 @@ fn copy_guest_bytes(mem: &Mem, source: ConstVoidPtr, size: usize) -> Option<Vec<
     Some(bytes)
 }
 
-fn stage_guest_values<T: Copy + Default>(
+fn stage_guest_values<T: Copy + Default, const MUT: bool>(
     mem: &Mem,
-    source: ConstVoidPtr,
+    source: Ptr<std::ffi::c_void, MUT>,
     count: usize,
 ) -> Option<Vec<T>> {
     let byte_len = count.checked_mul(std::mem::size_of::<T>())?;
@@ -920,7 +920,7 @@ unsafe fn translate_pointer_or_offset_to_guest(
         // Client-memory pointers are recovered from the context's guest
         // shadow state in glGetPointerv. A native pointer without a matching
         // shadow entry is not a guest address and must not be reverse-mapped.
-        std::ptr::null()
+        ConstVoidPtr::null()
     }
 }
 

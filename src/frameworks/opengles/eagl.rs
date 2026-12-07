@@ -67,7 +67,7 @@ const kEAGLRenderingAPIOpenGLES2: EAGLRenderingAPI = 2;
 const kEAGLRenderingAPIOpenGLES3: EAGLRenderingAPI = 3;
 
 /// Guest-side description of a GLES client array pointer.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub(super) struct ClientArrayPointerState {
     pub pointer: ConstVoidPtr,
     pub size: GLint,

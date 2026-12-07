@@ -281,6 +281,7 @@ struct div_t {
     rem: i32,
 }
 unsafe impl SafeRead for div_t {}
+unsafe impl crate::mem::SafeWrite for div_t {}
 impl_GuestRet_for_large_struct!(div_t);
 
 fn div(_env: &mut Environment, numer: i32, denom: i32) -> div_t {
