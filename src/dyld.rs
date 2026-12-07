@@ -486,23 +486,21 @@ impl Dyld {
             // It is often 0, but not always.
             let offset: u32 = mem.read(ptr_ptr).to_bits();
 
-            // Darwin's dyld_stub_binder is the resolver used by the original
-            // lazy-binding machinery. touchHLE/iDared rewrites every
-            // __symbol_stub entry in setup_lazy_linking() and resolves the
-            // corresponding __la_symbol_ptr itself on first call. Therefore
-            // a relocation for dyld_stub_binder is intentionally unused when
-            // it points into __la_symbol_ptr; leaving it unresolved is safe
-            // because the emulator replaces that slot before the stub jumps
-            // through it.
-            let is_lazy_symbol_pointer = bin
-                .get_section(SectionType::LazySymbolPointers)
+            // Darwin stores dyld_stub_binder in __nl_symbol_ptr for its
+            // native lazy-binding path. iDared rewrites every __symbol_stub
+            // in setup_lazy_linking() and resolves __la_symbol_ptr directly
+            // on first call, so this binder pointer is never called by the
+            // guest. Ignore only this known linker-owned slot; a reference to
+            // dyld_stub_binder anywhere else must remain visible as unresolved.
+            let is_non_lazy_symbol_pointer = bin
+                .get_section(SectionType::NonLazySymbolPointers)
                 .is_some_and(|section| {
                     ptr_ptr.to_bits() >= section.addr
                         && ptr_ptr.to_bits() < section.addr.saturating_add(section.size)
                 });
-            if name == "dyld_stub_binder" && is_lazy_symbol_pointer {
+            if name == "dyld_stub_binder" && is_non_lazy_symbol_pointer {
                 log_dbg!(
-                    "Ignoring dyld_stub_binder relocation in emulator-managed lazy pointer at {:#x} in {:?}",
+                    "Ignoring dyld_stub_binder relocation in emulator-managed non-lazy pointer at {:#x} in {:?}",
                     ptr_ptr.to_bits(),
                     bin.name
                 );
