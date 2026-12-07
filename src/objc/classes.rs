@@ -1274,9 +1274,10 @@ pub(super) fn class_copyPropertyList(
     } else {
         &env.objc.borrow::<ClassHostObject>(cls).properties
     };
-    let Some(count) = GuestUSize::try_from(properties.len()).ok() else {
+    let Ok(count_u32) = u32::try_from(properties.len()) else {
         return Ptr::null();
     };
+    let count: GuestUSize = count_u32;
     if !out_count.is_null() && env.mem.try_write(out_count, count).is_none() {
         return Ptr::null();
     }

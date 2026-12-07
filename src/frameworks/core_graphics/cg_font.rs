@@ -15,7 +15,7 @@ use crate::frameworks::core_foundation::{CFRelease, CFRetain, CFTypeRef};
 use crate::frameworks::core_graphics::cg_geometry::CGRectZero;
 use crate::frameworks::foundation::unichar;
 use crate::mem::{ConstPtr, GuestUSize, MutPtr};
-use crate::objc::{id, msg, msg_class, objc_classes, ClassExports, HostObject};
+use crate::objc::{id, msg, msg_class, nil, objc_classes, ClassExports, HostObject};
 use crate::Environment;
 
 // Note: on iOS SDK side this type is defined as a pointer to an opaque struct
@@ -39,8 +39,8 @@ pub const CLASSES: ClassExports = objc_classes! {
 };
 
 fn CGFontCreateWithDataProvider(env: &mut Environment, provider: CGDataProviderRef) -> CGFontRef {
-    let bytes = cg_data_provider::borrow_bytes(env, provider);
-    let font = Font::from_vec(bytes.to_vec());
+    let bytes = cg_data_provider::copy_bytes(env, provider);
+    let font = Font::from_vec(bytes);
     let host_obj = Box::new(CGFontHostObject { font });
     let class = env.objc.get_known_class("_touchHLE_CGFont", &mut env.mem);
     env.objc.alloc_object(class, host_obj, &mut env.mem)

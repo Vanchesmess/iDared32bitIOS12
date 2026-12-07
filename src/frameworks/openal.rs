@@ -115,12 +115,12 @@ fn source_value_count(param: ALenum) -> GuestUSize {
 struct GuestALCdevice {
     _filler: u8,
 }
-impl SafeWrite for GuestALCdevice {}
+unsafe impl SafeWrite for GuestALCdevice {}
 /// Opaque type in guest memory standing in for [ALCcontext] in host memory.
 struct GuestALCcontext {
     _filler: u8,
 }
-impl SafeWrite for GuestALCcontext {}
+unsafe impl SafeWrite for GuestALCcontext {}
 
 macro_rules! try_get_context {
     ($env: ident, $name: ident) => {
