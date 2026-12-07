@@ -297,7 +297,7 @@ impl GdbServer {
                     let length = GuestUSize::from_str_radix(length, 16).unwrap();
                     let mut packet = String::with_capacity(length as usize * 2);
                     let mut data = vec![0; length as usize];
-                    if env.mem.copy_from_guest(crate::mem::ConstVoidPtr::from_bits(addr), &mut data).is_some() {
+                    if env.mem.copy_from_guest(Ptr::from_bits(addr), &mut data).is_some() {
                         for byte in data {
                             write!(packet, "{byte:02x}").unwrap();
                         }

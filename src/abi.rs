@@ -309,7 +309,7 @@ macro_rules! impl_CallFromHost {
                     let old_sp = regs[Cpu::SP];
                     let old_fp = regs[FRAME_POINTER];
                     let frame = guest_frame_addresses(old_sp).filter(|(frame_sp, _)| {
-                        env.mem.is_valid_guest_range(crate::mem::ConstVoidPtr::from_bits(*frame_sp), 8)
+                        env.mem.is_valid_guest_range(Ptr::from_bits(*frame_sp), 8)
                     });
                     match frame {
                         Some((frame_sp, saved_lr_ptr))

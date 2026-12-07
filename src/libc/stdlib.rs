@@ -711,7 +711,7 @@ fn wcstol(
     env.mem.free(temp.cast());
     match parsed {
         Ok((value, length)) => {
-            if !endptr.is_null() && env.mem.try_write(endptr, nptr + length).is_none() {
+            if !endptr.is_null() && env.mem.try_write(endptr, (nptr + length).cast_mut()).is_none() {
                 set_errno(env, EFAULT); return 0;
             }
             value

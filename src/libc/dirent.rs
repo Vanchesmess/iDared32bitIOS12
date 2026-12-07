@@ -165,12 +165,11 @@ pub(super) fn readdir(env: &mut Environment, dirp: MutPtr<DIR>) -> MutPtr<dirent
         set_errno(env, EFAULT);
         return Ptr::null();
     };
-    let dir_idx = dir.idx;
     log_dbg!(
         "readdir: dirp {:?}, idx {}, entry '{:?}'",
         dirp,
-        dir_idx,
-        vec.get(dir_idx as usize)
+        dir.idx,
+        vec.get(dir.idx as usize)
     );
     if let Some((str, type_)) = vec.get(dir.idx as usize) {
         let (d_name, d_namlen) = copy_dirent_name(str);
