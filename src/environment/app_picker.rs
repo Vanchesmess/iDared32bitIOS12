@@ -44,6 +44,7 @@ use crate::options::Options;
 use crate::paths;
 use crate::Environment;
 use std::ffi::OsStr;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 enum PickerResult {
@@ -154,8 +155,34 @@ fn find_apps(options: &Options) -> Result<Vec<AppInfo>, String> {
     }
 }
 
-/// Moves loose .ipa files from the user data root and Imports into Games,
-/// where the app picker enumerates them. This lets users stage games in Files.
+/// Compares two files byte-for-byte without loading them fully into memory.
+#[cfg(any(target_os = "ios", target_os = "android"))]
+fn files_are_identical(first: &Path, second: &Path) -> std::io::Result<bool> {
+    let first_len = std::fs::metadata(first)?.len();
+    let second_len = std::fs::metadata(second)?.len();
+    if first_len != second_len {
+        return Ok(false);
+    }
+
+    let mut first_file = std::fs::File::open(first)?;
+    let mut second_file = std::fs::File::open(second)?;
+    let mut first_buffer = [0u8; 16 * 1024];
+    let mut second_buffer = [0u8; 16 * 1024];
+
+    loop {
+        let first_read = first_file.read(&mut first_buffer)?;
+        let second_read = second_file.read(&mut second_buffer)?;
+        if first_read != second_read || first_buffer[..first_read] != second_buffer[..second_read] {
+            return Ok(false);
+        }
+        if first_read == 0 {
+            return Ok(true);
+        }
+    }
+}
+
+/// Moves loose .ipa files from the user data root and Imports into Games.
+/// Identical packages are discarded instead of creating duplicate entries.
 #[cfg(any(target_os = "ios", target_os = "android"))]
 fn move_loose_ipas(apps_dir: &Path) {
     let base_path = paths::user_data_base_path();
@@ -182,12 +209,59 @@ fn move_loose_ipas(apps_dir: &Path) {
                 continue;
             }
 
+            // Compare against every IPA already in Games, not just matching names.
+            let mut identical_to_existing = false;
+            match std::fs::read_dir(apps_dir) {
+                Ok(existing_entries) => {
+                    for existing in existing_entries.flatten() {
+                        let existing_path = existing.path();
+                        let existing_is_ipa = existing_path
+                            .extension()
+                            .is_some_and(|ext| ext.eq_ignore_ascii_case("ipa"));
+                        if !existing_is_ipa || !existing_path.is_file() {
+                            continue;
+                        }
+                        match files_are_identical(&path, &existing_path) {
+                            Ok(true) => {
+                                log!(
+                                    "Removing duplicate IPA {}; identical package already exists at {}.",
+                                    path.display(),
+                                    existing_path.display()
+                                );
+                                identical_to_existing = true;
+                                break;
+                            }
+                            Ok(false) => {}
+                            Err(e) => {
+                                log!(
+                                    "Warning: Couldn't compare {} with {}: {}",
+                                    path.display(),
+                                    existing_path.display(),
+                                    e
+                                );
+                            }
+                        }
+                    }
+                }
+                Err(e) => {
+                    log!("Warning: Couldn't scan Games directory {}: {}", apps_dir.display(), e);
+                    continue;
+                }
+            }
+
+            if identical_to_existing {
+                if let Err(e) = std::fs::remove_file(&path) {
+                    log!("Warning: Couldn't remove duplicate {}: {}", path.display(), e);
+                }
+                continue;
+            }
+
             let dest = apps_dir.join(entry.file_name());
             if dest.exists() {
                 log!(
-                    "Not moving {} into {}, which already has a file of that name.",
+                    "Not moving {} into {}; a different file with that name already exists. Leaving it in Imports.",
                     path.display(),
-                    paths::apps_dir(),
+                    dest.display(),
                 );
                 continue;
             }
