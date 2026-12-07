@@ -13,8 +13,9 @@ use super::{CFIndex, CFRange};
 use crate::abi::{CallFromHost, GuestFunction};
 use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
 use crate::frameworks::foundation::NSUInteger;
-use crate::mem::{ConstVoidPtr, MutVoidPtr};
-use crate::objc::{id, msg, msg_class, Class};
+use crate::mem::{ConstPtr, ConstVoidPtr, MutVoidPtr};
+use crate::frameworks::foundation::ns_array;
+use crate::objc::{id, msg, msg_class, retain, Class, nil};
 use crate::Environment;
 
 #[allow(dead_code)]
@@ -37,6 +38,35 @@ pub const CONSTANTS: ConstantExports = &[(
     HostConstant::Custom(get_type_array_callbacks),
 )];
 
+fn CFArrayCreate(
+    env: &mut Environment,
+    allocator: CFAllocatorRef,
+    values: ConstPtr<ConstVoidPtr>,
+    num_values: CFIndex,
+    callbacks: ConstVoidPtr, // const CFArrayCallBacks*
+) -> CFArrayRef {
+    assert!(allocator == kCFAllocatorDefault || env.mem.read(allocator).is_system_default());
+    if num_values < 0 || (num_values > 0 && values.is_null()) {
+        return nil;
+    }
+
+    let mut objects = Vec::with_capacity(num_values as usize);
+    for index in 0..num_values as u32 {
+        let value: ConstVoidPtr = env.mem.read(values + index);
+        let object: id = value.cast().cast_mut();
+        if !callbacks.is_null() && object != nil {
+            retain(env, object);
+        }
+        objects.push(object);
+    }
+
+    if callbacks.is_null() {
+        ns_array::non_retaining_from_vec(env, objects)
+    } else {
+        ns_array::from_vec(env, objects)
+    }
+}
+
 fn CFArrayCreateMutable(
     env: &mut Environment,
     allocator: CFAllocatorRef,
@@ -44,7 +74,9 @@ fn CFArrayCreateMutable(
     callbacks: ConstVoidPtr, // TODO, should be `const CFArrayCallBacks*`
 ) -> CFMutableArrayRef {
     assert!(allocator == kCFAllocatorDefault || env.mem.read(allocator).is_system_default()); // unimplemented
-    assert!(capacity == 0); // TODO: fixed capacity support
+    assert!(capacity >= 0);
+    // Capacity is only a reservation hint; the NSArray implementation grows
+    // dynamically, so a non-zero hint does not change observable behavior.
 
     if callbacks.is_null() {
         msg_class![env; _touchHLE_NSMutableArray_non_retaining new]
@@ -139,6 +171,7 @@ fn CFArraySortValues(
 }
 
 pub const FUNCTIONS: FunctionExports = &[
+    export_c_func!(CFArrayCreate(_, _, _, _)),
     export_c_func!(CFArrayCreateMutable(_, _, _)),
     export_c_func!(CFArrayCreateMutableCopy(_, _, _)),
     export_c_func!(CFArraySortValues(_, _, _, _)),
