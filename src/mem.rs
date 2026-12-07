@@ -891,17 +891,40 @@ impl Mem {
         T: SafeWrite,
     {
         let ptr = self.alloc(guest_size_of::<T>()).cast();
-        self.write(ptr, value);
+        if ptr.is_null() {
+            return ptr;
+        }
+        if self.try_write(ptr, value).is_none() {
+            self.free(ptr.cast());
+            return MutPtr::null();
+        }
         ptr
     }
 
     /// Allocate and write a C string. This method will add a null terminator,
     /// so it is optimal if the input slice does not already contain one.
+    ///
+    /// Returns a null pointer if the length cannot be represented in the guest
+    /// address space, allocation fails, or the guest range cannot be written.
     pub fn alloc_and_write_cstr(&mut self, str_bytes: &[u8]) -> MutPtr<u8> {
-        let len = str_bytes.len().try_into().unwrap();
-        let ptr = self.alloc(len + 1).cast();
-        self.copy_to_guest(ptr.cast_void(), str_bytes).unwrap();
-        self.write(ptr + len, b'\0');
+        let Ok(len) = GuestUSize::try_from(str_bytes.len()) else {
+            return MutPtr::null();
+        };
+        let Some(allocation_size) = len.checked_add(1) else {
+            return MutPtr::null();
+        };
+        let ptr = self.alloc(allocation_size).cast();
+        if ptr.is_null() {
+            return ptr;
+        }
+        if self.copy_to_guest(ptr.cast_void(), str_bytes).is_none() {
+            self.free(ptr.cast());
+            return MutPtr::null();
+        }
+        if self.try_write(ptr + len, b'\0').is_none() {
+            self.free(ptr.cast());
+            return MutPtr::null();
+        }
         ptr
     }
 
