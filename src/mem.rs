@@ -258,8 +258,8 @@ pub const PAGE_SIZE_ALIGN_MASK: GuestUSize = 0xfff;
 
 /// The type that owns the guest memory and provides accessors for it.
 pub struct Mem {
-    /// Guest memory backing. Runtime memory uses sparse pages; the contiguous
-    /// variant remains as a transitional backend for legacy pointer APIs.
+    /// Guest memory backing. The runtime prefers contiguous memory when the
+    /// host can reserve it and falls back to sparse pages otherwise.
     backing: MemoryBacking,
 
     /// The size of the __PAGE_ZERO segment, where pointer accesses are trapped
