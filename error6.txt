@@ -1,0 +1,136 @@
+iDared 32bit b75c867 — https://idared32bit-emu.com/
+
+iDared 32bit: Base path for iDared 32bit files: /var/mobile/Containers/Data/Application/74E91A8A-0069-4914-BEA8-1D1F39D6213A/Documents
+No app specified, opening app picker. Use the --help flag to see command-line usage.
+window: Accelerometer detected: Accelerometer.
+gles: Creating an OpenGL ES 1.1 context:
+gles: Trying: Native OpenGL ES 1.1
+gles: => Success!
+window: Driver info: OpenGL ES-CM 1.1 Apple A7 GPU - 133.6 / Apple Inc. / Apple A7 GPU
+mem: Could not reserve contiguous guest memory; using sparse guest memory: mmap of 4296015872 bytes failed on 64-bit aarch64 (host page size 16384): Cannot allocate memory (os error 12); follow-up contiguous mapping probes: 4097 MiB: Mach vm_allocate failed (kern_return_t=3), 4096 MiB: Mach vm_allocate failed (kern_return_t=3), 2048 MiB: Mach vm_allocate failed (kern_return_t=3), 4097 MiB: PROT_NONE reservation failed (Cannot allocate memory (os error 12)), 4096 MiB: PROT_NONE reservation failed (Cannot allocate memory (os error 12)), 2048 MiB: PROT_NONE reservation failed (Cannot allocate memory (os error 12)), 4096 MiB: failed (Cannot allocate memory (os error 12)), 3072 MiB: failed (Cannot allocate memory (os error 12)), 2048 MiB: failed (Cannot allocate memory (os error 12)), 1024 MiB: mapped, 512 MiB: mapped
+environment::app_picker: No wallpaper found; filename can be one of: Wallpaper.png, Wallpaper.jpg, Wallpaper.jpeg; ideal size is 427×569 pixels
+Picked: /var/mobile/Containers/Data/Application/74E91A8A-0069-4914-BEA8-1D1F39D6213A/Documents/Games/Call of Duty WAW Zombies HD v1.5.0 (IOS 3.2+ for iPads Only).ipa
+App bundle info:
+- Display name: COD Zombies
+- Version: 1.5.0
+- Identifier: com.activision.kiwipad
+- Internal name (canonical): kiwi.app
+- Minimum OS version: 3.2
+- Required device capabilities: (not specified)
+- Device family: iPad
+
+No options found for this app in DefaultOptions.txt
+No options found for this app in /var/mobile/Containers/Data/Application/74E91A8A-0069-4914-BEA8-1D1F39D6213A/Documents/Options.txt
+
+environment: iPad device family is chosen.
+window: Accelerometer detected: Accelerometer.
+gles: Creating an OpenGL ES 1.1 context:
+gles: Trying: Native OpenGL ES 1.1
+gles: => Success!
+window: Driver info: OpenGL ES-CM 1.1 Apple A7 GPU - 133.6 / Apple Inc. / Apple A7 GPU
+mem: Could not reserve contiguous guest memory; using sparse guest memory: mmap of 4296015872 bytes failed on 64-bit aarch64 (host page size 16384): Cannot allocate memory (os error 12); follow-up contiguous mapping probes: 4097 MiB: Mach vm_allocate failed (kern_return_t=3), 4096 MiB: Mach vm_allocate failed (kern_return_t=3), 2048 MiB: Mach vm_allocate failed (kern_return_t=3), 4097 MiB: PROT_NONE reservation failed (Cannot allocate memory (os error 12)), 4096 MiB: PROT_NONE reservation failed (Cannot allocate memory (os error 12)), 2048 MiB: PROT_NONE reservation failed (Cannot allocate memory (os error 12)), 4096 MiB: failed (Cannot allocate memory (os error 12)), 3072 MiB: failed (Cannot allocate memory (os error 12)), 2048 MiB: failed (Cannot allocate memory (os error 12)), 1024 MiB: mapped, 512 MiB: mapped
+mach_o: Loading armv6 slice for "kiwi"
+mach_o: Warning: Unexpected segment name: __S3E_DATA
+environment: Warning: app binary depends on unimplemented or missing dylib "/System/Library/Frameworks/CoreAudio.framework/CoreAudio"
+environment: Warning: app binary depends on unimplemented or missing dylib "/System/Library/Frameworks/AddressBook.framework/AddressBook"
+mach_o: Loading armv7 slice for "libz.1.dylib"
+mach_o: Loading armv7 slice for "libstdc++.6.dylib"
+mach_o: Loading armv7 slice for "libgcc_s.1.dylib"
+dyld: Warning: unhandled non-lazy symbol "_glResolveMultisampleFramebufferAPPLE" at 0xa00bac in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_glRenderbufferStorageMultisampleAPPLE" at 0xa00bc0 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_kCAGravityTopLeft" at 0xa00bd4 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMediaItemPropertyArtist" at 0xa00bf8 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMediaItemPropertyIsCompilation" at 0xa00bfc in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMediaItemPropertyPlaybackDuration" at 0xa00c00 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMediaItemPropertyMediaType" at 0xa00c04 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMediaItemPropertyGenre" at 0xa00c08 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMediaItemPropertyAlbumTrackNumber" at 0xa00c0c in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMediaItemPropertyAlbumArtist" at 0xa00c10 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMediaItemPropertyAlbumTrackCount" at 0xa00c14 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMediaItemPropertyTitle" at 0xa00c18 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMediaItemPropertyLyrics" at 0xa00c1c in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMediaItemPropertyComposer" at 0xa00c20 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMediaItemPropertyAlbumTitle" at 0xa00c24 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMediaItemPropertyPersistentID" at 0xa00c28 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMediaItemPropertyDiscNumber" at 0xa00c2c in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMediaItemPropertyDiscCount" at 0xa00c30 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_UIPasteboardTypeListString" at 0xa00c34 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_ADBannerContentSizeIdentifier320x50" at 0xa00c88 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_ADBannerContentSizeIdentifier480x32" at 0xa00c90 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_kCLErrorDomain" at 0xa00c9c in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_kCLDistanceFilterNone" at 0xa00ca4 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMoviePlayerWillEnterFullscreenNotification" at 0xa00cbc in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMoviePlayerLoadStateDidChangeNotification" at 0xa00cc0 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMoviePlayerDidExitFullscreenNotification" at 0xa00cc4 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMoviePlayerPlaybackStateDidChangeNotification" at 0xa00cc8 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_MPMoviePlayerNowPlayingMovieDidChangeNotification" at 0xa00cd0 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_kCFTypeArrayCallBacks" at 0xa00cd8 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_NSHTTPCookieName" at 0xa00cdc in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_NSHTTPCookiePath" at 0xa00ce0 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_NSHTTPCookieValue" at 0xa00ce4 in "kiwi"
+dyld: Warning: unhandled non-lazy symbol "_NSHTTPCookieDomain" at 0xa00ce8 in "kiwi"
+dyld: Warning: unhandled external relocation "___mb_cur_max" in "libstdc++.6.dylib" at 0x374d54ac
+dyld: Warning: unhandled external relocation "dyld_stub_binder" in "libstdc++.6.dylib" at 0x374d5024
+dyld: Warning: unhandled non-lazy symbol "___mb_cur_max" at 0x374d54ac in "libstdc++.6.dylib"
+dyld: Warning: unhandled external relocation "dyld_stub_binder" in "libgcc_s.1.dylib" at 0x30009000
+objc::classes: Note: substituting fake class for FBRequest to improve compatibility
+objc::classes: Note: substituting fake class for FBSession to improve compatibility
+objc::classes: Note: substituting fake class for FBXMLHandler to improve compatibility
+objc::classes: Note: substituting fake class for FBDialog to improve compatibility
+objc::classes: Note: substituting fake class for FBLoginDialog to improve compatibility
+objc::classes: Note: substituting fake class for FBPermissionDialog to improve compatibility
+objc::classes: Note: substituting fake class for FBStreamDialog to improve compatibility
+CPU emulation begins now.
+environment: Found sorted order ["libgcc_s.1.dylib", "libz.1.dylib", "libstdc++.6.dylib", "kiwi"]
+Panic at src/mem.rs:632:13: Invalid guest read at 0x0 (0x2 bytes)
+Panic at src/mem.rs:632:13: Invalid guest read at 0x2 (0x2 bytes)
+environment: === CPU MEMORY ERROR DIAGNOSTICS ===
+environment: Thread: 0, PC: 0x3748b2c4, LR: 0x002b8000, SP: 0xffffeff8, CPSR: 0x00000030, mode: Thumb
+environment: R0: 0x002c1b50
+environment: R1: 0x002b8200
+environment: R2: 0x00000000
+environment: R3: 0x00000000
+environment: R4: 0x00000000
+environment: R5: 0x00000000
+environment: R6: 0x00000000
+environment: R7: 0xffffeff8
+environment: R8: 0x00000000
+environment: R9: 0x00000000
+environment: R10: 0x00000000
+environment: R11: 0x00000000
+environment: R12: 0x00000000
+environment: R13: 0xffffeff8
+environment: R14: 0x002b8000
+environment: R15: 0x3748b2c4
+environment: Thumb [0x3748b2bc] = Some(40402)
+environment: Thumb [0x3748b2be] = Some(4)
+environment: Thumb [0x3748b2c0] = Some(53140)
+environment: Thumb [0x3748b2c2] = Some(4)
+environment: Thumb [0x3748b2c4] = Some(46464)
+environment: Thumb [0x3748b2c6] = Some(44800)
+environment: Thumb [0x3748b2c8] = Some(8193)
+environment: Thumb [0x3748b2ca] = Some(63055)
+environment: PC belongs to binary "libstdc++.6.dylib", text base Some(927506432), sections: __text [0x3748b1e4..0x374ceaac)
+environment: === END CPU MEMORY ERROR DIAGNOSTICS ===
+Panic at src/environment.rs:1759:13: Error during CPU execution: MemoryError
+Register state immediately after panic:
+Dumping registers for current thread (#0)
+	 R0: 0x002c1b50	 R1: 0x002b8200	 R2: 0x00000000	 R3: 0x00000000
+	 R4: 0x00000000	 R5: 0x00000000	 R6: 0x00000000	 R7: 0xffffeff8
+	 R8: 0x00000000	 R9: 0x00000000	R10: 0x00000000	R11: 0x00000000
+	R12: 0x00000000	 SP: 0xffffeff8	 LR: 0x002b8000	 PC: 0x3748b2c4
+Attempting to produce stack trace for current thread (#0):
+ 0. 0x3748b2c5 (PC)
+ 1. [host function] (LR)
+ 2. 0x0
+Next FP ((null)) is outside the stack.
+No app specified, opening app picker. Use the --help flag to see command-line usage.
+window: Accelerometer detected: Accelerometer.
+gles: Creating an OpenGL ES 1.1 context:
+gles: Trying: Native OpenGL ES 1.1
+gles: => Success!
+window: Driver info: OpenGL ES-CM 1.1 Apple A7 GPU - 133.6 / Apple Inc. / Apple A7 GPU
+mem: Could not reserve contiguous guest memory; using sparse guest memory: mmap of 4296015872 bytes failed on 64-bit aarch64 (host page size 16384): Cannot allocate memory (os error 12); follow-up contiguous mapping probes: 4097 MiB: Mach vm_allocate failed (kern_return_t=3), 4096 MiB: Mach vm_allocate failed (kern_return_t=3), 2048 MiB: Mach vm_allocate failed (kern_return_t=3), 4097 MiB: PROT_NONE reservation failed (Cannot allocate memory (os error 12)), 4096 MiB: PROT_NONE reservation failed (Cannot allocate memory (os error 12)), 2048 MiB: PROT_NONE reservation failed (Cannot allocate memory (os error 12)), 4096 MiB: failed (Cannot allocate memory (os error 12)), 3072 MiB: failed (Cannot allocate memory (os error 12)), 2048 MiB: failed (Cannot allocate memory (os error 12)), 1024 MiB: mapped, 512 MiB: mapped
+environment::app_picker: No wallpaper found; filename can be one of: Wallpaper.png, Wallpaper.jpg, Wallpaper.jpeg; ideal size is 427×569 pixels
+window: Received app-will-resign-active event.
+frameworks::uikit: Handling app-will-resign-active event: exiting.
