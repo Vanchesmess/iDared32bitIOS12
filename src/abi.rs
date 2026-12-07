@@ -248,25 +248,37 @@ macro_rules! impl_CallFromHost {
             ) -> R {
                 let mut reg_offset = 0;
                 let regs = env.cpu.regs_mut();
+                let original_sp = regs[Cpu::SP];
                 let retval_ptr = R::SIZE_IN_MEM.map(|size| {
                     // Keep SP 8-byte aligned at the public call boundary.
-                    let allocation_size = size.saturating_add(7) & !7;
-                    regs[Cpu::SP] -= allocation_size;
-                    let ptr: ConstVoidPtr = Ptr::from_bits(regs[Cpu::SP]);
+                    let allocation_size = aligned_return_buffer_size(size)
+                        .unwrap_or_else(|| panic!("Guest struct return buffer size overflow: {size:#x}"));
+                    let new_sp = original_sp.checked_sub(allocation_size).unwrap_or_else(|| {
+                        panic!(
+                            "Guest stack underflow while reserving {allocation_size:#x} bytes for a struct return (SP={original_sp:#x})"
+                        )
+                    });
+                    let ptr: ConstVoidPtr = Ptr::from_bits(new_sp);
+                    assert!(
+                        env.mem.is_valid_guest_range(ptr, size),
+                        "Invalid guest struct return buffer at {new_sp:#x} ({size:#x} bytes)"
+                    );
+                    regs[Cpu::SP] = new_sp;
                     write_next_arg(&mut reg_offset, regs, &mut env.mem, ptr);
-                    (ptr, allocation_size)
+                    ptr
                 });
                 let required_reg_count = argument_register_count(
                     reg_offset,
                     &[$((<$P as GuestArg>::REG_COUNT, <$P as GuestArg>::ALIGNMENT)),*],
                 );
-                let old_sp = extend_stack_for_args(required_reg_count, regs);
+                let _old_sp = extend_stack_for_args(required_reg_count, regs);
                 $(write_next_arg::<$P>(&mut reg_offset, regs, &mut env.mem, args.$p);)*
                 self.call_from_guest(env);
                 let regs = env.cpu.regs_mut(); // reborrow
-                regs[Cpu::SP] = old_sp;
-                if let Some((retval_ptr, allocation_size)) = retval_ptr {
-                    regs[Cpu::SP] += allocation_size;
+                // Restore the exact original value rather than reconstructing it
+                // with an addition that could overflow.
+                regs[Cpu::SP] = original_sp;
+                if let Some(retval_ptr) = retval_ptr {
                     <R as GuestRet>::from_mem(retval_ptr, &env.mem)
                 } else {
                     <R as GuestRet>::from_regs(regs)
@@ -296,11 +308,23 @@ macro_rules! impl_CallFromHost {
                     let regs = env.cpu.regs_mut();
                     let old_sp = regs[Cpu::SP];
                     let old_fp = regs[FRAME_POINTER];
-                    regs[Cpu::SP] -= 8;
-                    regs[FRAME_POINTER] = regs[Cpu::SP];
-                    env.mem
-                        .write(Ptr::from_bits(regs[Cpu::SP]), old_fp);
-                    env.mem.write(Ptr::from_bits(regs[Cpu::SP] + 4), old_lr);
+                    let frame = guest_frame_addresses(old_sp).filter(|(frame_sp, _)| {
+                        env.mem.is_valid_guest_range(Ptr::from_bits(*frame_sp), 8)
+                    });
+                    match frame {
+                        Some((frame_sp, saved_lr_ptr))
+                            if env.mem.try_write(Ptr::from_bits(frame_sp), old_fp).is_some()
+                                && env.mem.try_write(Ptr::from_bits(saved_lr_ptr), old_lr).is_some() =>
+                        {
+                            regs[Cpu::SP] = frame_sp;
+                            regs[FRAME_POINTER] = frame_sp;
+                        }
+                        _ => {
+                            log!(
+                                "Skipping guest stack frame: invalid or unavailable frame at SP={old_sp:#x}"
+                            );
+                        }
+                    }
                     (old_sp, old_fp)
                 };
 
@@ -462,6 +486,18 @@ pub fn extend_stack_for_args(total_word_count: usize, regs: &mut [u32]) -> u32 {
         }
     }
     old
+}
+
+/// Round a structure return buffer up to the ABI's 8-byte stack alignment.
+fn aligned_return_buffer_size(size: GuestUSize) -> Option<GuestUSize> {
+    size.checked_add(7).map(|size| size & !7)
+}
+
+/// Calculate the saved frame-pointer and link-register slots without wrapping.
+fn guest_frame_addresses(old_sp: u32) -> Option<(u32, u32)> {
+    let frame_sp = old_sp.checked_sub(8)?;
+    let saved_lr_ptr = frame_sp.checked_add(4)?;
+    Some((frame_sp, saved_lr_ptr))
 }
 
 /// Calculate a guest stack word address without overflowing the 32-bit
@@ -838,6 +874,26 @@ mod abi_argument_layout_tests {
         assert_eq!(<u64 as GuestArg>::ALIGNMENT, 2);
         assert_eq!(<i64 as GuestArg>::ALIGNMENT, 2);
         assert_eq!(<f64 as GuestArg>::ALIGNMENT, 2);
+    }
+
+    #[test]
+    fn struct_return_buffer_alignment_rejects_size_overflow() {
+        use super::aligned_return_buffer_size;
+
+        assert_eq!(aligned_return_buffer_size(0), Some(0));
+        assert_eq!(aligned_return_buffer_size(1), Some(8));
+        assert_eq!(aligned_return_buffer_size(8), Some(8));
+        assert_eq!(aligned_return_buffer_size(9), Some(16));
+        assert_eq!(aligned_return_buffer_size(u32::MAX), None);
+    }
+
+    #[test]
+    fn guest_stack_frame_slots_reject_stack_underflow() {
+        use super::guest_frame_addresses;
+
+        assert_eq!(guest_frame_addresses(0x1000), Some((0x0ff8, 0x0ffc)));
+        assert_eq!(guest_frame_addresses(7), None);
+        assert_eq!(guest_frame_addresses(8), Some((0, 4)));
     }
 
     #[test]
