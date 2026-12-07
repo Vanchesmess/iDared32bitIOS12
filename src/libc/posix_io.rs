@@ -135,6 +135,7 @@ struct flock {
     whence: i16,
 }
 unsafe impl SafeRead for flock {}
+unsafe impl crate::mem::SafeWrite for flock {}
 
 pub type FLockFlag = i32;
 pub const LOCK_SH: FLockFlag = 1;

@@ -26,6 +26,7 @@ struct task_basic_info {
     policy: policy_t,
 }
 unsafe impl SafeRead for task_basic_info {}
+unsafe impl crate::mem::SafeWrite for task_basic_info {}
 
 #[allow(non_camel_case_types)]
 type task_name_t = mach_port_t;

@@ -41,6 +41,7 @@ pub struct malloc_zone_t {
     memalign: MutVoidPtr,
 }
 unsafe impl SafeRead for malloc_zone_t {}
+unsafe impl crate::mem::SafeWrite for malloc_zone_t {}
 
 impl malloc_zone_t {
     pub fn new(env: &mut Environment) -> malloc_zone_t {

@@ -22,6 +22,7 @@ struct pthread_once_t {
     init: u32,
 }
 unsafe impl SafeRead for pthread_once_t {}
+unsafe impl crate::mem::SafeWrite for pthread_once_t {}
 
 fn pthread_once(
     env: &mut Environment,

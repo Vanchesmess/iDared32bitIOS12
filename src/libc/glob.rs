@@ -37,6 +37,7 @@ struct glob_t {
     gl_stat: GuestFunction,     // TODO
 }
 unsafe impl SafeRead for glob_t {}
+unsafe impl crate::mem::SafeWrite for glob_t {}
 
 fn glob(
     env: &mut Environment,
