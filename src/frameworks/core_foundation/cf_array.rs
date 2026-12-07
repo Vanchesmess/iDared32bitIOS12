@@ -21,9 +21,9 @@ use crate::Environment;
 pub type CFArrayRef = super::CFTypeRef;
 pub type CFMutableArrayRef = super::CFTypeRef;
 
-/// The standard CFArray callbacks table. Our CFArray implementation maps
-/// this callback set to retaining NSMutableArray behavior, so the guest only
-/// needs a stable, non-null ABI-compatible table address.
+/// A guest-side placeholder for the standard CFArray callback table.
+/// CFArrayCreateMutable maps a non-null callback pointer to retaining
+/// NSMutableArray behavior, so the callback function fields are not invoked.
 fn get_type_array_callbacks(env: &mut Environment) -> crate::mem::ConstVoidPtr {
     let callbacks = env.mem.alloc(20).cast::<u32>();
     for index in 0..5 {
