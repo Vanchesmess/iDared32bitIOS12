@@ -127,7 +127,7 @@ fn dladdr(env: &mut Environment, addr: ConstVoidPtr, info: MutPtr<Dl_info>) -> i
 
 fn dlclose(env: &mut Environment, handle: MutVoidPtr) -> i32 {
     assert!(
-        handle == RTLD_DEFAULT || is_known_library(env.mem.cstr_at_utf8_owned(handle.cast()).unwrap())
+        handle == RTLD_DEFAULT || is_known_library(&env.mem.cstr_at_utf8_owned(handle.cast()).unwrap())
     );
     0 // success
 }

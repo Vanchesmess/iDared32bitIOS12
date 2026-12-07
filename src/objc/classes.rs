@@ -1041,7 +1041,7 @@ impl ObjC {
             if host_obj
                 .protocols
                 .iter()
-                .any(|&adopted| protocol_includes(mem, adopted, name))
+                .any(|&adopted| protocol_includes(mem, adopted, &name))
             {
                 return true;
             }

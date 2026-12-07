@@ -86,26 +86,36 @@ pub(super) fn opendir(env: &mut Environment, filename: ConstPtr<u8>) -> MutPtr<D
         return Ptr::null();
     }
 
-    let iter = match env.fs.enumerate_with_types(guest_path) {
-        Ok(iter) => iter,
+    // Consume the filesystem iterator into owned data before mutating env;
+    // the iterator borrows env.fs and must be dropped before set_errno().
+    let collected = env.fs.enumerate_with_types(guest_path).map(|iter| {
+        let mut entries = Vec::new();
+        let mut allocation_failed = false;
+        for (name, type_) in iter {
+            if entries.try_reserve(1).is_err() {
+                allocation_failed = true;
+                break;
+            }
+            let mut owned_name = String::new();
+            if owned_name.try_reserve(name.len()).is_err() {
+                allocation_failed = true;
+                break;
+            }
+            owned_name.push_str(name);
+            entries.push((owned_name, type_));
+        }
+        (entries, allocation_failed)
+    });
+    let (entries, allocation_failed) = match collected {
+        Ok(result) => result,
         Err(()) => {
             set_errno(env, ENOTDIR);
             return Ptr::null();
         }
     };
-    let mut entries = Vec::new();
-    for (name, type_) in iter {
-        if entries.try_reserve(1).is_err() {
-            set_errno(env, ENOMEM);
-            return Ptr::null();
-        }
-        let mut owned_name = String::new();
-        if owned_name.try_reserve(name.len()).is_err() {
-            set_errno(env, ENOMEM);
-            return Ptr::null();
-        }
-        owned_name.push_str(name);
-        entries.push((owned_name, type_));
+    if allocation_failed {
+        set_errno(env, ENOMEM);
+        return Ptr::null();
     }
 
     let dir = env.mem.alloc(guest_size_of::<DIR>()).cast::<DIR>();
@@ -141,7 +151,7 @@ pub(super) fn readdir(env: &mut Environment, dirp: MutPtr<DIR>) -> MutPtr<dirent
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    if dirp.is_null() || !env.mem.is_valid_guest_range(dirp.addr(), guest_size_of::<DIR>())
+    if dirp.is_null() || !env.mem.is_valid_guest_range(dirp.cast_const().cast_void(), guest_size_of::<DIR>())
         || !env.libc_state.dirent.open_dirs.contains_key(&dirp)
     {
         set_errno(env, EFAULT);
