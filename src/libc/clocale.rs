@@ -7,10 +7,10 @@
 
 use std::collections::hash_map::Entry;
 
-use crate::dyld::FunctionExports;
+use crate::dyld::{ConstantExports, FunctionExports, HostConstant};
 use crate::environment::Environment;
 use crate::export_c_func;
-use crate::mem::{ConstPtr, MutPtr};
+use crate::mem::{ConstPtr, ConstVoidPtr, MutPtr};
 
 pub type LocaleCategory = i32;
 pub const LC_ALL: LocaleCategory = 0;
@@ -50,5 +50,17 @@ pub fn setlocale(
     }
     env.libc_state.clocale.locale.get(&category).unwrap().cast()
 }
+
+/// The C locale uses single-byte characters, so MB_CUR_MAX is 1.
+/// Darwin's libstdc++ imports this data symbol from libSystem. Expose a
+/// guest-side integer rather than leaving the external relocation as NULL.
+fn get_mb_cur_max(env: &mut Environment) -> ConstVoidPtr {
+    env.mem.alloc_and_write(1i32).cast().cast_const()
+}
+
+pub const CONSTANTS: ConstantExports = &[(
+    "___mb_cur_max",
+    HostConstant::Custom(get_mb_cur_max),
+)];
 
 pub const FUNCTIONS: FunctionExports = &[export_c_func!(setlocale(_, _))];
