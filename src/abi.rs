@@ -394,7 +394,13 @@ fn read_next_arg<T: GuestArg>(
         if *reg_offset < 4 {
             *fake_reg = regs[*reg_offset];
         } else {
-            *fake_reg = mem.read(stack_ptr + (*reg_offset - 4).try_into().unwrap());
+            let stack_offset = *reg_offset - 4;
+            *fake_reg = stack_word_ptr(stack_ptr, stack_offset)
+                .and_then(|ptr| mem.try_read(ptr))
+                .unwrap_or_else(|| {
+                    log!("Invalid guest stack read at SP={:#x}, word offset={stack_offset}", stack_ptr.to_bits());
+                    0
+                });
         }
         *reg_offset += 1;
     }
@@ -437,11 +443,34 @@ fn stack_words_to_allocate(total_word_count: usize) -> usize {
 pub fn extend_stack_for_args(total_word_count: usize, regs: &mut [u32]) -> u32 {
     let old = regs[Cpu::SP];
     let allocation_words = stack_words_to_allocate(total_word_count);
-    if allocation_words != 0 {
-        let old_ptr: ConstPtr<u32> = Ptr::from_bits(old);
-        regs[Cpu::SP] = (old_ptr - allocation_words.try_into().unwrap()).to_bits()
+    if allocation_words == 0 {
+        return old;
+    }
+
+    let allocation_bytes = u32::try_from(allocation_words)
+        .ok()
+        .and_then(|words| words.checked_mul(std::mem::size_of::<u32>() as u32));
+    match allocation_bytes.and_then(|bytes| old.checked_sub(bytes)) {
+        Some(new_sp) => regs[Cpu::SP] = new_sp,
+        None => {
+            log!(
+                "Guest stack underflow while reserving {allocation_words} argument words (SP={old:#x})"
+            );
+            // Make subsequent fallible argument writes fail rather than wrap
+            // around and corrupt an unrelated guest address.
+            regs[Cpu::SP] = 0;
+        }
     }
     old
+}
+
+/// Calculate a guest stack word address without overflowing the 32-bit
+/// guest address space.
+fn stack_word_ptr(base: ConstPtr<u32>, word_offset: usize) -> Option<ConstPtr<u32>> {
+    let byte_offset = u32::try_from(word_offset)
+        .ok()?
+        .checked_mul(std::mem::size_of::<u32>() as u32)?;
+    base.to_bits().checked_add(byte_offset).map(Ptr::from_bits)
 }
 
 /// Write a single argument to registers or the stack. Call this for each
@@ -472,8 +501,17 @@ pub fn write_next_arg<T: GuestArg>(
         if *reg_offset < 4 {
             regs[*reg_offset] = fake_reg;
         } else {
-            let stack_ptr: MutPtr<u32> = Ptr::from_bits(regs[Cpu::SP]);
-            mem.write(stack_ptr + (*reg_offset - 4).try_into().unwrap(), fake_reg);
+            let stack_ptr: ConstPtr<u32> = Ptr::from_bits(regs[Cpu::SP]);
+            let stack_offset = *reg_offset - 4;
+            let written = stack_word_ptr(stack_ptr, stack_offset)
+                .map(|ptr| mem.try_write(ptr.cast_mut(), fake_reg).is_some())
+                .unwrap_or(false);
+            if !written {
+                log!(
+                    "Invalid guest stack write at SP={:#x}, word offset={stack_offset}",
+                    stack_ptr.to_bits()
+                );
+            }
         }
         *reg_offset += 1;
     }
