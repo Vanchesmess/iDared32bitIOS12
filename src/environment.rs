@@ -1688,6 +1688,58 @@ impl Environment {
     /// connected. Returns [true] if the CPU should step and then resume
     /// debugging, or [false] if it should resume normal execution.
     fn debug_cpu_error(&mut self, error: cpu::CpuError) {
+        if matches!(error, cpu::CpuError::MemoryError) {
+            let regs = self.cpu.regs();
+            let pc = regs[cpu::Cpu::PC];
+            let cpsr = self.cpu.cpsr();
+            let thumb = (cpsr & cpu::Cpu::CPSR_THUMB) != 0;
+
+            log!("=== CPU MEMORY ERROR DIAGNOSTICS ===");
+            log!(
+                "Thread: {}, PC: {:#010x}, LR: {:#010x}, SP: {:#010x}, CPSR: {:#010x}, mode: {}",
+                self.current_thread,
+                pc,
+                regs[cpu::Cpu::LR],
+                regs[cpu::Cpu::SP],
+                cpsr,
+                if thumb { "Thumb" } else { "ARM" }
+            );
+            for (index, value) in regs.iter().enumerate() {
+                log!("R{}: {:#010x}", index, value);
+            }
+
+            // Dump nearby instruction bytes using fallible reads. Memory-error
+            // diagnostics must never trigger a second panic if PC is invalid.
+            if thumb {
+                for offset in [-8i32, -6, -4, -2, 0, 2, 4, 6] {
+                    let address = pc.wrapping_add_signed(offset);
+                    let value = self.mem.try_read(mem::ConstPtr::<u16>::from_bits(address));
+                    log!("Thumb [{:#010x}] = {:?}", address, value);
+                }
+            } else {
+                for offset in [-12i32, -8, -4, 0, 4, 8] {
+                    let address = pc.wrapping_add_signed(offset);
+                    let value = self.mem.try_read(mem::ConstPtr::<u32>::from_bits(address));
+                    log!("ARM   [{:#010x}] = {:?}", address, value);
+                }
+            }
+
+            for bin in &self.bins {
+                let pc_sections: Vec<_> = bin.sections.iter()
+                    .filter(|section| pc >= section.addr && pc < section.addr.saturating_add(section.size))
+                    .map(|section| format!("{} [{:#010x}..{:#010x})", section.name, section.addr, section.addr.saturating_add(section.size)))
+                    .collect();
+                if !pc_sections.is_empty() {
+                    log!(
+                        "PC belongs to binary {:?}, text base {:?}, sections: {}",
+                        bin.name,
+                        bin.text_segment_base,
+                        pc_sections.join(", ")
+                    );
+                }
+            }
+            log!("=== END CPU MEMORY ERROR DIAGNOSTICS ===");
+        }
         if matches!(error, cpu::CpuError::UndefinedInstruction)
             || matches!(error, cpu::CpuError::Breakpoint)
         {
