@@ -1046,10 +1046,94 @@ fn app_picker_inner(
     let mut current_page_idx = 0;
     // If an app is picked, this loop returns. If the user quits touchHLE, the
     // process exits.
-    let app_path = loop {
+    let picked = loop {
         run_run_loop_single_iteration(env, main_run_loop);
         let host_obj = env.objc.borrow_mut::<AppPickerDelegateHostObject>(delegate);
+        let open_browser = std::mem::take(&mut host_obj.file_browser_open);
+        drop(host_obj);
 
+        if open_browser {
+            let root = paths::user_data_base_path();
+            let (view, items) = build_file_browser(env, delegate, app_frame, &root, &root);
+            let mut host_obj = env.objc.borrow_mut::<AppPickerDelegateHostObject>(delegate);
+            host_obj.file_browser_root = Some(root.clone());
+            host_obj.file_browser_path = Some(root);
+            host_obj.file_browser_items = items;
+            host_obj.file_browser_view = view;
+            () = msg![env; main_view addSubview:view];
+            continue;
+        }
+
+        let (close_browser, back_browser, clicked, root, current, items, browser_view) = {
+            let mut host_obj = env.objc.borrow_mut::<AppPickerDelegateHostObject>(delegate);
+            (
+                std::mem::take(&mut host_obj.file_browser_close),
+                std::mem::take(&mut host_obj.file_browser_back),
+                host_obj.file_browser_item.take(),
+                host_obj.file_browser_root.clone(),
+                host_obj.file_browser_path.clone(),
+                host_obj.file_browser_items.clone(),
+                host_obj.file_browser_view,
+            )
+        };
+        if close_browser {
+            if browser_view != nil { () = msg![env; browser_view removeFromSuperview]; }
+            let mut host_obj = env.objc.borrow_mut::<AppPickerDelegateHostObject>(delegate);
+            host_obj.file_browser_root = None;
+            host_obj.file_browser_path = None;
+            host_obj.file_browser_items.clear();
+            host_obj.file_browser_view = nil;
+            continue;
+        }
+        if back_browser {
+            if let (Some(root), Some(current)) = (root.clone(), current.clone()) {
+                if current != root {
+                    let parent = current.parent().unwrap_or(&root).to_path_buf();
+                    if browser_view != nil { () = msg![env; browser_view removeFromSuperview]; }
+                    let (view, items) = build_file_browser(env, delegate, app_frame, &root, &parent);
+                    let mut host_obj = env.objc.borrow_mut::<AppPickerDelegateHostObject>(delegate);
+                    host_obj.file_browser_path = Some(parent);
+                    host_obj.file_browser_items = items;
+                    host_obj.file_browser_view = view;
+                    () = msg![env; main_view addSubview:view];
+                }
+            }
+            continue;
+        }
+        if let (Some(index), Some(root), Some(current)) = (clicked, root.clone(), current.clone()) {
+            if let Some(selected) = items.get(index).cloned() {
+                let is_app = selected.extension().and_then(OsStr::to_str).map_or(false, |e| e.eq_ignore_ascii_case("app"));
+                if selected.is_dir() && !is_app {
+                    if browser_view != nil { () = msg![env; browser_view removeFromSuperview]; }
+                    let (view, items) = build_file_browser(env, delegate, app_frame, &root, &selected);
+                    let mut host_obj = env.objc.borrow_mut::<AppPickerDelegateHostObject>(delegate);
+                    host_obj.file_browser_path = Some(selected);
+                    host_obj.file_browser_items = items;
+                    host_obj.file_browser_view = view;
+                    () = msg![env; main_view addSubview:view];
+                } else {
+                    match import_game_into_games(&selected, &root) {
+                        Ok(()) => {
+                            echo!("Imported {} into Games.", selected.display());
+                            if browser_view != nil { () = msg![env; browser_view removeFromSuperview]; }
+                            break PickerResult::Reload;
+                        }
+                        Err(error) => {
+                            echo!("Couldn't import {}: {}", selected.display(), error);
+                            if browser_view != nil { () = msg![env; browser_view removeFromSuperview]; }
+                            let (view, items) = build_file_browser(env, delegate, app_frame, &root, &current);
+                            let mut host_obj = env.objc.borrow_mut::<AppPickerDelegateHostObject>(delegate);
+                            host_obj.file_browser_items = items;
+                            host_obj.file_browser_view = view;
+                            () = msg![env; main_view addSubview:view];
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+
+        let host_obj = env.objc.borrow_mut::<AppPickerDelegateHostObject>(delegate);
         if std::mem::take(&mut host_obj.prev_page) {
             if current_page_idx > 0 {
                 current_page_idx -= 1;
@@ -1113,7 +1197,7 @@ fn app_picker_inner(
 
                 let app_path = &apps.as_ref().unwrap()[app_idx].path;
                 echo!("Picked: {}", app_path.display());
-                break app_path.clone();
+                break PickerResult::App(app_path.clone());
             }
             continue;
         }
@@ -1502,6 +1586,127 @@ fn update_icon_grid(
             release(env, truncated);
         }
     }
+}
+
+/// Native UIKit file browser used by the iOS 12 legacy picker.
+fn build_file_browser(env: &mut Environment, delegate: id, frame: CGRect, root: &Path, current: &Path) -> (id, Vec<PathBuf>) {
+    let view: id = msg_class![env; UIView alloc];
+    let view: id = msg![env; view initWithFrame:frame];
+    let bg: id = msg_class![env; UIColor darkGrayColor];
+    () = msg![env; view setBackgroundColor:bg];
+
+    let relative = current.strip_prefix(root).unwrap_or(Path::new(""));
+    let heading = if relative.as_os_str().is_empty() { "iDared Files".to_owned() }
+        else { format!("iDared Files / {}", relative.display()) };
+    let title: id = msg_class![env; UILabel alloc];
+    let title: id = msg![env; title initWithFrame:(CGRect {
+        origin: CGPoint { x: 12.0, y: 12.0 },
+        size: CGSize { width: frame.size.width - 24.0, height: 30.0 },
+    })];
+    let title_text = ns_string::from_rust_string(env, heading);
+    () = msg![env; title setText:title_text];
+    let white: id = msg_class![env; UIColor whiteColor];
+    () = msg![env; title setTextColor:white];
+    () = msg![env; view addSubview:title];
+
+    for (i, (label, selector_name)) in [("Back", "fileBrowserGoBack"), ("Close", "fileBrowserClose")].iter().enumerate() {
+        let button: id = msg_class![env; UIButton buttonWithType:UIButtonTypeRoundedRect];
+        let text = ns_string::get_static_str(env, label);
+        () = msg![env; button setTitle:text forState:UIControlStateNormal];
+        () = msg![env; button setFrame:(CGRect {
+            origin: CGPoint { x: 12.0 + i as f32 * 100.0, y: 48.0 },
+            size: CGSize { width: 88.0, height: 34.0 },
+        })];
+        let selector = env.objc.lookup_selector(selector_name).unwrap();
+        () = msg![env; button addTarget:delegate action:selector forControlEvents:UIControlEventTouchUpInside];
+        () = msg![env; view addSubview:button];
+    }
+
+    let scroll: id = msg_class![env; UIScrollView alloc];
+    let scroll_frame = CGRect {
+        origin: CGPoint { x: 0.0, y: 92.0 },
+        size: CGSize { width: frame.size.width, height: (frame.size.height - 92.0).max(0.0) },
+    };
+    let scroll: id = msg![env; scroll initWithFrame:scroll_frame];
+    let mut items = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(current) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(kind) = entry.file_type() else { continue };
+            if kind.is_symlink() { continue; }
+            let is_ipa = path.extension().and_then(OsStr::to_str).map_or(false, |e| e.eq_ignore_ascii_case("ipa"));
+            if kind.is_dir() || (kind.is_file() && is_ipa) { items.push(path); }
+        }
+    }
+    items.sort_by_key(|p| {
+        let app = p.extension().and_then(OsStr::to_str).map_or(false, |e| e.eq_ignore_ascii_case("app"));
+        (!(p.is_dir() && !app), p.file_name().unwrap_or_default().to_string_lossy().to_lowercase())
+    });
+    const ROW: f32 = 46.0;
+    for (index, path) in items.iter().enumerate() {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let is_app = path.extension().and_then(OsStr::to_str).map_or(false, |e| e.eq_ignore_ascii_case("app"));
+        let label = if path.is_dir() && !is_app { format!("{}/", name) } else { name.into_owned() };
+        let button: id = msg_class![env; UIButton buttonWithType:UIButtonTypeRoundedRect];
+        let text = ns_string::from_rust_string(env, label);
+        () = msg![env; button setTitle:text forState:UIControlStateNormal];
+        () = msg![env; button setFrame:(CGRect {
+            origin: CGPoint { x: 8.0, y: index as f32 * ROW },
+            size: CGSize { width: (frame.size.width - 16.0).max(80.0), height: ROW - 2.0 },
+        })];
+        () = msg![env; button setTag:(index as isize)];
+        let selector = env.objc.lookup_selector("fileBrowserItemTapped:").unwrap();
+        () = msg![env; button addTarget:delegate action:selector forControlEvents:UIControlEventTouchUpInside];
+        () = msg![env; scroll addSubview:button];
+    }
+    () = msg![env; scroll setContentSize:(CGSize {
+        width: scroll_frame.size.width,
+        height: (items.len() as f32 * ROW).max(scroll_frame.size.height),
+    })];
+    () = msg![env; view addSubview:scroll];
+    (view, items)
+}
+
+fn copy_directory_without_symlinks(source: &Path, destination: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(destination)?;
+    for entry in std::fs::read_dir(source)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        if kind.is_symlink() { continue; }
+        let target = destination.join(entry.file_name());
+        if kind.is_dir() { copy_directory_without_symlinks(&entry.path(), &target)?; }
+        else if kind.is_file() { std::fs::copy(entry.path(), target)?; }
+    }
+    Ok(())
+}
+
+fn import_game_into_games(source: &Path, root: &Path) -> Result<(), String> {
+    let source = source.canonicalize().map_err(|e| e.to_string())?;
+    let root = root.canonicalize().map_err(|e| e.to_string())?;
+    if !source.starts_with(&root) { return Err("Selected item is outside iDared Documents.".to_owned()); }
+    let ext = source.extension().and_then(OsStr::to_str).unwrap_or("");
+    if !ext.eq_ignore_ascii_case("ipa") && !ext.eq_ignore_ascii_case("app") {
+        return Err("Only .ipa files and .app bundles can be imported.".to_owned());
+    }
+    let games = root.join(paths::apps_dir());
+    std::fs::create_dir_all(&games).map_err(|e| e.to_string())?;
+    if source.parent() == Some(games.as_path()) {
+        return Err("This game is already in Games.".to_owned());
+    }
+    let name = source.file_name().ok_or("Selected item has no name.")?;
+    let mut destination = games.join(name);
+    if destination.exists() {
+        let stem = source.file_stem().and_then(OsStr::to_str).unwrap_or("Game");
+        let mut suffix = 2;
+        loop {
+            let candidate = games.join(format!("{} ({}).{}", stem, suffix, ext));
+            if !candidate.exists() { destination = candidate; break; }
+            suffix += 1;
+        }
+    }
+    if source.is_dir() { copy_directory_without_symlinks(&source, &destination).map_err(|e| e.to_string())?; }
+    else { std::fs::copy(&source, &destination).map_err(|e| e.to_string())?; }
+    Ok(())
 }
 
 fn make_button_row(
