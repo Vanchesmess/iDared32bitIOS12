@@ -1,0 +1,423 @@
+{"app_name":"iDared 32bit","timestamp":"2026-12-07 10:52:24.02 +0200","app_version":"1.5.3","slice_uuid":"dc5e8238-f12e-32e1-a858-bb86716aa878","adam_id":0,"build_version":"2","bundleID":"org.alexmartin.idared32bit","share_with_app_devs":false,"is_first_party":false,"bug_type":"109","os_version":"iPhone OS 12.5.8 (16H88)","incident_id":"3A34A4DE-2FFE-43F2-BA6E-46CFE98D129A","name":"iDared 32bit"}
+Incident Identifier: 3A34A4DE-2FFE-43F2-BA6E-46CFE98D129A
+CrashReporter Key:   4bbf86d4bad688f3a157528055952b653b4a4d2a
+Hardware Model:      iPad4,2
+Process:             iDared 32bit [887]
+Path:                /private/var/containers/Bundle/Application/DC4421FB-F394-4E11-B560-76DED33C7BD9/iDared 32bit.app/iDared 32bit
+Identifier:          org.alexmartin.idared32bit
+Version:             2 (1.5.3)
+Code Type:           ARM-64 (Native)
+Role:                Non UI
+Parent Process:      launchd [1]
+Coalition:           org.alexmartin.idared32bit [669]
+
+
+Date/Time:           2026-12-07 10:52:23.7303 +0200
+Launch Time:         2026-12-07 10:52:23.1706 +0200
+OS Version:          iPhone OS 12.5.8 (16H88)
+Baseband Version:    10.80.02
+Report Version:      104
+
+Exception Type:  EXC_CRASH (SIGABRT)
+Exception Codes: 0x0000000000000000, 0x0000000000000000
+Exception Note:  EXC_CORPSE_NOTIFY
+Triggered by Thread:  0
+
+Application Specific Information:
+abort() called
+
+Thread 0 name:  Dispatch queue: com.apple.main-thread
+Thread 0 Crashed:
+0   libsystem_kernel.dylib        	0x00000001bf0ae0dc 0x1bf08b000 + 143580
+1   libsystem_pthread.dylib       	0x00000001bf127094 0x1bf125000 + 8340
+2   libsystem_c.dylib             	0x00000001bf006ea8 0x1befac000 + 372392
+3   iDared 32bit                  	0x0000000100d14bb4 0x10029c000 + 10980276
+4   iDared 32bit                  	0x0000000100d142ec 0x10029c000 + 10978028
+5   iDared 32bit                  	0x0000000100cc81b0 0x10029c000 + 10666416
+6   iDared 32bit                  	0x0000000100cb632c 0x10029c000 + 10593068
+7   iDared 32bit                  	0x0000000100caf280 0x10029c000 + 10564224
+8   iDared 32bit                  	0x0000000100cb6bc8 0x10029c000 + 10595272
+9   iDared 32bit                  	0x0000000100d15f64 0x10029c000 + 10985316
+10  iDared 32bit                  	0x0000000100d15eec 0x10029c000 + 10985196
+11  iDared 32bit                  	0x0000000100d16040 0x10029c000 + 10985536
+12  iDared 32bit                  	0x0000000100a98704 0x10029c000 + 8374020
+13  iDared 32bit                  	0x0000000100c9ffa8 0x10029c000 + 10502056
+14  Foundation                    	0x00000001bff8722c 0x1bfe65000 + 1188396
+15  CoreFoundation                	0x00000001bf4a4554 0x1bf3f9000 + 701780
+16  CoreFoundation                	0x00000001bf4a4284 0x1bf3f9000 + 701060
+17  CoreFoundation                	0x00000001bf4a3ab8 0x1bf3f9000 + 699064
+18  CoreFoundation                	0x00000001bf49ea08 0x1bf3f9000 + 678408
+19  CoreFoundation                	0x00000001bf49dfb4 0x1bf3f9000 + 675764
+20  GraphicsServices              	0x00000001c16a179c 0x1c1697000 + 42908
+21  UIKitCore                     	0x00000001eb967c38 0x1eb0ab000 + 9161784
+22  iDared 32bit                  	0x0000000100c9e6f8 0x10029c000 + 10495736
+23  libdyld.dylib                 	0x00000001bef618e0 0x1bef60000 + 6368
+
+Thread 1:
+0   libsystem_pthread.dylib       	0x00000001bf133cd0 0x1bf125000 + 60624
+
+Thread 2:
+0   libsystem_pthread.dylib       	0x00000001bf133cd0 0x1bf125000 + 60624
+
+Thread 3 name:  com.apple.uikit.eventfetch-thread
+Thread 3:
+0   libsystem_kernel.dylib        	0x00000001bf0a30f4 0x1bf08b000 + 98548
+1   libsystem_kernel.dylib        	0x00000001bf0a25a0 0x1bf08b000 + 95648
+2   CoreFoundation                	0x00000001bf4a3914 0x1bf3f9000 + 698644
+3   CoreFoundation                	0x00000001bf49e824 0x1bf3f9000 + 677924
+4   CoreFoundation                	0x00000001bf49dfb4 0x1bf3f9000 + 675764
+5   Foundation                    	0x00000001bfe6c95c 0x1bfe65000 + 31068
+6   Foundation                    	0x00000001bfe6c7ec 0x1bfe65000 + 30700
+7   UIKitCore                     	0x00000001eba4d754 0x1eb0ab000 + 10102612
+8   Foundation                    	0x00000001bff994a0 0x1bfe65000 + 1262752
+9   libsystem_pthread.dylib       	0x00000001bf1302c0 0x1bf125000 + 45760
+10  libsystem_pthread.dylib       	0x00000001bf130220 0x1bf125000 + 45600
+11  libsystem_pthread.dylib       	0x00000001bf133cdc 0x1bf125000 + 60636
+
+Thread 4:
+0   libsystem_pthread.dylib       	0x00000001bf133cd0 0x1bf125000 + 60624
+
+Thread 5:
+0   libsystem_pthread.dylib       	0x00000001bf133cd0 0x1bf125000 + 60624
+
+Thread 6:
+0   libsystem_pthread.dylib       	0x00000001bf133cd0 0x1bf125000 + 60624
+
+Thread 7 name:  com.apple.CoreMotion.MotionThread
+Thread 7:
+0   libsystem_kernel.dylib        	0x00000001bf0a30f4 0x1bf08b000 + 98548
+1   libsystem_kernel.dylib        	0x00000001bf0a25a0 0x1bf08b000 + 95648
+2   CoreFoundation                	0x00000001bf4a3914 0x1bf3f9000 + 698644
+3   CoreFoundation                	0x00000001bf49e824 0x1bf3f9000 + 677924
+4   CoreFoundation                	0x00000001bf49dfb4 0x1bf3f9000 + 675764
+5   CoreFoundation                	0x00000001bf49ed10 0x1bf3f9000 + 679184
+6   CoreMotion                    	0x00000001c4e77be8 0x1c4e03000 + 478184
+7   libsystem_pthread.dylib       	0x00000001bf1302c0 0x1bf125000 + 45760
+8   libsystem_pthread.dylib       	0x00000001bf130220 0x1bf125000 + 45600
+9   libsystem_pthread.dylib       	0x00000001bf133cdc 0x1bf125000 + 60636
+
+Thread 0 crashed with ARM Thread State (64-bit):
+    x0: 0x0000000000000000   x1: 0x0000000000000000   x2: 0x0000000000000000   x3: 0x0000000100ccf2c4
+    x4: 0x0000000000000000   x5: 0x0000000000000020   x6: 0x0000000000000064   x7: 0x0000000000000960
+    x8: 0x0000000000000800   x9: 0x00000001bf12b888  x10: 0x00000001bf126f18  x11: 0x00000001fab80d13
+   x12: 0x00000001fab80d13  x13: 0x0000000000000016  x14: 0x0000000000000001  x15: 0x0000000000000881
+   x16: 0x0000000000000148  x17: 0x0000000000000080  x18: 0x0000000000000000  x19: 0x0000000000000006
+   x20: 0x0000000101c66bc0  x21: 0x000000016fb61670  x22: 0x0000000000000507  x23: 0x0000000101c66ca0
+   x24: 0x00000001013eb4a0  x25: 0x00000001013f5378  x26: 0x00000002838834c0  x27: 0x0000000100961518
+   x28: 0x00000001ebe9c56f   fp: 0x000000016fb61540   lr: 0x00000001bf127094
+    sp: 0x000000016fb61510   pc: 0x00000001bf0ae0dc cpsr: 0x00000000
+
+Binary Images:
+0x10029c000 - 0x10129ffff iDared 32bit arm64  <dc5e8238f12e32e1a858bb86716aa878> /var/containers/Bundle/Application/DC4421FB-F394-4E11-B560-76DED33C7BD9/iDared 32bit.app/iDared 32bit
+0x101a14000 - 0x101a23fff base_hook.dylib arm64  <0f51cc10773634408ce81aa613b5a015> /usr/lib/base_hook.dylib
+0x101a7c000 - 0x101a9bfff libsonar.dylib arm64  <bf3662205c0e363096ac6acdcc8b9f9b> /usr/lib/libsonar.dylib
+0x101b30000 - 0x101b3bfff    Choicy.dylib arm64  <6c652c6e884636b7a7de20bae9e9adbc> /usr/lib/TweakInject/   Choicy.dylib
+0x101b88000 - 0x101b8bfff AppSyncUnified-FrontBoard.dylib arm64  <40c117dfeca639ceb5cab4628e5dbdec> /usr/lib/TweakInject/AppSyncUnified-FrontBoard.dylib
+0x101bd8000 - 0x101c2ffff dyld_patch arm64  <c08f675c016c30b8a87de35aef8f6b20> /usr/lib/dyld_patch
+0x101cb4000 - 0x101cbffff libobjc-trampolines.dylib arm64  <5c70172b980036538f831777fdbd6c8d> /usr/lib/libobjc-trampolines.dylib
+0x101f00000 - 0x101f2ffff Flex.dylib arm64  <b4aa7883e84f3000b9af385e05490e5f> /usr/lib/TweakInject/Flex.dylib
+0x1be67a000 - 0x1be67bfff libSystem.B.dylib arm64  <907bde174b0538b59443d8149ca0ec9a> /usr/lib/libSystem.B.dylib
+0x1be67c000 - 0x1be6d1fff libc++.1.dylib arm64  <b3777a85ba99325c84a094403210292c> /usr/lib/libc++.1.dylib
+0x1be6d2000 - 0x1be6e4fff libc++abi.dylib arm64  <5fa69db3be2b326a960e679cbc20cdd2> /usr/lib/libc++abi.dylib
+0x1be6e5000 - 0x1bee6cfff libobjc.A.dylib arm64  <eb1d41ef606536f381963e12707039bd> /usr/lib/libobjc.A.dylib
+0x1bee6d000 - 0x1bee71fff libcache.dylib arm64  <c8e0816ff45939579ffa7d543ebef602> /usr/lib/system/libcache.dylib
+0x1bee72000 - 0x1bee7dfff libcommonCrypto.dylib arm64  <0c58b1e3fed53c33b9c3af8c0b9688f9> /usr/lib/system/libcommonCrypto.dylib
+0x1bee7e000 - 0x1bee82fff libcompiler_rt.dylib arm64  <a442acb44c1830739d1f4078a6598055> /usr/lib/system/libcompiler_rt.dylib
+0x1bee83000 - 0x1bee8bfff libcopyfile.dylib arm64  <f0cfa6e3e0c83b8a827f4b7102b78503> /usr/lib/system/libcopyfile.dylib
+0x1bee8c000 - 0x1beeeffff libcorecrypto.dylib arm64  <fa5e08a391303ba8b41ff656299b1238> /usr/lib/system/libcorecrypto.dylib
+0x1beef0000 - 0x1bef5ffff libdispatch.dylib arm64  <c96b693c750f359ca48e164a4d4b6dc5> /usr/lib/system/libdispatch.dylib
+0x1bef60000 - 0x1bef89fff libdyld.dylib arm64  <a9559a6839e23e5791cf11fad43eb80a> /usr/lib/system/libdyld.dylib
+0x1bef8a000 - 0x1bef8afff liblaunch.dylib arm64  <9e2f4992c6473276807823b419a8f3a2> /usr/lib/system/liblaunch.dylib
+0x1bef8b000 - 0x1bef90fff libmacho.dylib arm64  <41daeba77c823cbbb7433df85dedbea4> /usr/lib/system/libmacho.dylib
+0x1bef91000 - 0x1bef92fff libremovefile.dylib arm64  <ec0eac76535531809974293637f8a0b8> /usr/lib/system/libremovefile.dylib
+0x1bef93000 - 0x1befaafff libsystem_asl.dylib arm64  <c292e3c7f29c3a619115f8a0b4a57d48> /usr/lib/system/libsystem_asl.dylib
+0x1befab000 - 0x1befabfff libsystem_blocks.dylib arm64  <833e4ea3a9d83ad7afcfc45e6ee1bc99> /usr/lib/system/libsystem_blocks.dylib
+0x1befac000 - 0x1bf02dfff libsystem_c.dylib arm64  <7b832a1730893fcf9055cf7063826182> /usr/lib/system/libsystem_c.dylib
+0x1bf02e000 - 0x1bf032fff libsystem_configuration.dylib arm64  <9a4ce5fd5de235708bf4f778233ca8f0> /usr/lib/system/libsystem_configuration.dylib
+0x1bf033000 - 0x1bf03afff libsystem_containermanager.dylib arm64  <06f0fa92ff9d3eb6812b21cef1296d45> /usr/lib/system/libsystem_containermanager.dylib
+0x1bf03b000 - 0x1bf03cfff libsystem_coreservices.dylib arm64  <135bee020972348ca4a4ff2df261aa28> /usr/lib/system/libsystem_coreservices.dylib
+0x1bf03d000 - 0x1bf043fff libsystem_darwin.dylib arm64  <379f49c976333543ad6bcbbcd4eeb975> /usr/lib/system/libsystem_darwin.dylib
+0x1bf044000 - 0x1bf04afff libsystem_dnssd.dylib arm64  <c8bc4950915933d5b9e09115a677e37c> /usr/lib/system/libsystem_dnssd.dylib
+0x1bf04b000 - 0x1bf08afff libsystem_info.dylib arm64  <a0a1a97187b53086bd4234adc39ceeb7> /usr/lib/system/libsystem_info.dylib
+0x1bf08b000 - 0x1bf0b5fff libsystem_kernel.dylib arm64  <8ce341891d4b3650b8782d8afe4879f8> /usr/lib/system/libsystem_kernel.dylib
+0x1bf0b6000 - 0x1bf0e3fff libsystem_m.dylib arm64  <fa9516fd3ba932878aa5d790a1de4e91> /usr/lib/system/libsystem_m.dylib
+0x1bf0e4000 - 0x1bf106fff libsystem_malloc.dylib arm64  <9a11b06b2b0b3003860a0071ee67c3d0> /usr/lib/system/libsystem_malloc.dylib
+0x1bf107000 - 0x1bf112fff libsystem_networkextension.dylib arm64  <219380cbf26d348587c46347b3f993be> /usr/lib/system/libsystem_networkextension.dylib
+0x1bf113000 - 0x1bf119fff libsystem_notify.dylib arm64  <a71accc7cd90388895048ee985825adc> /usr/lib/system/libsystem_notify.dylib
+0x1bf11a000 - 0x1bf124fff libsystem_platform.dylib arm64  <463a90f819f832e28da7dbbdb9cb3ef3> /usr/lib/system/libsystem_platform.dylib
+0x1bf125000 - 0x1bf135fff libsystem_pthread.dylib arm64  <f80b49c3f331371caf7a877a92499ce8> /usr/lib/system/libsystem_pthread.dylib
+0x1bf136000 - 0x1bf138fff libsystem_sandbox.dylib arm64  <712afa56f8b637b69080ef203d80714b> /usr/lib/system/libsystem_sandbox.dylib
+0x1bf139000 - 0x1bf140fff libsystem_symptoms.dylib arm64  <2ba35b43355736baba119e83f6162657> /usr/lib/system/libsystem_symptoms.dylib
+0x1bf141000 - 0x1bf156fff libsystem_trace.dylib arm64  <4320113258db3d2d9781206282c2e848> /usr/lib/system/libsystem_trace.dylib
+0x1bf157000 - 0x1bf15cfff libunwind.dylib arm64  <d27ff8546a3b32d2af44a1cd0e499c93> /usr/lib/system/libunwind.dylib
+0x1bf15d000 - 0x1bf18afff libxpc.dylib arm64  <b2072bab23da3d9895611d854a2b9db9> /usr/lib/system/libxpc.dylib
+0x1bf18b000 - 0x1bf3e6fff libicucore.A.dylib arm64  <9cb75b8216a7321a9bfd6f9133337cc3> /usr/lib/libicucore.A.dylib
+0x1bf3e7000 - 0x1bf3f8fff libz.1.dylib arm64  <6dc41c4168cb3a21b450862472c6ff37> /usr/lib/libz.1.dylib
+0x1bf3f9000 - 0x1bf757fff CoreFoundation arm64  <476ba5dd461231ec9dae8901e3b92d43> /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation
+0x1bf758000 - 0x1bf768fff libbsm.0.dylib arm64  <7b3b671039803a11b038ccdb29038709> /usr/lib/libbsm.0.dylib
+0x1bf769000 - 0x1bf769fff libenergytrace.dylib arm64  <c63f5e28b675362b90251757c0cfda14> /usr/lib/libenergytrace.dylib
+0x1bf76a000 - 0x1bf7f8fff IOKit arm64  <2bedbe785402390e900fc122e22620cf> /System/Library/Frameworks/IOKit.framework/Versions/A/IOKit
+0x1bf7f9000 - 0x1bf8e0fff libxml2.2.dylib arm64  <4c96acf5be5439799d591e40f73526b3> /usr/lib/libxml2.2.dylib
+0x1bf8e1000 - 0x1bf8eefff libbz2.1.0.dylib arm64  <35c4fd3b0b1532309e293e47c6a5bd18> /usr/lib/libbz2.1.0.dylib
+0x1bf8ef000 - 0x1bf907fff liblzma.5.dylib arm64  <ee07aa8b83b73fada37ecc7dc1bc4ff9> /usr/lib/liblzma.5.dylib
+0x1bf908000 - 0x1bfa81fff libsqlite3.dylib arm64  <477c0ff57e703d93abb26d15844b4be0> /usr/lib/libsqlite3.dylib
+0x1bfa82000 - 0x1bfab6fff libMobileGestalt.dylib arm64  <b312693e780230c5801c976566a28e15> /usr/lib/libMobileGestalt.dylib
+0x1bfab7000 - 0x1bfe64fff CFNetwork arm64  <faf50cd8542e3398ab432ab6237e8857> /System/Library/Frameworks/CFNetwork.framework/CFNetwork
+0x1bfe65000 - 0x1c014ffff Foundation arm64  <4cea07d90b363457b6f537300db76dc2> /System/Library/Frameworks/Foundation.framework/Foundation
+0x1c0150000 - 0x1c025ffff Security arm64  <b9a5970cb7e039ff9450aaa644b1430e> /System/Library/Frameworks/Security.framework/Security
+0x1c0260000 - 0x1c02c9fff SystemConfiguration arm64  <03c18281b3af39528270f52e3d57818c> /System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration
+0x1c02ca000 - 0x1c02fcfff libCRFSuite.dylib arm64  <8299a6467af837ffbe05ddc263b650c3> /usr/lib/libCRFSuite.dylib
+0x1c02fd000 - 0x1c0313fff libapple_nghttp2.dylib arm64  <768786825cbb31f387cddc8c340f3a62> /usr/lib/libapple_nghttp2.dylib
+0x1c0314000 - 0x1c033dfff libarchive.2.dylib arm64  <c914f1c95a1a30f9bd36597e16a51b53> /usr/lib/libarchive.2.dylib
+0x1c0406000 - 0x1c041cfff libcoretls.dylib arm64  <99dd96d8696b32e6bdea3cb304e08854> /usr/lib/libcoretls.dylib
+0x1c041d000 - 0x1c041efff libcoretls_cfhelpers.dylib arm64  <eb0f2360e81f3b799eb6a118c03e18d3> /usr/lib/libcoretls_cfhelpers.dylib
+0x1c041f000 - 0x1c0420fff liblangid.dylib arm64  <60639c92a94733cfb3d6d1dcfcf03b55> /usr/lib/liblangid.dylib
+0x1c0421000 - 0x1c0791fff libnetwork.dylib arm64  <30bf4104f3603f0e8d419b576d5d96f1> /usr/lib/libnetwork.dylib
+0x1c0792000 - 0x1c07c5fff libpcap.A.dylib arm64  <968ceb0dd0db314cb5740c81546f55a5> /usr/lib/libpcap.A.dylib
+0x1c0824000 - 0x1c0830fff IOSurface arm64  <b7a19dd3a6bc34a59b6b415b648a3cd8> /System/Library/Frameworks/IOSurface.framework/IOSurface
+0x1c0831000 - 0x1c08e3fff libBLAS.dylib arm64  <a4c9717f60ca36509c27e7ed6258b226> /System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/libBLAS.dylib
+0x1c08e4000 - 0x1c0c00fff libLAPACK.dylib arm64  <7960eafdb8fa3fa5b59404892146d9ba> /System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/libLAPACK.dylib
+0x1c0c01000 - 0x1c0e6ffff vImage arm64  <eebc29dbf14c36c28eae01971b55caf0> /System/Library/Frameworks/Accelerate.framework/Frameworks/vImage.framework/vImage
+0x1c0e70000 - 0x1c0e81fff libSparseBLAS.dylib arm64  <f716af58faed3ad29d4988f1fe976326> /System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/libSparseBLAS.dylib
+0x1c0e82000 - 0x1c0edcfff libvMisc.dylib arm64  <9ba94da9f7a43703a5c4426c0efb1e34> /System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/libvMisc.dylib
+0x1c0edd000 - 0x1c0f0bfff libBNNS.dylib arm64  <e2cbf7702e3b3a928e99b34b06451d20> /System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/libBNNS.dylib
+0x1c0f0c000 - 0x1c0f20fff libLinearAlgebra.dylib arm64  <66c44cc0708b3110a45297f99706ff93> /System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/libLinearAlgebra.dylib
+0x1c0f21000 - 0x1c0f25fff libQuadrature.dylib arm64  <31c73b487a8f368eb24ebf5b647b7326> /System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/libQuadrature.dylib
+0x1c0f26000 - 0x1c0f94fff libSparse.dylib arm64  <8fd38e6409c33199a5952d14dc7514c8> /System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/libSparse.dylib
+0x1c0f95000 - 0x1c1025fff libvDSP.dylib arm64  <b1e1331392b23e79bf329e07436a61d3> /System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/libvDSP.dylib
+0x1c1026000 - 0x1c1026fff vecLib arm64  <d505a582ed5136f8b59f069f69329c6a> /System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/vecLib
+0x1c1027000 - 0x1c1027fff Accelerate arm64  <ca0a986e809d37ccb2ae55a754d2963b> /System/Library/Frameworks/Accelerate.framework/Accelerate
+0x1c1028000 - 0x1c103ffff libcompression.dylib arm64  <da48174d93f335abb388301fe8ec753c> /usr/lib/libcompression.dylib
+0x1c1040000 - 0x1c15e5fff CoreGraphics arm64  <4d0f03ff5d5138e395cb3c9e0fd763f6> /System/Library/Frameworks/CoreGraphics.framework/CoreGraphics
+0x1c15e6000 - 0x1c15ebfff IOAccelerator arm64  <e27474b8480e31819dd53701a8e4446f> /System/Library/PrivateFrameworks/IOAccelerator.framework/IOAccelerator
+0x1c15ec000 - 0x1c15f1fff libCoreFSCache.dylib arm64  <44b5e3479d8231238d51a20197936e50> /System/Library/Frameworks/OpenGLES.framework/libCoreFSCache.dylib
+0x1c15f2000 - 0x1c1696fff Metal arm64  <733478b6b0583afabab52da21a0f4665> /System/Library/Frameworks/Metal.framework/Metal
+0x1c1697000 - 0x1c16a9fff GraphicsServices arm64  <2c2db792b08a32b5a758d34e1216cf49> /System/Library/PrivateFrameworks/GraphicsServices.framework/GraphicsServices
+0x1c16aa000 - 0x1c16aafff MobileCoreServices arm64  <fc2f0f885375394084cf908e222bac6d> /System/Library/Frameworks/MobileCoreServices.framework/MobileCoreServices
+0x1c16ab000 - 0x1c16adfff IOSurfaceAccelerator arm64  <d7bd2bbca9bd3463a2f66f1348e1c7bf> /System/Library/PrivateFrameworks/IOSurfaceAccelerator.framework/IOSurfaceAccelerator
+0x1c16ae000 - 0x1c16f0fff AppleJPEG arm64  <b732643764b83510b937e69c0bc9d750> /System/Library/PrivateFrameworks/AppleJPEG.framework/AppleJPEG
+0x1c16f1000 - 0x1c1c8dfff ImageIO arm64  <2982f02b8f733adf8ad3f09f672336d2> /System/Library/Frameworks/ImageIO.framework/ImageIO
+0x1c1c8e000 - 0x1c1cfcfff BaseBoard arm64  <050812572f963d82a69c3e201f62a16d> /System/Library/PrivateFrameworks/BaseBoard.framework/BaseBoard
+0x1c1cfd000 - 0x1c1d12fff AssertionServices arm64  <750b4a63c3bc380f92c8d7165b2df65c> /System/Library/PrivateFrameworks/AssertionServices.framework/AssertionServices
+0x1c1d13000 - 0x1c1d1bfff CorePhoneNumbers arm64  <f4cef7cce8673364a1081aedaa6a9699> /System/Library/PrivateFrameworks/CorePhoneNumbers.framework/CorePhoneNumbers
+0x1c1d1c000 - 0x1c1d5ffff AppSupport arm64  <f8b1e609c2f5320085db6a6354a4fe54> /System/Library/PrivateFrameworks/AppSupport.framework/AppSupport
+0x1c1d60000 - 0x1c1d78fff CrashReporterSupport arm64  <ff396fe8a7f13c3eb1e258a19a931d0f> /System/Library/PrivateFrameworks/CrashReporterSupport.framework/CrashReporterSupport
+0x1c1d79000 - 0x1c1d7efff AggregateDictionary arm64  <79b36fb31cbd3e15ae82e0fab84529e7> /System/Library/PrivateFrameworks/AggregateDictionary.framework/AggregateDictionary
+0x1c1d7f000 - 0x1c1dfafff libTelephonyUtilDynamic.dylib arm64  <be3803f7278939c6a1027995001929df> /usr/lib/libTelephonyUtilDynamic.dylib
+0x1c1dfb000 - 0x1c1e19fff ProtocolBuffer arm64  <7e56f93088dc35bca66be9a939903e29> /System/Library/PrivateFrameworks/ProtocolBuffer.framework/ProtocolBuffer
+0x1c1e1a000 - 0x1c1e49fff MobileKeyBag arm64  <f34c658ef5d43a6c82e538b3fcca69d9> /System/Library/PrivateFrameworks/MobileKeyBag.framework/MobileKeyBag
+0x1c1e4a000 - 0x1c1e84fff BackBoardServices arm64  <fa7f75d59af03b789c08d3885252c8c1> /System/Library/PrivateFrameworks/BackBoardServices.framework/BackBoardServices
+0x1c1e85000 - 0x1c1ee7fff FrontBoardServices arm64  <b88b5c6f10aa3785bfd5e836b56cfec4> /System/Library/PrivateFrameworks/FrontBoardServices.framework/FrontBoardServices
+0x1c1ee8000 - 0x1c1f2dfff SpringBoardServices arm64  <7e423d6547043d3389d362321a906f03> /System/Library/PrivateFrameworks/SpringBoardServices.framework/SpringBoardServices
+0x1c1f2e000 - 0x1c1f41fff PowerLog arm64  <679d1c27a51935a38b9d1f526f6e556a> /System/Library/PrivateFrameworks/PowerLog.framework/PowerLog
+0x1c1f42000 - 0x1c1f5cfff CommonUtilities arm64  <61ec3e45f5ed3868b4d8185cff410f55> /System/Library/PrivateFrameworks/CommonUtilities.framework/CommonUtilities
+0x1c1f5d000 - 0x1c1f68fff liblockdown.dylib arm64  <5fbe33fc5def30709248ccd2ecff1131> /usr/lib/liblockdown.dylib
+0x1c1f69000 - 0x1c228bfff CoreData arm64  <427c92bd371e32bf851fe8a9aaee9b96> /System/Library/Frameworks/CoreData.framework/CoreData
+0x1c228c000 - 0x1c2293fff TCC arm64  <d1df284b75b630df874b4c63436bdad0> /System/Library/PrivateFrameworks/TCC.framework/TCC
+0x1c2294000 - 0x1c229bfff libcupolicy.dylib arm64  <908256cad7153bda945710fbfcb55a05> /usr/lib/libcupolicy.dylib
+0x1c229c000 - 0x1c236ffff CoreTelephony arm64  <0eb716f935a43f2bb20a036a4bee5fd5> /System/Library/Frameworks/CoreTelephony.framework/CoreTelephony
+0x1c2370000 - 0x1c23c7fff Accounts arm64  <f45300bd7dd534ab844b5bb446ab0015> /System/Library/Frameworks/Accounts.framework/Accounts
+0x1c23c8000 - 0x1c23ebfff AppleSauce arm64  <aaaf2b4b52f9306fb744362482bf33ca> /System/Library/PrivateFrameworks/AppleSauce.framework/AppleSauce
+0x1c23ec000 - 0x1c23f6fff DataMigration arm64  <3f5cfcfe61c3380aa87c44d8d33e1bbb> /System/Library/PrivateFrameworks/DataMigration.framework/DataMigration
+0x1c23f7000 - 0x1c23fdfff Netrb arm64  <bf9c8cccf8253920a6e65a2c876e4b78> /System/Library/PrivateFrameworks/Netrb.framework/Netrb
+0x1c23fe000 - 0x1c242ffff PersistentConnection arm64  <9027b31c451c33a19832ca0e93d280f7> /System/Library/PrivateFrameworks/PersistentConnection.framework/PersistentConnection
+0x1c2430000 - 0x1c2440fff libmis.dylib arm64  <ae574ea9c7a93bc89d2242ee6e75580f> /usr/lib/libmis.dylib
+0x1c2441000 - 0x1c2546fff ManagedConfiguration arm64  <ca0b2c4306d533a29c452ae801e53ccb> /System/Library/PrivateFrameworks/ManagedConfiguration.framework/ManagedConfiguration
+0x1c2547000 - 0x1c254cfff libReverseProxyDevice.dylib arm64  <d6c584241d003ec79fadc9e8de5a8472> /usr/lib/libReverseProxyDevice.dylib
+0x1c254d000 - 0x1c255ffff libamsupport.dylib arm64  <084b735f98d831a78cc47929efde3863> /usr/lib/libamsupport.dylib
+0x1c2560000 - 0x1c2565fff libCoreVMClient.dylib arm64  <98681b6fca663eeca0deefc3abc32412> /System/Library/Frameworks/OpenGLES.framework/libCoreVMClient.dylib
+0x1c2566000 - 0x1c2567fff libCVMSPluginSupport.dylib arm64  <33fc1c01962a3f03ad7c889849d9ec38> /System/Library/Frameworks/OpenGLES.framework/libCVMSPluginSupport.dylib
+0x1c2568000 - 0x1c256bfff libutil.dylib arm64  <ba719ac3280032ec8bd3f60b61810573> /usr/lib/libutil.dylib
+0x1c256c000 - 0x1c25a9fff libGLImage.dylib arm64  <259d75b0cf3f3a2aba638a9f26df2d13> /System/Library/Frameworks/OpenGLES.framework/libGLImage.dylib
+0x1c25aa000 - 0x1c2627fff APFS arm64  <6d3df0cdd4b7329185febf7ded1ea320> /System/Library/PrivateFrameworks/APFS.framework/APFS
+0x1c2628000 - 0x1c2659fff MediaKit arm64  <6252f4037d993a29b6dc95c749e6028e> /System/Library/PrivateFrameworks/MediaKit.framework/MediaKit
+0x1c265a000 - 0x1c2674fff libSERestoreInfo.dylib arm64  <91248a3679cb30c1ac158d7d170b688d> /usr/lib/updaters/libSERestoreInfo.dylib
+0x1c267b000 - 0x1c26b6fff DiskImages arm64  <e0ab7d7abffd31caa2df94b0e68ac3a5> /System/Library/PrivateFrameworks/DiskImages.framework/DiskImages
+0x1c26b7000 - 0x1c26c0fff libGFXShared.dylib arm64  <234c7d4a5b8d36aa9f9f3bd7f74562fa> /System/Library/Frameworks/OpenGLES.framework/libGFXShared.dylib
+0x1c26c1000 - 0x1c270efff libauthinstall.dylib arm64  <e6698efd381131d68a03ed686cda226f> /usr/lib/libauthinstall.dylib
+0x1c270f000 - 0x1c2717fff IOMobileFramebuffer arm64  <cca95e84b0a436409417fa64898b8a5c> /System/Library/PrivateFrameworks/IOMobileFramebuffer.framework/IOMobileFramebuffer
+0x1c2718000 - 0x1c2722fff OpenGLES arm64  <5a2073ef455432fc8a9a3e0cd33d3369> /System/Library/Frameworks/OpenGLES.framework/OpenGLES
+0x1c2723000 - 0x1c2843fff ColorSync arm64  <76045a6c237731cd89d9dfb4597c6032> /System/Library/PrivateFrameworks/ColorSync.framework/ColorSync
+0x1c2844000 - 0x1c2873fff CoreVideo arm64  <55ac70d1d6543ef7a175dec4eccbe83d> /System/Library/Frameworks/CoreVideo.framework/CoreVideo
+0x1c2874000 - 0x1c2875fff libCTGreenTeaLogger.dylib arm64  <8cb80a2f325c341fb167c5811d3fce87> /usr/lib/libCTGreenTeaLogger.dylib
+0x1c2876000 - 0x1c29c7fff CoreAudio arm64  <edec58536b1f32e2a0df4ca34bd265eb> /System/Library/Frameworks/CoreAudio.framework/CoreAudio
+0x1c29c8000 - 0x1c29e7fff CoreAnalytics arm64  <984e65d5f221339e89bc5fb160ba410f> /System/Library/PrivateFrameworks/CoreAnalytics.framework/CoreAnalytics
+0x1c29e8000 - 0x1c29ebfff UserFS arm64  <5d86a93b409f357ca54e227f44b3fd2e> /System/Library/PrivateFrameworks/UserFS.framework/UserFS
+0x1c29ec000 - 0x1c2ba0fff CoreMedia arm64  <2ed1f9923f403e989db260f3d20b5c14> /System/Library/Frameworks/CoreMedia.framework/CoreMedia
+0x1c2ba1000 - 0x1c2bb3fff libprotobuf-lite.dylib arm64  <0e7149ea07d73179b5fef5d5cbc370dc> /usr/lib/libprotobuf-lite.dylib
+0x1c2bb4000 - 0x1c2c11fff libprotobuf.dylib arm64  <665460a4481d3e45b02896e7a39cc9bb> /usr/lib/libprotobuf.dylib
+0x1c2c12000 - 0x1c2f2ffff libAWDSupportFramework.dylib arm64  <6dafc419933035dba1500d3825d617be> /usr/lib/libAWDSupportFramework.dylib
+0x1c2f30000 - 0x1c2f75fff WirelessDiagnostics arm64  <21fa234746cb3a1f9e8b70e166a7a6de> /System/Library/PrivateFrameworks/WirelessDiagnostics.framework/WirelessDiagnostics
+0x1c2f76000 - 0x1c3036fff VideoToolbox arm64  <39201ff910083e7092ab30d1b00e054f> /System/Library/Frameworks/VideoToolbox.framework/VideoToolbox
+0x1c3037000 - 0x1c313bfff libFontParser.dylib arm64  <8ef9fd2d67e73031819da6a4eaa7a718> /System/Library/PrivateFrameworks/FontServices.framework/libFontParser.dylib
+0x1c313c000 - 0x1c313cfff FontServices arm64  <93c847f075133c91b0e83845838c4e50> /System/Library/PrivateFrameworks/FontServices.framework/FontServices
+0x1c313d000 - 0x1c329efff CoreText arm64  <8a7c724e11f9353ea4042e49edc0039a> /System/Library/Frameworks/CoreText.framework/CoreText
+0x1c329f000 - 0x1c32adfff IntlPreferences arm64  <b3a91bbcb37a32e6954f46d5aed264d6> /System/Library/PrivateFrameworks/IntlPreferences.framework/IntlPreferences
+0x1c32ae000 - 0x1c32b7fff RTCReporting arm64  <6e80d11cad7b34929b5d800c0973dde9> /System/Library/PrivateFrameworks/RTCReporting.framework/RTCReporting
+0x1c32b8000 - 0x1c3369fff CoreBrightness arm64  <d613674bcc813b47923df59077ce0277> /System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness
+0x1c336a000 - 0x1c3373fff libAudioStatistics.dylib arm64  <d038290959113392bfb66220184655d7> /usr/lib/libAudioStatistics.dylib
+0x1c3374000 - 0x1c3912fff AudioToolbox arm64  <a78d555800673bdf90c54aed0484ac3c> /System/Library/Frameworks/AudioToolbox.framework/AudioToolbox
+0x1c3913000 - 0x1c3b4cfff QuartzCore arm64  <6b194f6c291e374b9605e0c2d7305e2c> /System/Library/Frameworks/QuartzCore.framework/QuartzCore
+0x1c3b4d000 - 0x1c3b57fff MediaAccessibility arm64  <5837229c8bd73e79a19acf96833bc5b8> /System/Library/Frameworks/MediaAccessibility.framework/MediaAccessibility
+0x1c3b58000 - 0x1c3c4afff libiconv.2.dylib arm64  <7111a4efda3b3dabab069ffbb0c37213> /usr/lib/libiconv.2.dylib
+0x1c3c4b000 - 0x1c3c66fff NetworkStatistics arm64  <030a7d02016838528205368691643148> /System/Library/PrivateFrameworks/NetworkStatistics.framework/NetworkStatistics
+0x1c3c67000 - 0x1c3c85fff MPSCore arm64  <9729ffdbde453a49b03530ca7afd112e> /System/Library/Frameworks/MetalPerformanceShaders.framework/Frameworks/MPSCore.framework/MPSCore
+0x1c3c86000 - 0x1c3cf9fff MPSImage arm64  <f0cac3dafca53cd1b6c2474ec04de083> /System/Library/Frameworks/MetalPerformanceShaders.framework/Frameworks/MPSImage.framework/MPSImage
+0x1c3cfa000 - 0x1c3d1efff MPSMatrix arm64  <2bf3ec3b6c04335da0cfa3fc57140a6b> /System/Library/Frameworks/MetalPerformanceShaders.framework/Frameworks/MPSMatrix.framework/MPSMatrix
+0x1c3d1f000 - 0x1c3d2dfff CoreAUC arm64  <ebb1f021d35a3f779e1ea5f75f4058c6> /System/Library/PrivateFrameworks/CoreAUC.framework/CoreAUC
+0x1c3d2e000 - 0x1c43bbfff MediaToolbox arm64  <ceea58e4236c31eab2e6ee34d561c25f> /System/Library/Frameworks/MediaToolbox.framework/MediaToolbox
+0x1c43bc000 - 0x1c4526fff MPSNeuralNetwork arm64  <d70df6f4b8f8370abafaaf7a897bdc0a> /System/Library/Frameworks/MetalPerformanceShaders.framework/Frameworks/MPSNeuralNetwork.framework/MPSNeuralNetwork
+0x1c4527000 - 0x1c4527fff MetalPerformanceShaders arm64  <fd9a45bc704e38d4bf65231319e4061b> /System/Library/Frameworks/MetalPerformanceShaders.framework/MetalPerformanceShaders
+0x1c4528000 - 0x1c493afff FaceCore arm64  <7597239100fc3aae914831156175d585> /System/Library/PrivateFrameworks/FaceCore.framework/FaceCore
+0x1c493b000 - 0x1c4948fff GraphVisualizer arm64  <449ddd4f1a27348c8d4521919a2e4407> /System/Library/PrivateFrameworks/GraphVisualizer.framework/GraphVisualizer
+0x1c4949000 - 0x1c4b6dfff libFosl_dynamic.dylib arm64  <2c8ec260066136dab58661ed234906b0> /usr/lib/libFosl_dynamic.dylib
+0x1c4b6e000 - 0x1c4e02fff CoreImage arm64  <70b26e52d7ff3df8a3cebcd66ff0abf5> /System/Library/Frameworks/CoreImage.framework/CoreImage
+0x1c4e03000 - 0x1c5025fff CoreMotion arm64  <6844e1347736340e90d826bc503c0b2c> /System/Library/Frameworks/CoreMotion.framework/CoreMotion
+0x1c5026000 - 0x1c5054fff CoreBluetooth arm64  <a072a1c61a6c3247b3f72ad06a907254> /System/Library/Frameworks/CoreBluetooth.framework/CoreBluetooth
+0x1c5055000 - 0x1c5076fff PlugInKit arm64  <e6ca143f00473315897b6fb070c7ddbd> /System/Library/PrivateFrameworks/PlugInKit.framework/PlugInKit
+0x1c5077000 - 0x1c5303fff Celestial arm64  <0bca267809f937d4bf156237454838b4> /System/Library/PrivateFrameworks/Celestial.framework/Celestial
+0x1c5304000 - 0x1c5385fff Quagga arm64  <3939c0799087337f89e63296905c3845> /System/Library/PrivateFrameworks/Quagga.framework/Quagga
+0x1c5386000 - 0x1c547cfff AVFAudio arm64  <6498c97ab83d3f0b9984edc8cbf0acd6> /System/Library/Frameworks/AVFoundation.framework/Frameworks/AVFAudio.framework/AVFAudio
+0x1c547d000 - 0x1c5679fff AVFoundation arm64  <5ec8813386b6306b94b127e98b0d1f0a> /System/Library/Frameworks/AVFoundation.framework/AVFoundation
+0x1c567a000 - 0x1c5697fff CacheDelete arm64  <f657c53656873c90a58ec015f8cfae59> /System/Library/PrivateFrameworks/CacheDelete.framework/CacheDelete
+0x1c5698000 - 0x1c56d1fff StreamingZip arm64  <1c05f1b9bfde38319375fed6449d094f> /System/Library/PrivateFrameworks/StreamingZip.framework/StreamingZip
+0x1c56d2000 - 0x1c56e4fff CoreEmoji arm64  <adb3922ce663319ba8d621661108587c> /System/Library/PrivateFrameworks/CoreEmoji.framework/CoreEmoji
+0x1c56e5000 - 0x1c5734fff CoreLocationProtobuf arm64  <44f889fb128532a2933c792f51c1394a> /System/Library/PrivateFrameworks/CoreLocationProtobuf.framework/CoreLocationProtobuf
+0x1c5735000 - 0x1c573cfff SymptomDiagnosticReporter arm64  <144b59cc685d3978aac7dae36984ea4e> /System/Library/PrivateFrameworks/SymptomDiagnosticReporter.framework/SymptomDiagnosticReporter
+0x1c573d000 - 0x1c612afff GeoServices arm64  <4815f3db1cbc3594bdadcc0f9be0f3b7> /System/Library/PrivateFrameworks/GeoServices.framework/GeoServices
+0x1c612b000 - 0x1c6145fff MobileAsset arm64  <e81a5cc28a7d35588774e306c472e7b8> /System/Library/PrivateFrameworks/MobileAsset.framework/MobileAsset
+0x1c6146000 - 0x1c6181fff Lexicon arm64  <e09384c6a7a2379cbd3c73f04ee99bf8> /System/Library/PrivateFrameworks/Lexicon.framework/Lexicon
+0x1c6182000 - 0x1c6193fff libcmph.dylib arm64  <0eb7742e12603ecbbebefbc9261679bc> /usr/lib/libcmph.dylib
+0x1c6194000 - 0x1c62a3fff LanguageModeling arm64  <14330268929a37b7900cee1939dbe925> /System/Library/PrivateFrameworks/LanguageModeling.framework/LanguageModeling
+0x1c62bb000 - 0x1c6355fff CoreLocation arm64  <1b1f2a25c92038eb9dce0579117051ca> /System/Library/Frameworks/CoreLocation.framework/CoreLocation
+0x1c6356000 - 0x1c6356fff PhoneNumbers arm64  <4f59d081f82c31948043aa1dae7478c7> /System/Library/PrivateFrameworks/PhoneNumbers.framework/PhoneNumbers
+0x1c6357000 - 0x1c6361fff libChineseTokenizer.dylib arm64  <a685121c655630c3a23c0a0f743a2d3e> /usr/lib/libChineseTokenizer.dylib
+0x1c6362000 - 0x1c6412fff libmecab_em.dylib arm64  <73fec3cb44513935acbe2e8bfba1921a> /usr/lib/libmecab_em.dylib
+0x1c6413000 - 0x1c6414fff libThaiTokenizer.dylib arm64  <59332022d8823478bf9eb54ce48bfe70> /usr/lib/libThaiTokenizer.dylib
+0x1c6415000 - 0x1c6419fff libgermantok.dylib arm64  <76ceafd0c96439149b8d036a74211875> /usr/lib/libgermantok.dylib
+0x1c641a000 - 0x1c647dfff CoreNLP arm64  <38c5096cc4973803bdd3513fd06e4713> /System/Library/PrivateFrameworks/CoreNLP.framework/CoreNLP
+0x1c66b1000 - 0x1c7351fff JavaScriptCore arm64  <68bc221eb2cf35f796058efa929d6c8c> /System/Library/Frameworks/JavaScriptCore.framework/JavaScriptCore
+0x1c7352000 - 0x1c7357fff libheimdal-asn1.dylib arm64  <9019bbd4ac49361bbb613e15defaab53> /usr/lib/libheimdal-asn1.dylib
+0x1c7358000 - 0x1c73d2fff libate.dylib arm64  <251d3a76427031539bf82132bf72fc64> /usr/lib/libate.dylib
+0x1c73d3000 - 0x1c747afff TextureIO arm64  <8fdebc2e6801325f9a339502a847b8d2> /System/Library/PrivateFrameworks/TextureIO.framework/TextureIO
+0x1c747b000 - 0x1c753efff CoreUI arm64  <6da9efc315cd38f2abfb252fb4431cc7> /System/Library/PrivateFrameworks/CoreUI.framework/CoreUI
+0x1c753f000 - 0x1c754cfff MobileIcons arm64  <669f28fa87ac3093a51390caec6b9c14> /System/Library/PrivateFrameworks/MobileIcons.framework/MobileIcons
+0x1c755c000 - 0x1c75c4fff TextInput arm64  <6bfbe5edba0133b5b4a36c38619c79ef> /System/Library/PrivateFrameworks/TextInput.framework/TextInput
+0x1c7622000 - 0x1c76b3fff FileProvider arm64  <2db092b714fe39f5a23d79b9f05c9e2a> /System/Library/Frameworks/FileProvider.framework/FileProvider
+0x1c77aa000 - 0x1c787ffff ProofReader arm64  <58a6859161853303806c89bb60e57b46> /System/Library/PrivateFrameworks/ProofReader.framework/ProofReader
+0x1c7880000 - 0x1c7895fff libAccessibility.dylib arm64  <a4457e8973af3b03a55e7f11a9e39445> /usr/lib/libAccessibility.dylib
+0x1c7896000 - 0x1c7d83fff libwebrtc.dylib arm64  <74f61a5c1b163d569f904f9289a2bb0d> /System/Library/PrivateFrameworks/WebCore.framework/Frameworks/libwebrtc.dylib
+0x1c7de9000 - 0x1c974bfff WebCore arm64  <21c1cb98de473cc285b2ff0cd570c3eb> /System/Library/PrivateFrameworks/WebCore.framework/WebCore
+0x1c974c000 - 0x1c98e5fff WebKitLegacy arm64  <6831e4b29bfb37c6950dbab6f520232a> /System/Library/PrivateFrameworks/WebKitLegacy.framework/WebKitLegacy
+0x1c9a08000 - 0x1c9a39fff UserNotifications arm64  <c2ddf72cbf0d39e487381b905242523c> /System/Library/Frameworks/UserNotifications.framework/UserNotifications
+0x1c9a3a000 - 0x1c9a45fff AppleIDAuthSupport arm64  <54e4594ccfb9383281b1e984e92b59bd> /System/Library/PrivateFrameworks/AppleIDAuthSupport.framework/AppleIDAuthSupport
+0x1c9a46000 - 0x1c9a9bfff AuthKit arm64  <ae7aeb0f216b39dda62acb94d13670bc> /System/Library/PrivateFrameworks/AuthKit.framework/AuthKit
+0x1c9ada000 - 0x1c9adafff UIKit arm64  <e873afbdc9dc3702810eadda803c3adf> /System/Library/Frameworks/UIKit.framework/UIKit
+0x1c9adb000 - 0x1c9aeefff DocumentManagerCore arm64  <45f6421d1f153f7ba91438ea5c3d6817> /System/Library/PrivateFrameworks/DocumentManagerCore.framework/DocumentManagerCore
+0x1c9aef000 - 0x1c9afdfff HangTracer arm64  <714f43994a5334409bea099634cfc4fb> /System/Library/PrivateFrameworks/HangTracer.framework/HangTracer
+0x1c9afe000 - 0x1c9b4cfff PhysicsKit arm64  <d5a441f329ef37afb813451873d6f5f6> /System/Library/PrivateFrameworks/PhysicsKit.framework/PhysicsKit
+0x1c9b4d000 - 0x1c9b51fff StudyLog arm64  <8c0b4a15a5923414ad5b459ff4d07159> /System/Library/PrivateFrameworks/StudyLog.framework/StudyLog
+0x1c9b52000 - 0x1c9c3dfff UIFoundation arm64  <479f53149c843586b27288644086bc29> /System/Library/PrivateFrameworks/UIFoundation.framework/UIFoundation
+0x1ca04e000 - 0x1ca066fff libresolv.9.dylib arm64  <f479bf5f7c84369f85ec2cf036d053b2> /usr/lib/libresolv.9.dylib
+0x1ca06a000 - 0x1ca09bfff libtidy.A.dylib arm64  <f6c63bce963538699384babe1522f65b> /usr/lib/libtidy.A.dylib
+0x1ca28a000 - 0x1ca2f0fff IMFoundation arm64  <b1510673152c3e3aa3e5cd727f7dbbf1> /System/Library/PrivateFrameworks/IMFoundation.framework/IMFoundation
+0x1ca435000 - 0x1ca436fff DiagnosticLogCollection arm64  <6bc5e5cf7bc23e288188a02b8d6a4dc5> /System/Library/PrivateFrameworks/DiagnosticLogCollection.framework/DiagnosticLogCollection
+0x1ca437000 - 0x1ca438fff Marco arm64  <dcf123727ce43b1bbb2f22919275740a> /System/Library/PrivateFrameworks/Marco.framework/Marco
+0x1ca439000 - 0x1ca440fff MessageProtection arm64  <8bd9746105c032228f1d2594a9dc50ea> /System/Library/PrivateFrameworks/MessageProtection.framework/MessageProtection
+0x1ca441000 - 0x1ca72dfff StoreServices arm64  <674b16f2f6f433d19cea0ec5ca6b41cc> /System/Library/PrivateFrameworks/StoreServices.framework/StoreServices
+0x1ca72e000 - 0x1ca744fff Engram arm64  <fbd4f7339af431c49f42fde833ad3df4> /System/Library/PrivateFrameworks/Engram.framework/Engram
+0x1ca745000 - 0x1ca854fff IDSFoundation arm64  <ce49d3d82a2d37fa8192934f5fc0b12b> /System/Library/PrivateFrameworks/IDSFoundation.framework/IDSFoundation
+0x1ca855000 - 0x1ca85ffff CaptiveNetwork arm64  <1cf4f49e1a4334909edcfa2b91bbc505> /System/Library/PrivateFrameworks/CaptiveNetwork.framework/CaptiveNetwork
+0x1ca860000 - 0x1ca88ffff EAP8021X arm64  <cf291701482c3f1d98b81d11f879c6e6> /System/Library/PrivateFrameworks/EAP8021X.framework/EAP8021X
+0x1ca890000 - 0x1ca8cdfff MobileWiFi arm64  <0461850e9d17320998908539bedbd54d> /System/Library/PrivateFrameworks/MobileWiFi.framework/MobileWiFi
+0x1ca8ce000 - 0x1ca8d0fff OAuth arm64  <e026e72f387a30d297c359b8e0e89f9c> /System/Library/PrivateFrameworks/OAuth.framework/OAuth
+0x1ca8d1000 - 0x1ca8d3fff CommonAuth arm64  <1a78c29704bd319da3f35d3eb0efc836> /System/Library/PrivateFrameworks/CommonAuth.framework/CommonAuth
+0x1ca8d4000 - 0x1ca943fff Heimdal arm64  <0633c20d357f3dacb1ad41be0cbbfaae> /System/Library/PrivateFrameworks/Heimdal.framework/Heimdal
+0x1ca944000 - 0x1ca96dfff GSS arm64  <1ed8d4fd4bf031ff817858d7e49e50ed> /System/Library/Frameworks/GSS.framework/GSS
+0x1ca96e000 - 0x1ca985fff ApplePushService arm64  <6dee391da0113de0a7b0e2b85fc10d6d> /System/Library/PrivateFrameworks/ApplePushService.framework/ApplePushService
+0x1ca986000 - 0x1caa15fff AccountsDaemon arm64  <a3af264dd87d3584a031805fb99641ac> /System/Library/PrivateFrameworks/AccountsDaemon.framework/AccountsDaemon
+0x1caa16000 - 0x1caa37fff AppleIDSSOAuthentication arm64  <9a630d4f0e663b10be5c56a22512f0ed> /System/Library/PrivateFrameworks/AppleIDSSOAuthentication.framework/AppleIDSSOAuthentication
+0x1caa38000 - 0x1caab8fff AppleAccount arm64  <231b0148ba2d3b70bb63c432f771d11f> /System/Library/PrivateFrameworks/AppleAccount.framework/AppleAccount
+0x1caab9000 - 0x1cac31fff CoreUtils arm64  <adfac3328b5638c389488918dccf6713> /System/Library/PrivateFrameworks/CoreUtils.framework/CoreUtils
+0x1cac32000 - 0x1cad2bfff IDS arm64  <b94c1fc688cc3c55ad38e206892549d7> /System/Library/PrivateFrameworks/IDS.framework/IDS
+0x1cad2c000 - 0x1cad52fff MediaServices arm64  <8e2c8356f2563bc0be6bf9f15ed12c8a> /System/Library/PrivateFrameworks/MediaServices.framework/MediaServices
+0x1cad53000 - 0x1caf26fff MediaRemote arm64  <c7298557e36b3d2cad6f69f53eebb50f> /System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote
+0x1caf27000 - 0x1caf41fff UserManagement arm64  <61b7c761895a33459b75d97a6f54e58f> /System/Library/PrivateFrameworks/UserManagement.framework/UserManagement
+0x1caf42000 - 0x1caf52fff MobileBluetooth arm64  <16a018bd39da38c9b512d8994934b3e4> /System/Library/PrivateFrameworks/MobileBluetooth.framework/MobileBluetooth
+0x1caf53000 - 0x1caf83fff Bom arm64  <0da0541ff6c73bc2aaffff8b860f0f37> /System/Library/PrivateFrameworks/Bom.framework/Bom
+0x1cd3db000 - 0x1cd3f6fff PrototypeTools arm64  <4e28a4cca6c434eda60310b814e375eb> /System/Library/PrivateFrameworks/PrototypeTools.framework/PrototypeTools
+0x1cd3f7000 - 0x1cd476fff CoreSymbolication arm64  <43f5fbb08a523997ab3d4052d2d70b47> /System/Library/PrivateFrameworks/CoreSymbolication.framework/CoreSymbolication
+0x1cd7d9000 - 0x1cd7e1fff CoreTime arm64  <2aa8f9ef7c5a34ea823163443b10cfa1> /System/Library/PrivateFrameworks/CoreTime.framework/CoreTime
+0x1cddef000 - 0x1cddf5fff MobileSystemServices arm64  <91b9a775d6e433dbb23a783036311de4> /System/Library/PrivateFrameworks/MobileSystemServices.framework/MobileSystemServices
+0x1cefbe000 - 0x1cefc3fff ConstantClasses arm64  <8fd3e2cca197384891859b813400dc7c> /System/Library/PrivateFrameworks/ConstantClasses.framework/ConstantClasses
+0x1d088c000 - 0x1d08b0fff MobileInstallation arm64  <34d4312379a73314b0e0d9c0fe8035af> /System/Library/PrivateFrameworks/MobileInstallation.framework/MobileInstallation
+0x1d0f0b000 - 0x1d0f22fff CoreFollowUp arm64  <0e6ec3e0f060373d9fbe227cfaa6cba6> /System/Library/PrivateFrameworks/CoreFollowUp.framework/CoreFollowUp
+0x1d1bd1000 - 0x1d1bdffff SetupAssistantSupport arm64  <ec0bde4f06a9356b96eb0392ca7aecde> /System/Library/PrivateFrameworks/SetupAssistantSupport.framework/SetupAssistantSupport
+0x1d1be0000 - 0x1d1c13fff SetupAssistant arm64  <31a4287bb2653bf3b774846cabe26fef> /System/Library/PrivateFrameworks/SetupAssistant.framework/SetupAssistant
+0x1d299a000 - 0x1d299ffff LinguisticData arm64  <c62ccc0770463b1ca1a71caca7256da3> /System/Library/PrivateFrameworks/LinguisticData.framework/LinguisticData
+0x1d40b9000 - 0x1d40cbfff MobileDeviceLink arm64  <3019cdcfdcf434f3b9c427c186673ea6> /System/Library/PrivateFrameworks/MobileDeviceLink.framework/MobileDeviceLink
+0x1d41a8000 - 0x1d41fbfff MobileBackup arm64  <7afd23c27558358e9a259343c0b367fb> /System/Library/PrivateFrameworks/MobileBackup.framework/MobileBackup
+0x1d69b1000 - 0x1d6a02fff LoggingSupport arm64  <4fc6ea69a73f359b829a049867fd2e37> /System/Library/PrivateFrameworks/LoggingSupport.framework/LoggingSupport
+0x1d968e000 - 0x1d9693fff kperf arm64  <716c5018022d3857911ad64187316d21> /System/Library/PrivateFrameworks/kperf.framework/kperf
+0x1d9738000 - 0x1d9881fff libGLProgrammability.dylib arm64  <4d494677ca6433d583cefa7146c72471> /System/Library/Frameworks/OpenGLES.framework/libGLProgrammability.dylib
+0x1d9ac4000 - 0x1d9accfff kperfdata arm64  <b8cfa5eb2efa3a879e49e51a2eea5c0d> /System/Library/PrivateFrameworks/kperfdata.framework/kperfdata
+0x1d9b0f000 - 0x1d9b16fff libdscsym.dylib arm64  <f722fb7dbe6238dd80cc1d509da1805c> /usr/lib/libdscsym.dylib
+0x1d9eb9000 - 0x1d9ef0fff ktrace arm64  <ec613f82c253344ca247eba5c16f297a> /System/Library/PrivateFrameworks/ktrace.framework/ktrace
+0x1dae8e000 - 0x1dae90fff AGXCompilerConnection arm64  <b819fa3b08773ae69a5508052f72046b> /System/Library/PrivateFrameworks/AGXCompilerConnection.framework/AGXCompilerConnection
+0x1db447000 - 0x1db450fff libGPUSupportMercury.dylib arm64  <994dc419f9973816b7092e83ad2fa556> /System/Library/PrivateFrameworks/GPUSupport.framework/libGPUSupportMercury.dylib
+0x1dbf66000 - 0x1dbf81fff GameController arm64  <ed33d0e41a203a7c860bdd06654e11c4> /System/Library/Frameworks/GameController.framework/GameController
+0x1dc4db000 - 0x1dc4fefff DeviceIdentity arm64  <8e438f3364fc3057900111d57f4c7d5a> /System/Library/PrivateFrameworks/DeviceIdentity.framework/DeviceIdentity
+0x1de474000 - 0x1de4ecfff Rapport arm64  <99d9a96870b3376fbb9c75e5a63a860b> /System/Library/PrivateFrameworks/Rapport.framework/Rapport
+0x1de528000 - 0x1de56afff SignpostSupport arm64  <2d4d931495df39ccaac199c9a8e67448> /System/Library/PrivateFrameworks/SignpostSupport.framework/SignpostSupport
+0x1df4a0000 - 0x1df4b5fff libtailspin.dylib arm64  <adfb4b6c42313d7483bafcb2da9d235a> /usr/lib/libtailspin.dylib
+0x1dfa8c000 - 0x1dfb11fff AGXGLDriver arm64  <f63dc0be44be35f28dcbb8dd6dbb3ec6> /System/Library/Extensions/AGXGLDriver.bundle/AGXGLDriver
+0x1dfc56000 - 0x1dfc6afff libCGInterfaces.dylib arm64  <10f7f383f1813d16b5dbda99185574df> /System/Library/Frameworks/Accelerate.framework/Frameworks/vImage.framework/Libraries/libCGInterfaces.dylib
+0x1e0a7b000 - 0x1e0b62fff GLEngine arm64  <6d266f6f0c6e33768d92de95f68a058a> /System/Library/Frameworks/OpenGLES.framework/GLEngine.bundle/GLEngine
+0x1e226c000 - 0x1e2293fff CoreServicesInternal arm64  <d099e8bb7530387ea9ac78cff3121dd1> /System/Library/PrivateFrameworks/CoreServicesInternal.framework/CoreServicesInternal
+0x1e2901000 - 0x1e2913fff libGSFontCache.dylib arm64  <9a717bec79ed3264ba4fae346c90db09> /System/Library/PrivateFrameworks/FontServices.framework/libGSFontCache.dylib
+0x1e2914000 - 0x1e2944fff libTrueTypeScaler.dylib arm64  <fe0fdc5427b638dabc37bd05ef23bfea> /System/Library/PrivateFrameworks/FontServices.framework/libTrueTypeScaler.dylib
+0x1e4346000 - 0x1e434afff InternationalSupport arm64  <2097187b253b3a2cb3d13d0e0b5e21e3> /System/Library/PrivateFrameworks/InternationalSupport.framework/InternationalSupport
+0x1e587a000 - 0x1e5884fff SignpostCollection arm64  <6f344de2457d377eab0f8a739d7fbbda> /System/Library/PrivateFrameworks/SignpostCollection.framework/SignpostCollection
+0x1e6299000 - 0x1e629cfff XCTTargetBootstrap arm64  <e39152a223ed3284914b89cff2ac1a94> /System/Library/PrivateFrameworks/XCTTargetBootstrap.framework/XCTTargetBootstrap
+0x1e62da000 - 0x1e62edfff libEDR arm64  <4ba2a7d28ba53195bd9d2c57150655bb> /System/Library/PrivateFrameworks/libEDR.framework/libEDR
+0x1e6cc5000 - 0x1e6cc5fff libcharset.1.dylib arm64  <ebf4c86973043e489aeee8a39856455d> /usr/lib/libcharset.1.dylib
+0x1e788b000 - 0x1e79c8fff CoreServices arm64  <2d3bdb086d353c0880966fad72451893> /System/Library/Frameworks/CoreServices.framework/CoreServices
+0x1e7a3c000 - 0x1e7a55fff MPSRayIntersector arm64  <c4174cbdefd431579ca14a7f3ee42c54> /System/Library/Frameworks/MetalPerformanceShaders.framework/Frameworks/MPSRayIntersector.framework/MPSRayIntersector
+0x1e7a82000 - 0x1e7ba8fff Network arm64  <fa1e977c886d3f839b3c9f6566f5c34d> /System/Library/Frameworks/Network.framework/Network
+0x1e7bcc000 - 0x1e7bd0fff ASEProcessing arm64  <a0b75c1cb140333ea09812e3f40d4645> /System/Library/PrivateFrameworks/ASEProcessing.framework/ASEProcessing
+0x1e7bd1000 - 0x1e7bdcfff AXCoreUtilities arm64  <6a2580439e4d31759a4de67c248a976d> /System/Library/PrivateFrameworks/AXCoreUtilities.framework/AXCoreUtilities
+0x1e7e5c000 - 0x1e7fa9fff AppleMediaServices arm64  <58ac26aa1ed43129a0a69b64b70d5e7e> /System/Library/PrivateFrameworks/AppleMediaServices.framework/AppleMediaServices
+0x1e877f000 - 0x1e87d2fff DocumentManager arm64  <1e70e42ae928321582d2f406132c4513> /System/Library/PrivateFrameworks/DocumentManager.framework/DocumentManager
+0x1e8a9d000 - 0x1e8aa1fff IdleTimerServices arm64  <b3b92df5e0dc324fa8b87e8e113c5bc4> /System/Library/PrivateFrameworks/IdleTimerServices.framework/IdleTimerServices
+0x1e9d18000 - 0x1e9d64fff OTSVG arm64  <b8e42d57073a3b90a3b6c17bf2517349> /System/Library/PrivateFrameworks/OTSVG.framework/OTSVG
+0x1e9fa5000 - 0x1e9ff2fff ROCKit arm64  <1cad0eb2d57a3ca592721cb1541857ab> /System/Library/PrivateFrameworks/ROCKit.framework/ROCKit
+0x1ea20c000 - 0x1ea21dfff RemoteTextInput arm64  <8fa6e81d23c33c8aa38c3a88c49b543a> /System/Library/PrivateFrameworks/RemoteTextInput.framework/RemoteTextInput
+0x1ea245000 - 0x1ea2d9fff SampleAnalysis arm64  <1b3582f7f20a3a3da7e6726052dce74b> /System/Library/PrivateFrameworks/SampleAnalysis.framework/SampleAnalysis
+0x1eb0ab000 - 0x1ec18ffff UIKitCore arm64  <005cfa346e6a3f36ba96e3db92f09362> /System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore
+0x1ec190000 - 0x1ec19afff UIKitServices arm64  <5164927d5656387d8180354aa137747c> /System/Library/PrivateFrameworks/UIKitServices.framework/UIKitServices
+0x1ec19b000 - 0x1ec1a1fff URLFormatting arm64  <14f6d085cda83eb1bd9805fb28daf9d3> /System/Library/PrivateFrameworks/URLFormatting.framework/URLFormatting
+
+EOF
+
+iDared 32bit ebcd004 — https://idared32bit-emu.com/
+
+iDared 32bit: Base path for iDared 32bit files: /var/mobile/Containers/Data/Application/74E91A8A-0069-4914-BEA8-1D1F39D6213A/Documents
+No app specified, opening app picker. Use the --help flag to see command-line usage.
+window: Accelerometer detected: Accelerometer.
+gles: Creating an OpenGL ES 1.1 context:
+gles: Trying: Native OpenGL ES 1.1
+gles: => Success!
+window: Driver info: OpenGL ES-CM 1.1 Apple A7 GPU - 133.6 / Apple Inc. / Apple A7 GPU
+Panic at src/mem.rs:326:13: Couldn't reserve 4 GiB of address space for the emulated device: mmap of 4296015872 bytes failed on 64-bit aarch64 (host page size 16384): Cannot allocate memory (os error 12); follow-up contiguous mapping probes: 4097 MiB: Mach vm_allocate failed (kern_return_t=3), 4096 MiB: Mach vm_allocate failed (kern_return_t=3), 2048 MiB: Mach vm_allocate failed (kern_return_t=3), 4097 MiB: PROT_NONE reservation failed (Cannot allocate memory (os error 12)), 4096 MiB: PROT_NONE reservation failed (Cannot allocate memory (os error 12)), 2048 MiB: PROT_NONE reservation failed (Cannot allocate memory (os error 12)), 4096 MiB: failed (Cannot allocate memory (os error 12)), 3072 MiB: failed (Cannot allocate memory (os error 12)), 2048 MiB: failed (Cannot allocate memory (os error 12)), 1024 MiB: mapped, 512 MiB: mapped
+Panic at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:225:5: panic in a function that cannot unwind
+iDared 32bit ebcd004 — https://idared32bit-emu.com/
+
+iDared 32bit: Base path for iDared 32bit files: /var/mobile/Containers/Data/Application/74E91A8A-0069-4914-BEA8-1D1F39D6213A/Documents
+No app specified, opening app picker. Use the --help flag to see command-line usage.
+window: Accelerometer detected: Accelerometer.
+gles: Creating an OpenGL ES 1.1 context:
+gles: Trying: Native OpenGL ES 1.1
+gles: => Success!
+window: Driver info: OpenGL ES-CM 1.1 Apple A7 GPU - 133.6 / Apple Inc. / Apple A7 GPU
+Panic at src/mem.rs:326:13: Couldn't reserve 4 GiB of address space for the emulated device: mmap of 4296015872 bytes failed on 64-bit aarch64 (host page size 16384): Cannot allocate memory (os error 12); follow-up contiguous mapping probes: 4097 MiB: Mach vm_allocate failed (kern_return_t=3), 4096 MiB: Mach vm_allocate failed (kern_return_t=3), 2048 MiB: Mach vm_allocate failed (kern_return_t=3), 4097 MiB: PROT_NONE reservation failed (Cannot allocate memory (os error 12)), 4096 MiB: PROT_NONE reservation failed (Cannot allocate memory (os error 12)), 2048 MiB: PROT_NONE reservation failed (Cannot allocate memory (os error 12)), 4096 MiB: failed (Cannot allocate memory (os error 12)), 3072 MiB: failed (Cannot allocate memory (os error 12)), 2048 MiB: failed (Cannot allocate memory (os error 12)), 1024 MiB: mapped, 512 MiB: mapped
+Panic at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:225:5: panic in a function that cannot unwind
