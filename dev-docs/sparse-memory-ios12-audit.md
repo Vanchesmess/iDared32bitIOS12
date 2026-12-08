@@ -1484,3 +1484,10 @@ The new `pthread_mutex_init` entry/completion logs are intended to confirm wheth
 Also corrected the previously zero-sized `pthread_condattr_t` placeholder to its 8-byte/4-byte-aligned 32-bit Darwin record (4-byte signature plus 4 opaque bytes). The ABI test now covers this type too; `pthread_cond_init` still only accepts a null attribute pointer, so this does not claim condition-attribute API support.
 
 The same pass corrected `pthread_attr_t` (40 bytes, 4-byte alignment) and `sched_param` (4 bytes, 4-byte alignment), replacing unnecessary packed alignment with the guest ABI's natural 4-byte alignment. The thread-attribute ABI test now asserts both size and alignment.
+
+
+## Packaged Mach-O compatibility gate
+
+The Codemagic packaging step now walks every regular file in the completed app bundle and inspects each Mach-O, rather than checking only the main executable. For each binary it requires an arm64 slice, extracts the minimum iOS version from either LC_BUILD_VERSION or the legacy LC_VERSION_MIN_IPHONEOS command and rejects versions above 12.0, and rejects strong load commands for AVFAudio or CoreHaptics. It fails if no Mach-O is found.
+
+This catches an embedded helper/framework that could otherwise independently violate the iOS 12 deployment target even when the main executable passes. The gate is source-reviewed and its awk version/linkage predicates were exercised with representative shell fixtures; the full Codemagic job has not yet run.
