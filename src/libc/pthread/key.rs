@@ -132,14 +132,15 @@ fn pthread_setspecific(env: &mut Environment, key: pthread_key_t, value: ConstVo
 }
 
 fn pthread_key_delete(env: &mut Environment, key: pthread_key_t) -> i32 {
-    // Use of invalid key is undefined, panicking is fine.
-    let idx: usize = key.checked_sub(1).unwrap().try_into().unwrap();
+    let Some(idx) = key.checked_sub(1).and_then(|key| usize::try_from(key).ok()) else {
+        return EINVAL;
+    };
     match State::get(env).keys.get_mut(idx) {
         Some(slot @ Some(_)) => {
             *slot = None;
-            0 // success
+            0
         }
-        _ => EINVAL, // failure, unused key or out of bounds
+        _ => EINVAL,
     }
 }
 
