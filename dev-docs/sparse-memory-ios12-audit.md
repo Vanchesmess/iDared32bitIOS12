@@ -1510,3 +1510,20 @@ The earlier `pthread_once` implementation marked its control as complete before 
 This corrects the observable once-only race in the cooperative scheduler model. Recursive initialization of the same control remains undefined/deadlocking, as expected for an invalid recursive use. The change still needs compilation and a device-side concurrency test.
 
 The larger pthread object allocation is checked: `pthread_create` now returns `EAGAIN` if the 4096-byte guest object cannot be allocated, before creating the emulated thread; `pthread_self` asserts explicitly if the main-thread object cannot be allocated rather than registering a null handle.
+
+
+## ARMv6/ARMv7 C++ static-initialization guards
+
+A source audit of the C++ ABI found that the libc shim exported `__cxa_atexit` and `__cxa_finalize`, but omitted all three one-time-construction guard functions. This is a direct compatibility gap for C++ code that initializes function-local static objects.
+
+The implementation now follows the 32-bit Arm C++ ABI, not the generic 64-bit Itanium guard layout:
+
+- Guard argument is a pointer to a 32-bit, 4-byte-aligned word.
+- Bit 0 is the initialized flag; `__cxa_guard_release` sets it.
+- `__cxa_guard_abort` clears protocol bits 0 and 1 so initialization can be retried.
+- A per-guard host mutex serializes competing guest threads; the guard word is rechecked after acquiring the mutex.
+- The current owner thread is tracked so recursive initialization is diagnosed rather than silently treated as completed.
+
+The exported functions are `__cxa_guard_acquire`, `__cxa_guard_release`, and `__cxa_guard_abort`. Unit tests cover the Arm guard-word bit semantics. They do not yet constitute a scheduler-level concurrency test, and no device run has confirmed this path.
+
+The ABI choice is grounded in the Arm 32-bit C++ ABI specification, which explicitly defines a 32-bit guard word and `int *` signatures, and differs from the 64-bit Itanium ABI's 64-bit guard object.
