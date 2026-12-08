@@ -263,3 +263,15 @@ const FUNCTIONS: FunctionExports = &[
     export_c_func!(sel_isEqual(_, _)),
     export_c_func!(sel_registerName(_)),
 ];
+
+#[cfg(test)]
+mod export_tests {
+    use super::FUNCTIONS;
+
+    #[test]
+    fn exports_objc_msg_send_super2_stret() {
+        assert!(FUNCTIONS
+            .iter()
+            .any(|(name, _)| *name == "_objc_msgSendSuper2_stret"));
+    }
+}
