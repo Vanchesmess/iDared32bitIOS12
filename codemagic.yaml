@@ -173,7 +173,7 @@ workflows:
             fi
 
             if printf '%s\n' "$LOAD_COMMANDS" | awk '
-              /cmd LC_LOAD_DYLIB/ { command = "strong" }
+              /cmd LC_LOAD_DYLIB|LC_REEXPORT_DYLIB|LC_LOAD_UPWARD_DYLIB|LC_LAZY_LOAD_DYLIB/ { command = "strong" }
               /cmd LC_LOAD_WEAK_DYLIB/ { command = "weak" }
               /name .*AVFAudio\.framework/ {
                 if (command == "strong") incompatible = 1
