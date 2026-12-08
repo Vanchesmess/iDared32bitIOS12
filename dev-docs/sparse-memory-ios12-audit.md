@@ -1529,6 +1529,12 @@ The exported functions are `__cxa_guard_acquire`, `__cxa_guard_release`, and `__
 The ABI choice is grounded in the Arm 32-bit C++ ABI specification, which explicitly defines a 32-bit guard word and `int *` signatures, and differs from the 64-bit Itanium ABI's 64-bit guard object.
 
 
+### pthread thread-specific-data destructor handling
+
+The pthread key shim now invokes registered thread-specific-data destructors when a guest thread exits, both when its start routine returns normally and when it calls `pthread_exit()`. Values are cleared before entering each callback so the callback can safely query or repopulate its key. The implementation performs up to four passes, matching the POSIX/Darwin destructor-iteration contract; keys with null destructor functions do not trigger callbacks. Null values passed to `pthread_setspecific` remove the current thread's association, and invalid key values are handled without host-side integer-conversion panics. Key creation validates the output pointer before publishing the new key.
+
+The callback iteration order is the emulator's key-index order; POSIX leaves the order between different keys unspecified. This is thread-exit cleanup only: deleting a key does not invoke its destructor, consistent with the documented API contract.
+
 ### C++ static destructor registration
 
 The same C++ ABI pass also replaced the previous no-op `__cxa_atexit` / `__cxa_finalize` stubs with a process-local destructor registry. Registrations retain the guest function, object pointer, DSO handle, and called state. Finalization walks registrations in reverse order, filters by DSO unless the caller passes null, and marks each callback before entering guest code so recursive finalization cannot invoke it twice.
