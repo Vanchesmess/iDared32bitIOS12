@@ -1529,6 +1529,10 @@ The exported functions are `__cxa_guard_acquire`, `__cxa_guard_release`, and `__
 The ABI choice is grounded in the Arm 32-bit C++ ABI specification, which explicitly defines a 32-bit guard word and `int *` signatures, and differs from the 64-bit Itanium ABI's 64-bit guard object.
 
 
+### Objective-C `objc_msgSendSuper2_stret` export
+
+The host-side `msg_send_super2()` helper already selected a dedicated structure-return implementation when the return type uses the ARM hidden-result-pointer ABI. That implementation preserves the hidden result pointer in `r0`, replaces the `objc_super *` argument in `r1` with the receiver, and dispatches with the superclass lookup context. A follow-up export-table audit found that the implementation had not been registered in the guest `libobjc` symbol table. `objc_msgSendSuper2_stret` is now imported into `src/objc.rs` and added to `FUNCTIONS` with its three-argument ABI signature, so guest ARM binaries can resolve the public entry point instead of failing symbol binding.
+
 ### ARMv7 Mach-O C++ exception-unwind boundary
 
 Do not treat an iOS ARMv7 Mach-O image as an ELF image and do not assume it contains `.ARM.exidx`. The upstream LLVM Mach-O object-file configuration emits `__TEXT,__eh_frame`; compact-unwind-only output is selected for targets such as AArch64 and armv7k/watch ABI, but not ordinary 32-bit iOS device ARMv7. The actual exception semantics and language-independent unwinder for a bundled `libgcc_s.1.dylib` remain guest code: the emulator loads and executes that guest Mach-O rather than replacing it with a host-side fake unwinder.
