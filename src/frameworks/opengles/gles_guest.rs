@@ -5,12 +5,11 @@
  */
 //! Wrapper functions exposing OpenGL ES to the guest.
 //!
-//! This code is intentionally somewhat lax with calculating array sizes when
-//! obtainining a pointer with [Mem::ptr_at]. For large chunks of data, e.g. the
-//! `pixels` parameter of `glTexImage2D`, it's worth being precise, but for
-//! `glFoofv(pname, param)` where `param` is a pointer to one to four `GLfloat`s
-//! depending on the value of `pname`, using the upper bound (4 in this case)
-//! every time is never going to cause a problem in practice.
+//! Guest buffers are staged into host-owned storage before they are passed
+//! to host GLES calls. This is important on devices where the emulator must use
+//! sparse guest-memory backing instead of a contiguous 4 GiB mapping. For small
+//! fixed-size output arrays, wrappers may use a conservative upper bound when
+//! the exact element count depends on the queried GLES parameter.
 
 use touchHLE_gl_bindings::gles11::{
     ARRAY_BUFFER, ELEMENT_ARRAY_BUFFER, ELEMENT_ARRAY_BUFFER_BINDING, VERTEX_ARRAY_BUFFER_BINDING,
