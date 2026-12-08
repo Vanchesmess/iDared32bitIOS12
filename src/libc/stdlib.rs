@@ -373,7 +373,7 @@ fn unsetenv(env: &mut Environment, name: ConstPtr<u8>) -> i32 {
 fn exit(env: &mut Environment, exit_code: i32) {
     // Run the calling thread's TLS and pthread-key destructors before
     // process-wide C/C++ termination callbacks.
-    crate::libc::cxxabi::run_thread_destructors(env, env.current_thread);
+    crate::libc::cxxabi::tlv_exit(env);
     crate::libc::pthread::key::run_destructors(env, env.current_thread);
     crate::libc::cxxabi::finalize(env, MutVoidPtr::null());
 
