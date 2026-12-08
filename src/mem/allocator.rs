@@ -691,7 +691,7 @@ impl VMAllocator {
 
 #[cfg(test)]
 mod allocation_size_tests {
-    use super::{HeapAllocator, VMAllocError, VMAllocator};
+    use super::{HeapAllocator, VMAllocError, VMAllocator, MIN_CHUNK_SIZE};
     use crate::mem::PAGE_SIZE;
 
     #[test]
