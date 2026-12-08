@@ -220,8 +220,12 @@ final class PickerModel: ObservableObject {
     @Published var showingStartError: Bool
     var copyrightPages: [String] = []
 
-    /// The value of each of the quick options.
-    @Published var quickOptionValues: [Int]
+    /// The value of each of the quick options. Keep these across picker launches.
+    @Published var quickOptionValues: [Int] {
+        didSet {
+            UserDefaults.standard.set(quickOptionValues, forKey: quickOptionValuesKey)
+        }
+    }
 
     @Published var headerColor = HeaderColor.saved {
         didSet {
@@ -265,16 +269,36 @@ final class PickerModel: ObservableObject {
     init(input: PickerInput, icons: [UIImage]) {
         self.input = input
         self.icons = icons
-        quickOptionValues = input.quickOptions.map(\.defaultValue)
+        let defaults = input.quickOptions.map(\.defaultValue)
+        let savedValues = UserDefaults.standard.array(forKey: quickOptionValuesKey) as? [Int]
+        let validSavedValues = savedValues.flatMap {
+            Self.validQuickOptionValues($0, for: input.quickOptions) ? $0 : nil
+        }
+        quickOptionValues = validSavedValues ?? defaults
         showingStartError = input.startError != nil
         wallpaper = input.wallpaperPath.flatMap { UIImage(contentsOfFile: $0) }
+        // A reload requested while the picker is open must preserve its
+        // in-memory values, even if UserDefaults contains an older snapshot.
         if let values = input.initialQuickOptionValues,
-           values.count == quickOptionValues.count {
+           Self.validQuickOptionValues(values, for: input.quickOptions) {
             quickOptionValues = values
         }
         page = input.initialPage
         gamesFolderContents = Self.contents(of: input.appsFolder)
         looseGames = Self.looseGames(beside: input.appsFolder)
+    }
+
+    /// Reject stale/corrupt preferences rather than indexing an invalid choice.
+    private static func validQuickOptionValues(
+        _ values: [Int],
+        for options: [PickerInput.QuickOption]
+    ) -> Bool {
+        guard values.count == options.count else {
+            return false
+        }
+        return zip(values, options).allSatisfy { value, option in
+            value >= 0 && value < (option.choices?.count ?? 2)
+        }
     }
 
     /// Saves a photo as the wallpaper, in place of any other wallpaper file.
@@ -561,6 +585,7 @@ final class PickerHostingController: UIHostingController<PickerView> {
 let headerBlue = Color(red: 0, green: 77 / 255, blue: 215 / 255)
 let logoYellow = Color(red: 253 / 255, green: 224 / 255, blue: 22 / 255)
 
+private let quickOptionValuesKey = "AppPickerQuickOptionValues"
 private let headerColorKey = "AppPickerHeaderColor"
 private let hideHeaderLogoKey = "AppPickerHideHeaderLogo"
 private let hideIconLabelsKey = "AppPickerHideIconLabels"
