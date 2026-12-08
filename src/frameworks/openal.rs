@@ -1007,10 +1007,9 @@ fn alSpeedOfSound(env: &mut Environment, value: ALfloat) {
 
 fn alcGetEnumValue(
     env: &mut Environment,
-    device: MutPtr<GuestALCdevice>,
+    _device: MutPtr<GuestALCdevice>,
     enum_name: ConstPtr<u8>,
 ) -> ALenum {
-    let _known_device = State::get(env).devices.contains_key(&device);
     let Some(name) = env.mem.try_cstr_at_utf8_owned(enum_name) else {
         log!("Warning: alcGetEnumValue({:?}): invalid guest string, returning 0", enum_name);
         return 0;
