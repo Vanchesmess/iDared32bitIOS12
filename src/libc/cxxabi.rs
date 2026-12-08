@@ -57,8 +57,8 @@ impl State {
     }
 }
 
-/// ARM EABI uses a 32-bit, 4-byte-aligned guard word. Bit zero is the
-/// initialized flag; bit one is reserved for the ABI's acquisition protocol.
+/// ARM EABI uses a 32-bit, 4-byte-aligned guard word. Only bit zero is
+/// defined by the ABI as the initialized flag; other bits must be preserved.
 fn guard_word_is_initialized(value: u32) -> bool {
     value & 1 != 0
 }
@@ -68,7 +68,9 @@ fn guard_word_after_release(value: u32) -> u32 {
 }
 
 fn guard_word_after_abort(value: u32) -> u32 {
-    value & !3
+    // The ABI only assigns meaning to bit zero. Abort must not clear
+    // implementation- or application-owned semaphore bits.
+    value
 }
 
 fn __cxa_guard_acquire(env: &mut Environment, guard: MutPtr<u32>) -> i32 {
@@ -158,8 +160,6 @@ fn __cxa_guard_abort(env: &mut Environment, guard: MutPtr<u32>) {
     };
     assert_eq!(owner, Some(env.current_thread));
 
-    let value = env.mem.read(guard);
-    env.mem.write(guard, guard_word_after_abort(value));
     env.libc_state.cxxabi.guards.get_mut(&guard).unwrap().owner = None;
     log!(
         "__cxa_guard_abort: reset guard {:?} with mutex {} on thread {}",
@@ -334,9 +334,9 @@ mod guard_tests {
     }
 
     #[test]
-    fn arm_guard_abort_clears_the_two_protocol_bits() {
+    fn arm_guard_abort_preserves_all_guard_bits() {
         assert_eq!(guard_word_after_abort(0), 0);
-        assert_eq!(guard_word_after_abort(3), 0);
-        assert_eq!(guard_word_after_abort(0xA5A5_0003), 0xA5A5_0000);
+        assert_eq!(guard_word_after_abort(3), 3);
+        assert_eq!(guard_word_after_abort(0xA5A5_0003), 0xA5A5_0003);
     }
 }
