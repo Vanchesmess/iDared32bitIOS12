@@ -313,7 +313,10 @@ impl SparsePageStore {
                 let count = remaining.min(CHUNK_SIZE as u64) as usize;
                 let offset = remaining - count as u64;
                 self.copy_from_guest((src_start + offset) as GuestUSize, &mut staged[..count])?;
-                self.copy_to_guest_preallocated((dest_start + offset) as GuestUSize, &staged[..count])?;
+                self.copy_to_guest_preallocated(
+                    (dest_start + offset) as GuestUSize,
+                    &staged[..count],
+                )?;
                 remaining = offset;
             }
         } else {
