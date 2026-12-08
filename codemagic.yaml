@@ -120,6 +120,29 @@ workflows:
           echo "App architectures=$APP_ARCHS"
           test "$APP_ARCHS" = "arm64"
 
+          # AVFAudio (iOS 14+) and CoreHaptics (iOS 13+) must never be
+          # strong load commands in an app whose runtime minimum is iOS 12.
+          LOAD_COMMANDS="$CM_BUILD_DIR/build/host-load-commands.txt"
+          otool -l "$APP_PATH/$EXECUTABLE" > "$LOAD_COMMANDS"
+          if awk '
+            /cmd LC_LOAD_DYLIB/ { command = "strong" }
+            /cmd LC_LOAD_WEAK_DYLIB/ { command = "weak" }
+            /name .*AVFAudio\.framework/ {
+              if (command == "strong") strong_avfaudio = 1
+              command = ""
+            }
+            /name .*CoreHaptics\.framework/ {
+              if (command == "strong") strong_corehaptics = 1
+              command = ""
+            }
+            END { exit (strong_avfaudio || strong_corehaptics) ? 1 : 0 }
+          ' "$LOAD_COMMANDS"; then
+            echo "Modern optional frameworks are not strong-linked"
+          else
+            echo "ERROR: AVFAudio/CoreHaptics is strong-linked; this breaks iOS 12 compatibility"
+            exit 1
+          fi
+
           BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")
           echo "CFBundleIdentifier=$BUNDLE_ID"
           test "$BUNDLE_ID" = "org.alexmartin.idared32bit"
