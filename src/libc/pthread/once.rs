@@ -77,3 +77,14 @@ fn pthread_once(
 }
 
 pub const FUNCTIONS: FunctionExports = &[export_c_func!(pthread_once(_, _))];
+
+#[cfg(test)]
+mod abi_tests {
+    use super::*;
+
+    #[test]
+    fn once_control_matches_32bit_darwin_layout() {
+        assert_eq!(std::mem::size_of::<pthread_once_t>(), 8);
+        assert_eq!(std::mem::align_of::<pthread_once_t>(), 4);
+    }
+}
