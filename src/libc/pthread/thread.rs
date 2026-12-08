@@ -56,12 +56,19 @@ const DEFAULT_ATTR: pthread_attr_t = pthread_attr_t {
     _unused: [0; 5],
 };
 
-/// Apple's implementation is a 4-byte magic number followed by a massive
-/// (>4KiB) opaque region. We will store the actual data on the host instead.
+/// 32-bit Darwin's pthread object contains a 4-byte signature, a 4-byte
+/// cleanup-handler pointer, and 4088 opaque bytes (4096 bytes total).
+///
+/// The emulator keeps scheduling state on the host, but reserves the complete
+/// guest object so public Darwin pthread macros can safely access its prefix.
 #[repr(C)]
 pub struct OpaqueThread {
-    /// Magic number (must be [MAGIC_THREAD])
+    /// Signature (must be [MAGIC_THREAD]).
     magic: u32,
+    /// Guest pointer to the top of the pthread cleanup-handler stack.
+    cleanup_stack: u32,
+    /// Remaining opaque bytes in the 32-bit Darwin pthread object.
+    _opaque: [u8; 4088],
 }
 unsafe impl SafeRead for OpaqueThread {}
 unsafe impl SafeWrite for OpaqueThread {}
@@ -242,6 +249,8 @@ pub fn pthread_create(
 
     let opaque = env.mem.alloc_and_write(OpaqueThread {
         magic: MAGIC_THREAD,
+        cleanup_stack: 0,
+        _opaque: [0; 4088],
     });
     if env.mem.try_write(thread, opaque).is_none() {
         env.mem.free(opaque.cast());
@@ -291,6 +300,8 @@ pub fn pthread_self(env: &mut Environment) -> pthread_t {
 
         let opaque = env.mem.alloc_and_write(OpaqueThread {
             magic: MAGIC_THREAD,
+            cleanup_stack: 0,
+            _opaque: [0; 4088],
         });
 
         assert!(!State::get(env).threads.contains_key(&opaque));
@@ -509,7 +520,10 @@ mod abi_tests {
         assert_eq!(std::mem::offset_of!(pthread_attr_t, _unused), 20);
         assert_eq!(std::mem::size_of::<sched_param>(), 4);
         assert_eq!(std::mem::align_of::<sched_param>(), 4);
-        assert_eq!(std::mem::size_of::<OpaqueThread>(), 4);
+        assert_eq!(std::mem::size_of::<OpaqueThread>(), 4096);
         assert_eq!(std::mem::align_of::<OpaqueThread>(), 4);
+        assert_eq!(std::mem::offset_of!(OpaqueThread, magic), 0);
+        assert_eq!(std::mem::offset_of!(OpaqueThread, cleanup_stack), 4);
+        assert_eq!(std::mem::offset_of!(OpaqueThread, _opaque), 8);
     }
 }
