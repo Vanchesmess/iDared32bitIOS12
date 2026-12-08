@@ -28,7 +28,7 @@ const MAGIC_COND_STATIC: u32 = 0x3CB0B1BB;
 
 /// Apple's implementation is a 4-byte magic number followed by an 24-byte
 /// opaque region. We only have to match the size theirs has.
-#[repr(C, packed)]
+#[repr(C)]
 pub struct pthread_cond_t {
     /// Magic number (must be [MAGIC_COND])
     magic: u32,
