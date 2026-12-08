@@ -2654,7 +2654,7 @@ fn glUnmapBufferOES(env: &mut Environment, target: GLenum) -> GLboolean {
         let mut staged = Vec::new();
         if staged.try_reserve_exact(buffer_size).is_ok() {
             staged.resize(buffer_size, 0);
-            if env.mem.copy_from_guest(guest_buffer.cast(), &mut staged).is_some() {
+            if env.mem.copy_from_guest(guest_buffer.cast_const().cast(), &mut staged).is_some() {
                 unsafe {
                     host_buffer.copy_from(staged.as_mut_ptr().cast::<GLvoid>(), buffer_size);
                 }
