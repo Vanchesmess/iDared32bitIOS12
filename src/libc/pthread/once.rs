@@ -29,8 +29,21 @@ fn pthread_once(
     once_control: MutPtr<pthread_once_t>,
     init_routine: GuestFunction, // void (*init_routine)(void)
 ) -> i32 {
+    log!(
+        "pthread_once: enter control={:?}, routine={:?}, thread={}",
+        once_control,
+        init_routine,
+        env.current_thread
+    );
     let pthread_once_t { magic, init } = env.mem.read(once_control);
-    log!("pthread_once: control={:?}, magic={:#010x}, state={:#010x}, routine={:?}, thread={}", once_control, magic, init, init_routine, env.current_thread);
+    log!(
+        "pthread_once: control={:?}, magic={:#010x}, state={:#010x}, routine={:?}, thread={}",
+        once_control,
+        magic,
+        init,
+        init_routine,
+        env.current_thread
+    );
     assert!(magic == MAGIC_ONCE);
     match init {
         0 => {
