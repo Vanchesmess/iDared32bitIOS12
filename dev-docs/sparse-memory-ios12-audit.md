@@ -1508,3 +1508,5 @@ The earlier `pthread_once` implementation marked its control as complete before 
 - Different once-controls use different locks, so nested initialization of distinct controls is not globally serialized.
 
 This corrects the observable once-only race in the cooperative scheduler model. Recursive initialization of the same control remains undefined/deadlocking, as expected for an invalid recursive use. The change still needs compilation and a device-side concurrency test.
+
+The larger pthread object allocation is checked: `pthread_create` now returns `EAGAIN` if the 4096-byte guest object cannot be allocated, before creating the emulated thread; `pthread_self` asserts explicitly if the main-thread object cannot be allocated rather than registering a null handle.
