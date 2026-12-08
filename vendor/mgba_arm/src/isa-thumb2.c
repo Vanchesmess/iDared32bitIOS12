@@ -1121,7 +1121,6 @@ void _ThumbInstructionTHUMB32(struct ARMCore* cpu, unsigned hw1) {
 	if (cpu->executionMode == MODE_THUMB && !cpu->pcWritten) {
 		cpu->prefetch[0] = cpu->prefetch[1];
 		cpu->gprs[ARM_PC] += WORD_SIZE_THUMB;
-		LOAD_16(cpu->prefetch[1], cpu->gprs[ARM_PC] & cpu->memory.activeMask,
-			cpu->memory.activeRegion);
+		cpu->prefetch[1] = ARMFetch16(cpu, cpu->gprs[ARM_PC]);
 	}
 }
