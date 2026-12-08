@@ -86,5 +86,7 @@ mod abi_tests {
     fn once_control_matches_32bit_darwin_layout() {
         assert_eq!(std::mem::size_of::<pthread_once_t>(), 8);
         assert_eq!(std::mem::align_of::<pthread_once_t>(), 4);
+        assert_eq!(std::mem::offset_of!(pthread_once_t, magic), 0);
+        assert_eq!(std::mem::offset_of!(pthread_once_t, init), 4);
     }
 }
