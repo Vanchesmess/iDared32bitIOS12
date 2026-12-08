@@ -264,6 +264,8 @@ mod safe_write_tests {
         fn assert_safe_write<T: crate::mem::SafeWrite>() {}
         assert_safe_write::<pthread_mutexattr_t>();
         assert_safe_write::<pthread_mutex_t>();
+        assert_eq!(std::mem::size_of::<pthread_mutexattr_t>(), 12);
+        assert_eq!(std::mem::align_of::<pthread_mutexattr_t>(), 4);
         assert_eq!(std::mem::size_of::<pthread_mutex_t>(), 44);
         assert_eq!(std::mem::align_of::<pthread_mutex_t>(), 4);
     }
