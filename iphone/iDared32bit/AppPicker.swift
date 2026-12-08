@@ -296,8 +296,8 @@ final class PickerModel: ObservableObject {
         guard values.count == options.count else {
             return false
         }
-        return zip(values, options).allSatisfy { value, option in
-            value >= 0 && value < (option.choices?.count ?? 2)
+        return zip(values, options).allSatisfy { pair in
+            pair.0 >= 0 && pair.0 < (pair.1.choices?.count ?? 2)
         }
     }
 
