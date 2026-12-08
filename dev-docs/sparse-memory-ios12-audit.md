@@ -1453,3 +1453,15 @@ A closer failure-atomicity review found one subtle gap in the earlier two-phase 
 The source audit across the Objective-C runtime, libc, UIKit/Foundation/CoreFoundation, the other framework shims, GDB, and the GL guest bridge found that the actual C-string consumers use the owned-copy accessors (`cstr_at_owned`, `cstr_at_utf8_owned`, `try_cstr_at_owned`, and `wcstr_at_owned`). The borrowed `cstr_at`/slice and raw-pointer accessors remain contiguous-only APIs; the inspected runtime call sites do not use them. The GL guest bridge stages client buffers into host-owned vectors rather than passing sparse guest-page pointers to host GL.
 
 This is a source-level call-site audit, not a substitute for a successful Rust compile and test run. Do not treat it as proof of full runtime compatibility.
+
+
+## 32-bit Darwin pthread mutex ABI correction
+
+The COD Zombies crash investigation also exposed a concrete guest ABI mismatch in `src/libc/pthread/mutex.rs`. The guest is a 32-bit ARM iOS process, but the emulated `pthread_mutex_t` record previously stored only the 4-byte signature and 8-byte host mutex ID (12 bytes). Apple's 32-bit Darwin pthread definition reserves a 4-byte signature plus 40 opaque bytes, and the object has 4-byte alignment.
+
+- Expanded the guest record to 44 bytes: signature, 64-bit host mutex ID in the first opaque bytes, and 32 reserved opaque bytes.
+- Set the Rust record alignment to 4 bytes, matching the 32-bit guest ABI rather than the 64-bit host's natural `u64` alignment.
+- Added compile-time unit assertions for size 44 and alignment 4, while retaining the existing `SafeRead`/`SafeWrite` checks.
+- Both mutex initialization and destruction now write the full ABI-sized record and zero the unused opaque bytes.
+
+This is a verified layout correction based on Apple's 32-bit Darwin pthread type definition. It is not yet proven to be the specific cause of the `libstdc++` startup fault; the next device log must show whether the C++ runtime reaches and completes the mutex initialization path.
