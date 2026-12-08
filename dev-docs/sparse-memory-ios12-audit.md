@@ -1465,3 +1465,6 @@ The COD Zombies crash investigation also exposed a concrete guest ABI mismatch i
 - Both mutex initialization and destruction now write the full ABI-sized record and zero the unused opaque bytes.
 
 This is a verified layout correction based on Apple's 32-bit Darwin pthread type definition. It is not yet proven to be the specific cause of the `libstdc++` startup fault; the next device log must show whether the C++ runtime reaches and completes the mutex initialization path.
+
+
+The same 32-bit ABI pass now aligns the existing `pthread_mutexattr_t`, `pthread_cond_t`, and `pthread_once_t` Rust records to 4 bytes (rather than host-independent packed alignment 1). Added size/alignment assertions for mutex attributes (12/4), condition variables (28/4), once controls (8/4), and mutexes (44/4). These checks make future layout drift visible in the normal Rust test suite.
