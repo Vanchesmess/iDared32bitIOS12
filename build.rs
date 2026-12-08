@@ -104,7 +104,9 @@ pub fn main() {
         println!("cargo:rustc-link-arg=-framework");
         println!("cargo:rustc-link-arg=QuartzCore");
 
-        println!("cargo:rustc-link-arg=-framework");
+        // AVFAudio is not present on iOS 12. Keep it weak-linked so
+        // building with a modern SDK does not raise the runtime minimum.
+        println!("cargo:rustc-link-arg=-weak_framework");
         println!("cargo:rustc-link-arg=AVFAudio");
         println!("cargo:rustc-link-arg=-framework");
         println!("cargo:rustc-link-arg=AudioToolbox");
