@@ -40,7 +40,6 @@ struct Guard {
 struct ThreadDestructor {
     function: GuestFunction,
     object: MutVoidPtr,
-    dso: MutVoidPtr,
 }
 
 impl State {
@@ -210,10 +209,9 @@ fn _tlv_atexit(
     env: &mut Environment,
     function: GuestFunction,
     object: MutVoidPtr,
-    dso: MutVoidPtr,
-) -> i32 {
+) {
     if function.to_ptr().is_null() {
-        return 1;
+        return;
     }
     let thread_id = env.current_thread;
     env.libc_state
@@ -221,15 +219,22 @@ fn _tlv_atexit(
         .thread_destructors
         .entry(thread_id)
         .or_default()
-        .push(ThreadDestructor { function, object, dso });
+        .push(ThreadDestructor { function, object });
     log!(
-        "_tlv_atexit: registered {:?} for object {:?}, dso={:?}, thread={}",
+        "_tlv_atexit: registered {:?} for object {:?}, thread={}",
         function,
         object,
-        dso,
         thread_id
     );
-    0
+}
+
+/// Darwin's process-exit hook, called before __cxa_finalize(NULL).
+fn _tlv_exit(env: &mut Environment) {
+    run_thread_destructors(env, env.current_thread);
+}
+
+pub fn tlv_exit(env: &mut Environment) {
+    _tlv_exit(env);
 }
 
 /// Run the current thread's TLV destructors in reverse registration order.
@@ -299,7 +304,8 @@ fn __cxa_finalize(env: &mut Environment, dso: MutVoidPtr) {
 }
 
 pub const FUNCTIONS: FunctionExports = &[
-    export_c_func!(_tlv_atexit(_, _, _)),
+    export_c_func!(_tlv_atexit(_, _)),
+    export_c_func!(_tlv_exit()),
     export_c_func!(__cxa_atexit(_, _, _)),
     export_c_func!(__cxa_finalize(_)),
     export_c_func!(__cxa_guard_acquire(_)),
