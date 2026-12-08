@@ -691,6 +691,7 @@ impl_GuestArg_with!(i64, u64);
 
 impl GuestArg for f64 {
     const REG_COUNT: usize = <u64 as GuestArg>::REG_COUNT;
+    const ALIGNMENT: usize = 2;
     const ALIGNMENT: usize = <u64 as GuestArg>::ALIGNMENT;
     fn from_regs(regs: &[u32]) -> Self {
         Self::from_bits(<u64 as GuestArg>::from_regs(regs))
