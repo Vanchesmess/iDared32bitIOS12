@@ -747,9 +747,10 @@ pub fn decode_buffer(
                         _ => {
                             // Preserve the original frame rather than crashing
                             // when an uncommon packed frame width is encountered.
+                            let bytes_per_frame = format.bytes_per_frame;
                             log_once!(
                                 "Warning: AudioQueue PCM frame width {} has no byte-swap implementation; preserving raw bytes.",
-                                format.bytes_per_frame
+                                bytes_per_frame
                             );
                             processed_data.extend_from_slice(frame_bytes);
                         }
