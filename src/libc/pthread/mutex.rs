@@ -26,15 +26,17 @@ pub struct pthread_mutexattr_t {
 unsafe impl SafeRead for pthread_mutexattr_t {}
 unsafe impl SafeWrite for pthread_mutexattr_t {}
 
-/// Apple's implementation is a 4-byte magic number followed by a 56-byte opaque
-/// region. We will store the actual data on the host, determined by a mutex
-/// identifier.
+/// 32-bit Darwin's pthread_mutex_t is a 4-byte signature followed by
+/// 40 opaque bytes (44 bytes total). We use the first 8 opaque bytes for the
+/// host-side mutex identifier and preserve the rest of the guest ABI storage.
 #[repr(C, packed)]
 pub struct pthread_mutex_t {
     /// Magic number (must be [MAGIC_MUTEX])
     magic: u32,
-    /// Unique mutex identifier, used in matching the mutex to it's host object.
+    /// Unique mutex identifier, used in matching the mutex to its host object.
     pub mutex_id: MutexId,
+    /// Remaining opaque bytes in the 32-bit Darwin pthread_mutex_t layout.
+    _opaque: [u8; 32],
 }
 unsafe impl SafeRead for pthread_mutex_t {}
 unsafe impl SafeWrite for pthread_mutex_t {}
@@ -119,6 +121,7 @@ pub fn pthread_mutex_init(
         pthread_mutex_t {
             magic: MAGIC_MUTEX,
             mutex_id,
+            _opaque: [0; 32],
         },
     );
 
@@ -221,6 +224,7 @@ pub fn pthread_mutex_destroy(env: &mut Environment, mutex: MutPtr<pthread_mutex_
         pthread_mutex_t {
             magic: 0,
             mutex_id: 0xFFFFFFFFFFFFFFFF,
+            _opaque: [0; 32],
         },
     );
     env.mutex_state.destroy_mutex(mutex_id).err().unwrap_or(0)
@@ -247,5 +251,6 @@ mod safe_write_tests {
         fn assert_safe_write<T: crate::mem::SafeWrite>() {}
         assert_safe_write::<pthread_mutexattr_t>();
         assert_safe_write::<pthread_mutex_t>();
+        assert_eq!(std::mem::size_of::<pthread_mutex_t>(), 44);
     }
 }
