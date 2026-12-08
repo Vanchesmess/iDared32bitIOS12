@@ -1529,6 +1529,14 @@ The exported functions are `__cxa_guard_acquire`, `__cxa_guard_release`, and `__
 The ABI choice is grounded in the Arm 32-bit C++ ABI specification, which explicitly defines a 32-bit guard word and `int *` signatures, and differs from the 64-bit Itanium ABI's 64-bit guard object.
 
 
+### ARMv7 Mach-O C++ exception-unwind boundary
+
+Do not treat an iOS ARMv7 Mach-O image as an ELF image and do not assume it contains `.ARM.exidx`. The upstream LLVM Mach-O object-file configuration emits `__TEXT,__eh_frame`; compact-unwind-only output is selected for targets such as AArch64 and armv7k/watch ABI, but not ordinary 32-bit iOS device ARMv7. The actual exception semantics and language-independent unwinder for a bundled `libgcc_s.1.dylib` remain guest code: the emulator loads and executes that guest Mach-O rather than replacing it with a host-side fake unwinder.
+
+The host compatibility surface needed by the Darwin libgcc unwinder includes `getsectdatafromheader()`. This shim is already exported from `libSystem`, matches the 32-bit Mach-O header/section model, looks up the requested segment and section in the loaded image, returns the slid guest address, and writes the section size. The generic Mach-O parser retains section names, segment names, addresses, and sizes, so `__eh_frame` remains discoverable without an ELF `.ARM.exidx` parser.
+
+No host stubs have been added for `__cxa_throw`, `_Unwind_RaiseException`, or `__gxx_personality_v0`: adding isolated stubs would falsely advertise exception support without implementing stack unwinding, cleanup landing pads, and personality processing. The next evidence needed is the actual target IPA's imports and section inventory to establish whether the game exercises exception paths and which guest libgcc exports it uses.
+
 ### Darwin TLV (`thread_local`) destructor registration
 
 The C++ ABI shim exports Darwin's `_tlv_atexit(void (*destructor)(void *), void *object)` entry point used by Clang for thread-local C++ objects. It has **two arguments and returns `void`**; it is not the three-argument `__cxa_atexit` interface. Registrations are stored per guest thread and invoked in reverse registration order when that thread exits, both after a normal start-routine return and through `pthread_exit()`. The `_tlv_exit()` process-exit hook drains the calling thread's TLV destructors before process-wide `__cxa_finalize(NULL)`. The callback is removed from the pending list before guest code runs; if a destructor initializes another thread-local object, its newly registered destructor is picked up by the same drain loop. This is separate from process-wide `__cxa_atexit` and pthread-key destructors.
