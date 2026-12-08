@@ -1496,3 +1496,15 @@ This catches an embedded helper/framework that could otherwise independently vio
 ### Full pthread_t guest object reservation
 
 A further check against Apple's ILP32 definition found that the opaque pthread object itself is not just its 4-byte signature. The 32-bit Darwin record is 4-byte `long __sig`, a 4-byte cleanup-handler pointer, and `__PTHREAD_SIZE__ = 4088` opaque bytes: 4096 bytes total. The emulator previously allocated only the signature. It now reserves the complete 4096-byte guest object, initializes the cleanup-stack pointer to null, and asserts the field offsets and alignment. Scheduling state remains host-side; this change reserves guest ABI storage and does not claim full pthread cleanup-handler execution semantics.
+
+
+### pthread_once synchronization correction
+
+The earlier `pthread_once` implementation marked its control as complete before invoking the initializer, allowing a second guest thread to return while the first thread was still executing the routine. It now uses a host-side mutex per guest once-control:
+
+- A caller acquires the per-control mutex before reading the once state.
+- The first caller runs the guest initializer while holding that mutex and marks the control complete only after the routine returns.
+- Other guest threads block on the same mutex, then re-check the state after the scheduler transfers ownership.
+- Different once-controls use different locks, so nested initialization of distinct controls is not globally serialized.
+
+This corrects the observable once-only race in the cooperative scheduler model. Recursive initialization of the same control remains undefined/deadlocking, as expected for an invalid recursive use. The change still needs compilation and a device-side concurrency test.
