@@ -67,6 +67,7 @@ fn guard_word_after_release(value: u32) -> u32 {
     value | 1
 }
 
+#[cfg(test)]
 fn guard_word_after_abort(value: u32) -> u32 {
     // The ABI only assigns meaning to bit zero. Abort must not clear
     // implementation- or application-owned semaphore bits.
