@@ -56,6 +56,15 @@ workflows:
           xcodebuild -list -project "$CM_BUILD_DIR/iDared32bitCore.xcodeproj"
           xcodebuild -list -project "$CM_BUILD_DIR/iphone/iDared32bit.xcodeproj"
 
+          # The SwiftUI picker and AVKit movie player target newer iOS releases.
+          # The iOS 12 host must use the legacy UIKit picker and must not compile
+          # either modern Swift source file from the synchronized app group.
+          APP_PROJECT="$CM_BUILD_DIR/iphone/iDared32bit.xcodeproj/project.pbxproj"
+          EXCEPTIONS=$(sed -n '/Begin PBXFileSystemSynchronizedBuildFileExceptionSet section/,/End PBXFileSystemSynchronizedBuildFileExceptionSet section/p' "$APP_PROJECT")
+          printf '%s\\n' "$EXCEPTIONS" | grep -Fq '"AppPicker.swift"'
+          printf '%s\\n' "$EXCEPTIONS" | grep -Fq '"MoviePlayer.swift"'
+          echo "iOS 12 source exclusions verified: AppPicker.swift, MoviePlayer.swift"
+
       - name: Build Rust emulator static library for iOS ARM64
         script: |
           set -euo pipefail
@@ -174,11 +183,23 @@ workflows:
                 if (command == "strong") incompatible = 1
                 command = ""
               }
+              /name .*SwiftUI\\.framework/ {
+                if (command == "strong") incompatible = 1
+                command = ""
+              }
+              /name .*PhotosUI\\.framework/ {
+                if (command == "strong") incompatible = 1
+                command = ""
+              }
+              /name .*UniformTypeIdentifiers\\.framework/ {
+                if (command == "strong") incompatible = 1
+                command = ""
+              }
               END { exit incompatible ? 1 : 0 }
             '; then
               :
             else
-              echo "ERROR: $BINARY strongly links AVFAudio or CoreHaptics"
+              echo "ERROR: $BINARY strongly links a framework unavailable on the iOS 12 target"
               exit 1
             fi
           done < <(find "$APP_PATH" -type f -print0)
