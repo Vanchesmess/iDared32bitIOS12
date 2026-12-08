@@ -238,10 +238,18 @@ pub fn tlv_exit(env: &mut Environment) {
 }
 
 /// Run the current thread's TLV destructors in reverse registration order.
-/// A destructor may initialize another thread-local object; newly registered
-/// callbacks are therefore picked up by the same loop.
+/// Match dyld's terminator-list behavior: the number of callbacks is fixed when
+/// finalization starts, so a destructor cannot extend shutdown indefinitely by
+/// registering another thread-local object from inside its own destructor.
 pub fn run_thread_destructors(env: &mut Environment, thread_id: ThreadId) {
-    loop {
+    let destructor_count = env
+        .libc_state
+        .cxxabi
+        .thread_destructors
+        .get(&thread_id)
+        .map_or(0, Vec::len);
+
+    for _ in 0..destructor_count {
         let destructor = env
             .libc_state
             .cxxabi
@@ -249,10 +257,6 @@ pub fn run_thread_destructors(env: &mut Environment, thread_id: ThreadId) {
             .get_mut(&thread_id)
             .and_then(Vec::pop);
         let Some(destructor) = destructor else {
-            env.libc_state
-                .cxxabi
-                .thread_destructors
-                .remove(&thread_id);
             break;
         };
         log!(
@@ -265,6 +269,11 @@ pub fn run_thread_destructors(env: &mut Environment, thread_id: ThreadId) {
             .function
             .call_from_host(env, (destructor.object,));
     }
+
+    env.libc_state
+        .cxxabi
+        .thread_destructors
+        .remove(&thread_id);
 }
 
 /// Run registered callbacks in reverse registration order. A null DSO selects
