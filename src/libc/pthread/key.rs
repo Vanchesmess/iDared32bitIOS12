@@ -77,7 +77,7 @@ pub fn run_destructors(env: &mut Environment, thread_id: ThreadId) {
                     continue;
                 };
                 match values.remove(&thread_id) {
-                    Some(value) if !value.is_null() && !destructor.is_null() => {
+                    Some(value) if !value.is_null() && !destructor.to_ptr().is_null() => {
                         called_any = true;
                         Some((*destructor, value))
                     }
@@ -103,25 +103,31 @@ pub fn run_destructors(env: &mut Environment, thread_id: ThreadId) {
 }
 
 fn pthread_getspecific(env: &mut Environment, key: pthread_key_t) -> MutVoidPtr {
-    // Use of invalid key is undefined, panicking is fine.
-    let idx: usize = key.checked_sub(1).unwrap().try_into().unwrap();
+    let Some(idx) = key.checked_sub(1).and_then(|key| usize::try_from(key).ok()) else {
+        return Ptr::null();
+    };
     let current_thread = env.current_thread;
     match State::get(env).keys.get(idx) {
         Some(Some((map, _))) => map.get(&current_thread).copied().unwrap_or(Ptr::null()),
-        _ => Ptr::null(), // failure, NULL for a deleted key, UB for an invalid key
+        _ => Ptr::null(),
     }
 }
 
 fn pthread_setspecific(env: &mut Environment, key: pthread_key_t, value: ConstVoidPtr) -> i32 {
-    // TODO: return error instead of panicking if key is invalid?
-    let idx: usize = key.checked_sub(1).unwrap().try_into().unwrap();
+    let Some(idx) = key.checked_sub(1).and_then(|key| usize::try_from(key).ok()) else {
+        return EINVAL;
+    };
     let current_thread = env.current_thread;
     match State::get(env).keys.get_mut(idx) {
         Some(Some((map, _))) => {
-            map.insert(current_thread, value.cast_mut());
-            0 // success
+            if value.is_null() {
+                map.remove(&current_thread);
+            } else {
+                map.insert(current_thread, value.cast_mut());
+            }
+            0
         }
-        _ => EINVAL, // failure, unused key or out of bounds
+        _ => EINVAL,
     }
 }
 
