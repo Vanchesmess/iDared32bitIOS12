@@ -1165,6 +1165,7 @@ impl Environment {
                         start_routine.call_from_host(env, (user_data,));
                     libc::cxxabi::run_thread_destructors(env, env.current_thread);
                     libc::pthread::key::run_destructors(env, env.current_thread);
+                    libc::pthread::thread::cleanup_detached_thread(env, env.current_thread);
                     let curr_thread = &mut env.threads[env.current_thread];
                     curr_thread.return_value = Some(return_value);
                     curr_thread.state = ThreadState::Dead;
@@ -1356,6 +1357,7 @@ impl Environment {
         log_dbg!("Thread {} exiting", self.current_thread);
         libc::cxxabi::run_thread_destructors(self, self.current_thread);
         libc::pthread::key::run_destructors(self, self.current_thread);
+        libc::pthread::thread::cleanup_detached_thread(self, self.current_thread);
         let thread = &mut self.threads[self.current_thread];
         thread.return_value = Some(return_value);
         thread.state = ThreadState::Dead;
