@@ -5,6 +5,15 @@
  */
 //! Cross-platform memory management wrappers using the host's system calls.
 
+/// Return the current task port on iOS. In the iOS SDK, mach_task_self()
+/// is a macro over the exported mach_task_self_ data symbol; libc only
+/// exposes the function wrapper on macOS targets.
+#[cfg(target_os = "ios")]
+#[allow(deprecated)]
+fn current_task_port() -> libc::mach_port_t {
+    unsafe { libc::mach_task_self_ }
+}
+
 /// Cross-platform memory allocation using the host's system calls.
 /// Returns an address aligned to the guest's 4KB page boundaries.
 ///
@@ -82,7 +91,7 @@ pub(super) unsafe fn allocate_memory(size: usize) -> std::io::Result<*mut core::
             let mut address: libc::vm_address_t = 0;
             let result = unsafe {
                 libc::vm_allocate(
-                    libc::mach_task_self(),
+                    current_task_port(),
                     &mut address,
                     probe_size,
                     libc::VM_FLAGS_ANYWHERE,
@@ -91,7 +100,7 @@ pub(super) unsafe fn allocate_memory(size: usize) -> std::io::Result<*mut core::
 
             if result == libc::KERN_SUCCESS {
                 let free_result = unsafe {
-                    libc::vm_deallocate(libc::mach_task_self(), address, probe_size)
+                    libc::vm_deallocate(current_task_port(), address, probe_size)
                 };
                 probe_results.push(format!(
                     "{} MiB: Mach vm_allocate succeeded at {address:#x}; vm_deallocate={free_result}",
