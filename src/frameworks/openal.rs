@@ -471,8 +471,15 @@ fn alcGetProcAddress(
     _device: ConstPtr<GuestALCdevice>,
     func_name: ConstPtr<u8>,
 ) -> MutVoidPtr {
-    let mangled_func_name = format!("_{}", env.mem.cstr_at_utf8_owned(func_name).unwrap());
-    assert!(mangled_func_name.starts_with("_al"));
+    let Some(func_name) = env.mem.try_cstr_at_utf8_owned(func_name) else {
+        log!("Warning: alcGetProcAddress() received an invalid guest function name, returning NULL");
+        return Ptr::null();
+    };
+    let mangled_func_name = format!("_{}", func_name);
+    if !mangled_func_name.starts_with("_al") {
+        log!("Warning: alcGetProcAddress() received an invalid OpenAL function name, returning NULL");
+        return Ptr::null();
+    }
 
     if let Ok(ptr) = env
         .dyld
@@ -488,9 +495,8 @@ fn alcGetProcAddress(
             }
             return Ptr::null();
         }
-        panic!(
-            "Request for procedure address for unimplemented OpenAL function {mangled_func_name}"
-        );
+        log!("Warning: requested OpenAL procedure {} is not implemented; returning NULL", mangled_func_name);
+        Ptr::null()
     }
 }
 
