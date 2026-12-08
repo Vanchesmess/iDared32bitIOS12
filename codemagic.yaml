@@ -37,6 +37,15 @@ workflows:
           cargo --version
           rustup target list --installed
 
+      - name: Run Rust formatting and host-side tests
+        script: |
+          set -euo pipefail
+          source "$HOME/.cargo/env"
+          rustup component add rustfmt
+          cargo fmt --all -- --check
+          export CMAKE_POLICY_VERSION_MINIMUM=3.5
+          cargo test --lib
+
       - name: Inspect Xcode projects
         script: |
           set -euo pipefail
