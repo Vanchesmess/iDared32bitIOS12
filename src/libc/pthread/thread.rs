@@ -420,24 +420,60 @@ fn pthread_join(env: &mut Environment, thread: pthread_t, retval: MutPtr<MutVoid
     // The executor will write the return value (void*) to *retval after the
     // join occurs.
     env.join_with_thread(joinee_thread, retval);
+
+    // A successful join consumes the pthread handle. The guest opaque object
+    // is no longer valid after this point.
+    if State::get(env).threads.remove(&thread).is_some() {
+        env.mem.free(thread.cast());
+    }
     0
 }
 
 fn pthread_detach(env: &mut Environment, thread: pthread_t) -> i32 {
-    let Some(host_obj_joinee) = State::get(env).threads.get_mut(&thread) else {
-        // Defender Chronicles calls with non-existing threadid
+    let Some((thread_id, detachstate)) = State::get(env)
+        .threads
+        .get(&thread)
+        .map(|host| (host.thread_id, host.attr.detachstate))
+    else {
         log_dbg!("Thread attempted detach a thread that doesnt exist, returning ESRCH!");
         return ESRCH;
     };
 
-    if host_obj_joinee.attr.detachstate == PTHREAD_CREATE_DETACHED {
-        log_dbg!("Thread attempted detach with deattached thread, returning EINVAL!");
+    if detachstate == PTHREAD_CREATE_DETACHED {
+        log_dbg!("Thread attempted detach with detached thread, returning EINVAL!");
         return EINVAL;
     }
 
-    host_obj_joinee.attr.detachstate = PTHREAD_CREATE_DETACHED;
+    if !env.threads[thread_id].is_alive() {
+        // Detaching an already-finished joinable thread consumes its handle.
+        State::get(env).threads.remove(&thread);
+        env.mem.free(thread.cast());
+    } else {
+        State::get(env)
+            .threads
+            .get_mut(&thread)
+            .unwrap()
+            .attr
+            .detachstate = PTHREAD_CREATE_DETACHED;
+    }
     log!("pthread_detach({:?})", thread);
     0
+}
+
+/// Release the guest pthread object for a detached thread as it exits.
+pub fn cleanup_detached_thread(env: &mut Environment, thread_id: ThreadId) {
+    let handle = State::get(env)
+        .threads
+        .iter()
+        .find(|(_, host)| {
+            host.thread_id == thread_id && host.attr.detachstate == PTHREAD_CREATE_DETACHED
+        })
+        .map(|(&handle, _)| handle);
+
+    if let Some(handle) = handle {
+        State::get(env).threads.remove(&handle);
+        env.mem.free(handle.cast());
+    }
 }
 
 fn pthread_setcanceltype(_env: &mut Environment, type_: i32, oldtype: MutPtr<i32>) -> i32 {
