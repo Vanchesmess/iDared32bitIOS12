@@ -7,7 +7,7 @@
 
 use crate::abi::GuestFunction;
 use crate::dyld::{export_c_func, FunctionExports};
-use crate::libc::errno::{EDEADLK, EINVAL, ESRCH};
+use crate::libc::errno::{EAGAIN, EDEADLK, EINVAL, ESRCH};
 use crate::mem::{self, ConstPtr, GuestUSize, MutPtr, MutVoidPtr, Ptr, SafeRead, SafeWrite, PAGE_SIZE};
 use crate::{Environment, ThreadId};
 use std::collections::HashMap;
@@ -245,13 +245,16 @@ pub fn pthread_create(
         DEFAULT_ATTR
     };
 
-    let thread_id = env.new_thread(start_routine, user_data, attr.stacksize);
-
     let opaque = env.mem.alloc_and_write(OpaqueThread {
         magic: MAGIC_THREAD,
         cleanup_stack: 0,
         _opaque: [0; 4088],
     });
+    if opaque.is_null() {
+        return EAGAIN;
+    }
+
+    let thread_id = env.new_thread(start_routine, user_data, attr.stacksize);
     if env.mem.try_write(thread, opaque).is_none() {
         env.mem.free(opaque.cast());
         return EINVAL;
@@ -303,6 +306,7 @@ pub fn pthread_self(env: &mut Environment) -> pthread_t {
             cleanup_stack: 0,
             _opaque: [0; 4088],
         });
+        assert!(!opaque.is_null(), "failed to allocate the main pthread object");
 
         assert!(!State::get(env).threads.contains_key(&opaque));
         State::get(env).threads.insert(
