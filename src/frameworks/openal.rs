@@ -1010,11 +1010,7 @@ fn alcGetEnumValue(
     device: MutPtr<GuestALCdevice>,
     enum_name: ConstPtr<u8>,
 ) -> ALenum {
-    let host_device = State::get(env)
-        .devices
-        .get(&device)
-        .copied()
-        .unwrap_or(std::ptr::null_mut());
+    let _known_device = State::get(env).devices.contains_key(&device);
     let Some(name) = env.mem.try_cstr_at_utf8_owned(enum_name) else {
         log!("Warning: alcGetEnumValue({:?}): invalid guest string, returning 0", enum_name);
         return 0;
@@ -1023,7 +1019,7 @@ fn alcGetEnumValue(
         log!("Warning: alcGetEnumValue received an embedded NUL, returning 0");
         return 0;
     };
-    let result = unsafe { al::alcGetEnumValue(host_device, name.as_ptr()) };
+    let result = unsafe { OpenALContext::GetEnumValue(name.as_ptr()) };
     log_dbg!("alcGetEnumValue({:?}) => {:#x}", name, result);
     result
 }
