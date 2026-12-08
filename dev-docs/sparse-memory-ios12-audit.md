@@ -1482,3 +1482,5 @@ Reference source used for this audit:
 The new `pthread_mutex_init` entry/completion logs are intended to confirm whether this path initializes and then locks the static mutex on the next device run.
 
 Also corrected the previously zero-sized `pthread_condattr_t` placeholder to its 8-byte/4-byte-aligned 32-bit Darwin record (4-byte signature plus 4 opaque bytes). The ABI test now covers this type too; `pthread_cond_init` still only accepts a null attribute pointer, so this does not claim condition-attribute API support.
+
+The same pass corrected `pthread_attr_t` (40 bytes, 4-byte alignment) and `sched_param` (4 bytes, 4-byte alignment), replacing unnecessary packed alignment with the guest ABI's natural 4-byte alignment. The thread-attribute ABI test now asserts both size and alignment.
