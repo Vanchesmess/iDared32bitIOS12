@@ -158,6 +158,15 @@ pub const CLASSES: ClassExports = objc_classes! {
     todo_objc_setter!(this, enabled);
     assert!(enabled);
 }
+
+// Proximity monitoring is unavailable on the emulated device. Report it as
+// disabled and accept attempts to toggle it without interrupting app startup.
+- (bool)isProximityMonitoringEnabled {
+    false
+}
+- (())setProximityMonitoringEnabled:(bool)enabled {
+    todo_objc_setter!(this, enabled);
+}
 - (f32)batteryLevel {
     let pct = get_battery_status().0;
     if pct < 0 {
