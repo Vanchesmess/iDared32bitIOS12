@@ -1539,7 +1539,7 @@ The compiler's Darwin code-generation distinction is important here: Darwin uses
 
 The pthread key shim now invokes registered thread-specific-data destructors when a guest thread exits, both when its start routine returns normally and when it calls `pthread_exit()`. Values are cleared before entering each callback so the callback can safely query or repopulate its key. The implementation performs up to four passes, matching the POSIX/Darwin destructor-iteration contract; keys with null destructor functions do not trigger callbacks. Null values passed to `pthread_setspecific` remove the current thread's association, and invalid key values are handled without host-side integer-conversion panics. Key creation validates the output pointer before publishing the new key.
 
-The callback iteration order is the emulator's key-index order; POSIX leaves the order between different keys unspecified. This is thread-exit cleanup only: deleting a key does not invoke its destructor, consistent with the documented API contract.
+The callback iteration order is the emulator's key-index order; POSIX leaves the order between different keys unspecified. This is thread-exit cleanup only: deleting a key does not invoke its destructor, consistent with the documented API contract. Process-wide `exit()` also drains the calling thread's TLV and pthread-key destructors before invoking the process-wide `__cxa_atexit`/`atexit` registry, so main-thread TLS objects are not skipped on the ordinary guest exit path.
 
 ### C++ static destructor registration
 
