@@ -50,7 +50,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if grep -nE 'todo!\\s*\\(|unimplemented!\\s*\\(' src/frameworks/openal.rs; then
+          if grep -nE 'todo![[:space:]]*\\(|unimplemented![[:space:]]*\\(' src/frameworks/openal.rs; then
             echo "OpenAL exports must return safe errors/defaults, not panic"
             exit 1
           fi
