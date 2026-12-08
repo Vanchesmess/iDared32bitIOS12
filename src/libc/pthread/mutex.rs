@@ -20,8 +20,8 @@ pub struct pthread_mutexattr_t {
     /// Magic number (must be [MAGIC_MUTEXATTR])
     magic: u32,
     type_: i32,
-    /// This should eventually be a bitfield with the other attributes.
-    _unused: u32,
+    /// Process-sharing attribute (PTHREAD_PROCESS_PRIVATE/SHARED).
+    pshared: i32,
 }
 unsafe impl SafeRead for pthread_mutexattr_t {}
 unsafe impl SafeWrite for pthread_mutexattr_t {}
@@ -58,7 +58,7 @@ fn pthread_mutexattr_init(env: &mut Environment, attr: MutPtr<pthread_mutexattr_
         pthread_mutexattr_t {
             magic: MAGIC_MUTEXATTR,
             type_: PTHREAD_MUTEX_DEFAULT as i32,
-            _unused: 0,
+            pshared: PTHREAD_PROCESS_PRIVATE,
         },
     );
     0 // success
@@ -69,9 +69,12 @@ fn pthread_mutexattr_setpshared(
     pshared: i32,
 ) -> i32 {
     check_magic!(env, attr, MAGIC_MUTEXATTR);
-    // PTHREAD_PROCESS_PRIVATE is a default one
-    // TODO: set this attribute in `attr` instead
-    assert_eq!(pshared, PTHREAD_PROCESS_PRIVATE);
+    if pshared != PTHREAD_PROCESS_PRIVATE && pshared != PTHREAD_PROCESS_SHARED {
+        return EINVAL;
+    }
+    let mut attr_copy = env.mem.read(attr);
+    attr_copy.pshared = pshared;
+    env.mem.write(attr, attr_copy);
     0 // success
 }
 fn pthread_mutexattr_settype(
@@ -80,11 +83,40 @@ fn pthread_mutexattr_settype(
     type_: i32,
 ) -> i32 {
     check_magic!(env, attr, MAGIC_MUTEXATTR);
+    if !(0..=2).contains(&type_) {
+        return EINVAL;
+    }
     let mut attr_copy = env.mem.read(attr);
     attr_copy.type_ = type_;
     env.mem.write(attr, attr_copy);
     0 // success
 }
+fn pthread_mutexattr_gettype(
+    env: &mut Environment,
+    attr: ConstPtr<pthread_mutexattr_t>,
+    type_ptr: MutPtr<i32>,
+) -> i32 {
+    check_magic!(env, attr, MAGIC_MUTEXATTR);
+    let value = env.mem.read(attr);
+    if env.mem.try_write(type_ptr, value.type_).is_none() {
+        return EINVAL;
+    }
+    0
+}
+
+fn pthread_mutexattr_getpshared(
+    env: &mut Environment,
+    attr: ConstPtr<pthread_mutexattr_t>,
+    pshared_ptr: MutPtr<i32>,
+) -> i32 {
+    check_magic!(env, attr, MAGIC_MUTEXATTR);
+    let value = env.mem.read(attr);
+    if env.mem.try_write(pshared_ptr, value.pshared).is_none() {
+        return EINVAL;
+    }
+    0
+}
+
 fn pthread_mutexattr_destroy(env: &mut Environment, attr: MutPtr<pthread_mutexattr_t>) -> i32 {
     check_magic!(env, attr, MAGIC_MUTEXATTR);
     env.mem.write(
@@ -92,7 +124,7 @@ fn pthread_mutexattr_destroy(env: &mut Environment, attr: MutPtr<pthread_mutexat
         pthread_mutexattr_t {
             magic: 0,
             type_: PTHREAD_MUTEX_DEFAULT as i32,
-            _unused: 0,
+            pshared: PTHREAD_PROCESS_PRIVATE,
         },
     );
     0 // success
@@ -112,7 +144,10 @@ pub fn pthread_mutex_init(
     let type_ = if !attr.is_null() {
         check_magic!(env, attr, MAGIC_MUTEXATTR);
         let pthread_mutexattr_t { type_, .. } = env.mem.read(attr);
-        type_.try_into().unwrap()
+        match type_.try_into() {
+            Ok(type_) => type_,
+            Err(_) => return EINVAL,
+        }
     } else {
         PTHREAD_MUTEX_DEFAULT
     };
@@ -247,6 +282,8 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(pthread_mutexattr_init(_)),
     export_c_func!(pthread_mutexattr_setpshared(_, _)),
     export_c_func!(pthread_mutexattr_settype(_, _)),
+    export_c_func!(pthread_mutexattr_getpshared(_, _)),
+    export_c_func!(pthread_mutexattr_gettype(_, _)),
     export_c_func!(pthread_mutexattr_destroy(_)),
     export_c_func!(pthread_mutex_init(_, _)),
     export_c_func!(pthread_mutex_lock(_)),
@@ -272,6 +309,6 @@ mod safe_write_tests {
         assert_eq!(std::mem::offset_of!(pthread_mutex_t, mutex_id), 4);
         assert_eq!(std::mem::offset_of!(pthread_mutex_t, _opaque), 12);
         assert_eq!(std::mem::offset_of!(pthread_mutexattr_t, type_), 4);
-        assert_eq!(std::mem::offset_of!(pthread_mutexattr_t, _unused), 8);
+        assert_eq!(std::mem::offset_of!(pthread_mutexattr_t, pshared), 8);
     }
 }
