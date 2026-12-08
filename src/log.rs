@@ -117,7 +117,7 @@ macro_rules! echo {
             use std::io::Write;
             let mut log_file = $crate::log::get_log_file();
             let _ = log_file.write_all(formatted_str.as_bytes());
-            let _ = log_file.write_all(b"\\n");
+            let _ = log_file.write_all(b"\n");
         }
     };
     () => {
@@ -130,7 +130,7 @@ macro_rules! echo {
             eprintln!("");
 
             use std::io::Write;
-            let _ = $crate::log::get_log_file().write_all(b"\\n");
+            let _ = $crate::log::get_log_file().write_all(b"\n");
         }
     }
 }
