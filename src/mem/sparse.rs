@@ -375,6 +375,36 @@ mod tests {
     }
 
     #[test]
+    fn memmove_rejects_wrapping_ranges_without_mutating_destination() {
+        let mut memory = SparsePageStore::new();
+        memory.copy_to_guest(0x5000, &[0xA5; 8]).unwrap();
+        memory.copy_to_guest(u32::MAX - 1, &[0x11; 2]).unwrap();
+
+        // The source range wraps past the 32-bit address space.
+        assert!(memory.memmove(0x5000, u32::MAX, 2).is_none());
+        // The destination range wraps past the 32-bit address space.
+        assert!(memory.memmove(u32::MAX, 0x5000, 2).is_none());
+
+        let mut destination = [0; 8];
+        memory.copy_from_guest(0x5000, &mut destination).unwrap();
+        assert_eq!(destination, [0xA5; 8]);
+
+        let mut final_bytes = [0; 2];
+        memory
+            .copy_from_guest(u32::MAX - 1, &mut final_bytes)
+            .unwrap();
+        assert_eq!(final_bytes, [0x11; 2]);
+    }
+
+    #[test]
+    fn zero_length_memmove_at_final_guest_byte_is_a_noop() {
+        let mut memory = SparsePageStore::new();
+
+        assert!(memory.memmove(u32::MAX, u32::MAX, 0).is_some());
+        assert_eq!(memory.allocated_page_count(), 0);
+    }
+
+    #[test]
     fn typed_bool_reads_normalize_noncanonical_guest_values() {
         let mut memory = SparsePageStore::new();
         memory.copy_to_guest(0x3000, &[0xff]).unwrap();
