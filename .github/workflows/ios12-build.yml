@@ -46,6 +46,15 @@ jobs:
         continue-on-error: true
         run: cargo fmt --all -- --check
 
+      - name: Guard critical compatibility shims against panic-only stubs
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -nE 'todo!\\s*\\(|unimplemented!\\s*\\(' src/frameworks/openal.rs; then
+            echo "OpenAL exports must return safe errors/defaults, not panic"
+            exit 1
+          fi
+
       - name: Run host-side Rust regression tests
         env:
           CMAKE_POLICY_VERSION_MINIMUM: "3.5"
