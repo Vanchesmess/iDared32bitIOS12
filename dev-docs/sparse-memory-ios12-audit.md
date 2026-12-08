@@ -1430,3 +1430,12 @@ This is defensive handling of the existing cooperative pthread synchronization d
 
 
 - Removed the nonstandard trailing `?` marker from host variadic method encodings. Variadicness is not represented as an extra Objective-C method argument, so reflection now reports only the fixed arguments (including self and _cmd).
+
+
+## iOS 12 host-link audit and sparse memmove boundary tests
+
+- A second framework-link pass found that the Xcode project marked `AVFAudio.framework` weak, but `build.rs` independently emitted a strong `-framework AVFAudio` linker argument for the Rust static library. The project-file setting alone could not guarantee an iOS 12-compatible final executable. The Rust iOS link argument now uses `-weak_framework AVFAudio`, matching the Xcode project. `CoreHaptics` was already weak-linked in both relevant build paths.
+- Codemagic now inspects the final app executable's Mach-O load commands and fails if either AVFAudio or CoreHaptics appears as a strong `LC_LOAD_DYLIB`. This checks the linked product, rather than trusting project settings.
+- The Swift files `AppPicker.swift` and `MoviePlayer.swift` are explicitly excluded by the Xcode synchronized-group exception list. `SDL_uikit_main.c` also deliberately does not register either bridge on the iOS 12 target; the Rust UIKit picker remains the fallback and native AVKit movie playback is unavailable. Do not remove those exclusions without first replacing the SwiftUI/AVKit APIs with iOS 12-compatible UIKit/AVFoundation code.
+- Added sparse-store memmove tests for source and destination ranges that wrap past the 32-bit guest address space, verifying that invalid moves do not modify already initialized destination or final-address bytes. Added a zero-length move test at `0xffffffff`.
+- The active production `Mem::new()` constructor still selects contiguous backing. These tests and link checks are source/build-script changes only until Codemagic completes; no compile, test, IPA link, or iPad runtime result is claimed.
