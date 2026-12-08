@@ -6,7 +6,8 @@
 //! `cxxabi.h`
 //!
 //! Resources:
-//! - [Itanium C++ ABI specification](https://itanium-cxx-abi.github.io/cxx-abi/abi.html#dso-dtor-runtime-api)
+//! - [Arm C++ ABI, guard variables](https://github.com/ARM-software/abi-aa/blob/main/cppabi32/cppabi32.rst)
+//! - [Itanium C++ ABI, destructor runtime API](https://itanium-cxx-abi.github.io/cxx-abi/abi.html#dso-dtor-runtime-api)
 
 use crate::abi::GuestFunction;
 use crate::dyld::{export_c_func, FunctionExports};
@@ -42,10 +43,28 @@ impl State {
 
 /// ARM EABI uses a 32-bit, 4-byte-aligned guard word. Bit zero is the
 /// initialized flag; bit one is reserved for the ABI's acquisition protocol.
+fn guard_word_is_initialized(value: u32) -> bool {
+    value & 1 != 0
+}
+
+fn guard_word_after_release(value: u32) -> u32 {
+    value | 1
+}
+
+fn guard_word_after_abort(value: u32) -> u32 {
+    value & !3
+}
+
 fn __cxa_guard_acquire(env: &mut Environment, guard: MutPtr<u32>) -> i32 {
     assert!(!guard.is_null(), "__cxa_guard_acquire received a null guard");
+    assert_eq!(
+        guard.to_bits() & 3,
+        0,
+        "__cxa_guard_acquire received an unaligned ARM guard"
+    );
 
-    if env.mem.read(guard) & 1 != 0 {
+    if guard_word_is_initialized(env.mem.read(guard)) {
+        log_dbg!("__cxa_guard_acquire: guard {:?} is already initialized", guard);
         return 0;
     }
 
@@ -68,7 +87,7 @@ fn __cxa_guard_acquire(env: &mut Environment, guard: MutPtr<u32>) -> i32 {
     assert_eq!(env.lock_mutex(mutex_id), Ok(1));
 
     // Another thread may have completed initialization while this one waited.
-    if env.mem.read(guard) & 1 != 0 {
+    if guard_word_is_initialized(env.mem.read(guard)) {
         assert_eq!(env.unlock_mutex_and_yield(mutex_id), Ok(0));
         return 0;
     }
@@ -76,44 +95,62 @@ fn __cxa_guard_acquire(env: &mut Environment, guard: MutPtr<u32>) -> i32 {
     let state = env.libc_state.cxxabi.guards.get_mut(&guard).unwrap();
     assert!(state.owner.is_none());
     state.owner = Some(current_thread);
+    log!(
+        "__cxa_guard_acquire: acquired guard {:?} with mutex {} on thread {}",
+        guard,
+        mutex_id,
+        current_thread
+    );
     1
 }
 
 /// Mark the ARM EABI guard word initialized and release its host mutex.
 fn __cxa_guard_release(env: &mut Environment, guard: MutPtr<u32>) {
-    let mutex_id = {
+    let (mutex_id, owner) = {
         let state = env
             .libc_state
             .cxxabi
             .guards
-            .get_mut(&guard)
+            .get(&guard)
             .expect("__cxa_guard_release called for an unknown guard");
-        assert_eq!(state.owner, Some(env.current_thread));
-        state.owner = None;
-        state.mutex_id
+        (state.mutex_id, state.owner)
     };
+    assert_eq!(owner, Some(env.current_thread));
 
     let value = env.mem.read(guard);
-    env.mem.write(guard, value | 1);
+    env.mem.write(guard, guard_word_after_release(value));
+    env.libc_state.cxxabi.guards.get_mut(&guard).unwrap().owner = None;
+    log!(
+        "__cxa_guard_release: completed guard {:?} with mutex {} on thread {}",
+        guard,
+        mutex_id,
+        env.current_thread
+    );
     assert_eq!(env.unlock_mutex_and_yield(mutex_id), Ok(0));
 }
 
 /// Release an unfinished ARM EABI guard so a later call can retry.
 fn __cxa_guard_abort(env: &mut Environment, guard: MutPtr<u32>) {
-    let mutex_id = {
+    let (mutex_id, owner) = {
         let state = env
             .libc_state
             .cxxabi
             .guards
-            .get_mut(&guard)
+            .get(&guard)
             .expect("__cxa_guard_abort called for an unknown guard");
-        assert_eq!(state.owner, Some(env.current_thread));
-        state.owner = None;
-        state.mutex_id
+        (state.mutex_id, state.owner)
     };
+    assert_eq!(owner, Some(env.current_thread));
 
     let value = env.mem.read(guard);
-    env.mem.write(guard, value & !3);
+    env.mem.write(guard, guard_word_after_abort(value));
+    env.libc_state.cxxabi.guards.get_mut(&guard).unwrap().owner = None;
+    log!(
+        "__cxa_guard_abort: reset guard {:?} with mutex {} on thread {}",
+        guard,
+        mutex_id,
+        env.current_thread
+    );
     assert_eq!(env.unlock_mutex_and_yield(mutex_id), Ok(0));
 }
 
@@ -145,3 +182,31 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(__cxa_guard_release(_)),
     export_c_func!(__cxa_guard_abort(_)),
 ];
+
+
+#[cfg(test)]
+mod guard_tests {
+    use super::*;
+
+    #[test]
+    fn arm_guard_uses_bit_zero_as_initialized_flag() {
+        assert!(!guard_word_is_initialized(0));
+        assert!(!guard_word_is_initialized(2));
+        assert!(guard_word_is_initialized(1));
+        assert!(guard_word_is_initialized(0xFFFF_FFFD));
+    }
+
+    #[test]
+    fn arm_guard_release_sets_only_the_initialized_bit() {
+        assert_eq!(guard_word_after_release(0), 1);
+        assert_eq!(guard_word_after_release(2), 3);
+        assert_eq!(guard_word_after_release(0xA5A5_0002), 0xA5A5_0003);
+    }
+
+    #[test]
+    fn arm_guard_abort_clears_the_two_protocol_bits() {
+        assert_eq!(guard_word_after_abort(0), 0);
+        assert_eq!(guard_word_after_abort(3), 0);
+        assert_eq!(guard_word_after_abort(0xA5A5_0003), 0xA5A5_0000);
+    }
+}
