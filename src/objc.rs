@@ -59,7 +59,10 @@ use classes::{
     UnimplementedClass,
 };
 pub(crate) use messages::objc_msgSend;
-use messages::{objc_msgSendSuper2, objc_msgSend_stret, MsgSendSignature, MsgSendSuperSignature};
+use messages::{
+    objc_msgSendSuper2, objc_msgSendSuper2_stret, objc_msgSend_stret, MsgSendSignature,
+    MsgSendSuperSignature,
+};
 use methods::{
     method_copyArgumentType, method_copyReturnType, method_exchangeImplementations,
     method_getImplementation, method_getName, method_getNumberOfArguments, method_getTypeEncoding,
@@ -246,6 +249,7 @@ const FUNCTIONS: FunctionExports = &[
     export_c_func!(objc_msgSend(_, _)),
     export_c_func!(objc_msgSend_stret(_, _, _)),
     export_c_func!(objc_msgSendSuper2(_, _)),
+    export_c_func!(objc_msgSendSuper2_stret(_, _, _)),
     export_c_func!(objc_getClass(_)),
     export_c_func!(objc_getMetaClass(_)),
     export_c_func!(objc_getProperty(_, _, _, _)),
