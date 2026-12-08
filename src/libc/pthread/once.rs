@@ -72,7 +72,10 @@ fn pthread_once(
 
     let pthread_once_t { magic, init } = env.mem.read(once_control);
     log!(
-        "pthread_once: locked control={:?}, magic={:#010x}, state={:#010x}, routine={:?}, thread={}",
+        concat!(
+            "pthread_once: locked control={:?}, magic={:#010x}, state={:#010x}, ",
+            "routine={:?}, thread={}"
+        ),
         once_control,
         magic,
         init,
