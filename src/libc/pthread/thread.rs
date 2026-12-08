@@ -47,13 +47,21 @@ pub struct sched_param {
 unsafe impl SafeRead for sched_param {}
 unsafe impl SafeWrite for sched_param {}
 
+const PTHREAD_INHERIT_SCHED: i32 = 1;
+const PTHREAD_EXPLICIT_SCHED: i32 = 2;
+const SCHED_OTHER: i32 = 1;
+const SCHED_RR: i32 = 2;
+const SCHED_FIFO: i32 = 4;
+
 const DEFAULT_ATTR: pthread_attr_t = pthread_attr_t {
     magic: MAGIC_ATTR,
     detachstate: PTHREAD_CREATE_JOINABLE,
     stacksize: mem::Mem::SECONDARY_THREAD_DEFAULT_STACK_SIZE,
-    policy: 1, // SCHED_OTHER
+    policy: SCHED_OTHER,
     schedparam: sched_param { sched_priority: 0 },
-    _unused: [0; 5],
+    // Keep Darwin's opaque layout while storing the supported inherit-sched
+    // value in the first reserved word.
+    _unused: [PTHREAD_INHERIT_SCHED as u32, 0, 0, 0, 0],
 };
 
 /// 32-bit Darwin's pthread object contains a 4-byte signature, a 4-byte
@@ -117,7 +125,9 @@ pub fn pthread_attr_setdetachstate(
     detachstate: DetachState,
 ) -> i32 {
     check_magic!(env, attr, MAGIC_ATTR);
-    assert!(detachstate == PTHREAD_CREATE_JOINABLE || detachstate == PTHREAD_CREATE_DETACHED); // should be EINVAL
+    if detachstate != PTHREAD_CREATE_JOINABLE && detachstate != PTHREAD_CREATE_DETACHED {
+        return EINVAL;
+    }
     let Some(mut attr_copy) = env.mem.try_read(attr) else { return EINVAL; };
     attr_copy.detachstate = detachstate;
     if env.mem.try_write(attr, attr_copy).is_none() { return EINVAL; }
@@ -157,13 +167,29 @@ fn pthread_attr_setinheritsched(
     inheritsched: i32,
 ) -> i32 {
     check_magic!(env, attr, MAGIC_ATTR);
-    log!(
-        "TODO: pthread_attr_setinheritsched({:?}, {})",
-        attr,
-        inheritsched
-    );
+    if inheritsched != PTHREAD_INHERIT_SCHED && inheritsched != PTHREAD_EXPLICIT_SCHED {
+        return EINVAL;
+    }
+    let Some(mut attr_copy) = env.mem.try_read(attr) else { return EINVAL; };
+    attr_copy._unused[0] = inheritsched as u32;
+    if env.mem.try_write(attr, attr_copy).is_none() { return EINVAL; }
     0 // success
 }
+fn pthread_attr_getinheritsched(
+    env: &mut Environment,
+    attr: MutPtr<pthread_attr_t>,
+    inheritsched_ptr: MutPtr<i32>,
+) -> i32 {
+    check_magic!(env, attr, MAGIC_ATTR);
+    let Some(attr_value) = env.mem.try_read(attr) else { return EINVAL; };
+    let inheritsched = attr_value._unused[0] as i32;
+    if inheritsched != PTHREAD_INHERIT_SCHED && inheritsched != PTHREAD_EXPLICIT_SCHED {
+        return EINVAL;
+    }
+    if env.mem.try_write(inheritsched_ptr, inheritsched).is_none() { return EINVAL; }
+    0
+}
+
 fn pthread_attr_getschedpolicy(
     env: &mut Environment,
     attr: MutPtr<pthread_attr_t>,
@@ -181,6 +207,9 @@ fn pthread_attr_setschedpolicy(
     policy: i32,
 ) -> i32 {
     check_magic!(env, attr, MAGIC_ATTR);
+    if policy != SCHED_OTHER && policy != SCHED_RR && policy != SCHED_FIFO {
+        return EINVAL;
+    }
     let Some(mut attr_copy) = env.mem.try_read(attr) else { return EINVAL; };
     attr_copy.policy = policy;
     if env.mem.try_write(attr, attr_copy).is_none() { return EINVAL; }
@@ -244,6 +273,15 @@ pub fn pthread_create(
     } else {
         DEFAULT_ATTR
     };
+    if (attr.detachstate != PTHREAD_CREATE_JOINABLE && attr.detachstate != PTHREAD_CREATE_DETACHED)
+        || attr.stacksize < PTHREAD_STACK_MIN
+        || !attr.stacksize.is_multiple_of(PAGE_SIZE)
+        || (attr.policy != SCHED_OTHER && attr.policy != SCHED_RR && attr.policy != SCHED_FIFO)
+        || (attr._unused[0] as i32 != PTHREAD_INHERIT_SCHED
+            && attr._unused[0] as i32 != PTHREAD_EXPLICIT_SCHED)
+    {
+        return EINVAL;
+    }
 
     let opaque = env.mem.alloc_and_write(OpaqueThread {
         magic: MAGIC_THREAD,
@@ -275,14 +313,8 @@ pub fn pthread_create(
     0 // success
 }
 
-fn pthread_equal(env: &mut Environment, thread1: pthread_t, thread2: pthread_t) -> i32 {
-    if State::get(env).threads.get(&thread1).unwrap().thread_id
-        == State::get(env).threads.get(&thread2).unwrap().thread_id
-    {
-        1
-    } else {
-        0
-    }
+fn pthread_equal(_env: &mut Environment, thread1: pthread_t, thread2: pthread_t) -> i32 {
+    i32::from(thread1 == thread2)
 }
 
 /// The touchHLE thread a `pthread_t` is for, if it's one this knows about.
@@ -339,13 +371,17 @@ fn pthread_join(env: &mut Environment, thread: pthread_t, retval: MutPtr<MutVoid
     let current_thread = env.current_thread;
     let curr_pthread_t = pthread_self(env);
     // The joinee is the thread that is being waited on.
-    let joinee_thread = State::get(env).threads.get_mut(&thread).unwrap().thread_id;
+    let Some(joinee_thread) = State::get(env).threads.get(&thread).map(|host| host.thread_id) else {
+        return ESRCH;
+    };
 
     // FIXME?: Blocking on the main thread is technically allowed, but
     // effectively useless (as the main thread exiting means the whole
     // application exits). It complicates some handling and is probably safe to
     // ignore here.
-    assert!(joinee_thread != 0);
+    if joinee_thread == 0 {
+        return EDEADLK;
+    }
 
     // Can't join thread with itself!
     if joinee_thread == current_thread {
@@ -373,8 +409,10 @@ fn pthread_join(env: &mut Environment, thread: pthread_t, retval: MutPtr<MutVoid
 
     // Deattached threads cannot be joined with.
     let host_obj_joinee = State::get(env).threads.get_mut(&thread).unwrap();
-    if host_obj_joinee.attr.detachstate == PTHREAD_CREATE_DETACHED {
-        log_dbg!("Thread attempted join with deattached thread, returning EINVAL!");
+    if host_obj_joinee.attr.detachstate == PTHREAD_CREATE_DETACHED
+        || host_obj_joinee.joined_by.is_some()
+    {
+        log_dbg!("Thread attempted join with detached or already-joined thread, returning EINVAL!");
         return EINVAL;
     }
 
@@ -397,7 +435,8 @@ fn pthread_detach(env: &mut Environment, thread: pthread_t) -> i32 {
         return EINVAL;
     }
 
-    log!("TODO: pthread_detach({:?})", thread);
+    host_obj_joinee.attr.detachstate = PTHREAD_CREATE_DETACHED;
+    log!("pthread_detach({:?})", thread);
     0
 }
 
@@ -485,6 +524,7 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(pthread_attr_getstacksize(_, _)),
     export_c_func!(pthread_attr_setstacksize(_, _)),
     export_c_func!(pthread_attr_setinheritsched(_, _)),
+    export_c_func!(pthread_attr_getinheritsched(_, _)),
     export_c_func!(pthread_attr_getschedpolicy(_, _)),
     export_c_func!(pthread_attr_setschedpolicy(_, _)),
     export_c_func!(pthread_attr_getschedparam(_, _)),
