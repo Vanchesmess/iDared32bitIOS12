@@ -20,6 +20,7 @@ use std::collections::HashMap;
 pub struct State {
     guards: HashMap<MutPtr<u32>, Guard>,
     destructors: Vec<Destructor>,
+    thread_destructors: HashMap<ThreadId, Vec<ThreadDestructor>>,
 }
 
 struct Destructor {
@@ -33,6 +34,13 @@ struct Destructor {
 struct Guard {
     mutex_id: MutexId,
     owner: Option<ThreadId>,
+}
+
+#[derive(Copy, Clone)]
+struct ThreadDestructor {
+    function: GuestFunction,
+    object: MutVoidPtr,
+    dso: MutVoidPtr,
 }
 
 impl State {
@@ -196,6 +204,65 @@ pub fn register_atexit(env: &mut Environment, function: GuestFunction) -> i32 {
     0
 }
 
+/// Register a Darwin thread-local variable destructor for the current guest thread.
+/// Clang emits this entry point for Darwin C++ `thread_local` objects.
+fn _tlv_atexit(
+    env: &mut Environment,
+    function: GuestFunction,
+    object: MutVoidPtr,
+    dso: MutVoidPtr,
+) -> i32 {
+    if function.to_ptr().is_null() {
+        return 1;
+    }
+    let thread_id = env.current_thread;
+    env.libc_state
+        .cxxabi
+        .thread_destructors
+        .entry(thread_id)
+        .or_default()
+        .push(ThreadDestructor { function, object, dso });
+    log!(
+        "_tlv_atexit: registered {:?} for object {:?}, dso={:?}, thread={}",
+        function,
+        object,
+        dso,
+        thread_id
+    );
+    0
+}
+
+/// Run the current thread's TLV destructors in reverse registration order.
+/// A destructor may initialize another thread-local object; newly registered
+/// callbacks are therefore picked up by the same loop.
+pub fn run_thread_destructors(env: &mut Environment, thread_id: ThreadId) {
+    loop {
+        let destructor = env
+            .libc_state
+            .cxxabi
+            .thread_destructors
+            .get_mut(&thread_id)
+            .and_then(Vec::pop);
+        let Some(destructor) = destructor else {
+            env.libc_state
+                .cxxabi
+                .thread_destructors
+                .remove(&thread_id);
+            break;
+        };
+        log!(
+            "_tlv_atexit: running {:?} for object {:?}, dso={:?}, thread={}",
+            destructor.function,
+            destructor.object,
+            destructor.dso,
+            thread_id
+        );
+        () = destructor
+            .function
+            .call_from_host(env, (destructor.object,));
+    }
+}
+
 /// Run registered callbacks in reverse registration order. A null DSO selects
 /// every callback; a non-null DSO selects only registrations for that image.
 pub fn finalize(env: &mut Environment, dso: MutVoidPtr) {
@@ -233,6 +300,7 @@ fn __cxa_finalize(env: &mut Environment, dso: MutVoidPtr) {
 }
 
 pub const FUNCTIONS: FunctionExports = &[
+    export_c_func!(_tlv_atexit(_, _, _)),
     export_c_func!(__cxa_atexit(_, _, _)),
     export_c_func!(__cxa_finalize(_)),
     export_c_func!(__cxa_guard_acquire(_)),
