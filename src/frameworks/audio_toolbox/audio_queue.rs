@@ -744,7 +744,15 @@ pub fn decode_buffer(
                         16 => processed_data.extend_from_slice(
                             &u128::from_be_bytes(frame_bytes.try_into().unwrap()).to_le_bytes(),
                         ),
-                        _ => unimplemented!(),
+                        _ => {
+                            // Preserve the original frame rather than crashing
+                            // when an uncommon packed frame width is encountered.
+                            log_once!(
+                                "Warning: AudioQueue PCM frame width {} has no byte-swap implementation; preserving raw bytes.",
+                                format.bytes_per_frame
+                            );
+                            processed_data.extend_from_slice(frame_bytes);
+                        }
                     };
                 }
                 processed_data
