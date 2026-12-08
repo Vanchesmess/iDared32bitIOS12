@@ -737,7 +737,7 @@ impl Fs {
             }
         }
 
-        let root = FsNode::dir()
+        let mut root = FsNode::dir()
             .with_child(
                 "var",
                 FsNode::dir().with_child(
@@ -755,6 +755,18 @@ impl Fs {
                 ),
             )
             .with_child("usr", FsNode::dir().with_child("lib", usr_lib));
+
+        // The virtual root is also the initial working directory. Some older
+        // games (including Duke 3D) create configuration files by relative
+        // paths without first changing directory. The real iOS app root is
+        // read-only, so map writes made directly in the virtual root into the
+        // app's writable Documents directory instead. Existing bundle/system
+        // entries above still take precedence and remain read-only.
+        if let (FsNode::Directory { writeable, .. }, Some(Some(documents_path))) =
+            (&mut root, host_path_directories.first())
+        {
+            *writeable = Some(documents_path.clone());
+        }
 
         log_dbg!("Initial filesystem layout: {:#?}", root);
 
