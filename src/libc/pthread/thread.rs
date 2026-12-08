@@ -368,6 +368,15 @@ fn pthread_exit(env: &mut Environment, value_ptr: MutVoidPtr) {
 }
 
 fn pthread_join(env: &mut Environment, thread: pthread_t, retval: MutPtr<MutVoidPtr>) -> i32 {
+    if !retval.is_null()
+        && !env.mem.is_valid_guest_range(
+            retval.cast_const().cast_void(),
+            mem::guest_size_of::<MutVoidPtr>(),
+        )
+    {
+        return EINVAL;
+    }
+
     let current_thread = env.current_thread;
     let curr_pthread_t = pthread_self(env);
     // The joinee is the thread that is being waited on.
