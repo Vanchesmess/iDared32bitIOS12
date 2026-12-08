@@ -29,7 +29,7 @@ unsafe impl SafeWrite for pthread_mutexattr_t {}
 /// 32-bit Darwin's pthread_mutex_t is a 4-byte signature followed by
 /// 40 opaque bytes (44 bytes total). We use the first 8 opaque bytes for the
 /// host-side mutex identifier and preserve the rest of the guest ABI storage.
-#[repr(C, packed)]
+#[repr(C, packed(4))]
 pub struct pthread_mutex_t {
     /// Magic number (must be [MAGIC_MUTEX])
     magic: u32,
@@ -252,5 +252,6 @@ mod safe_write_tests {
         assert_safe_write::<pthread_mutexattr_t>();
         assert_safe_write::<pthread_mutex_t>();
         assert_eq!(std::mem::size_of::<pthread_mutex_t>(), 44);
+        assert_eq!(std::mem::align_of::<pthread_mutex_t>(), 4);
     }
 }
