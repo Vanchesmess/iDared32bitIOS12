@@ -292,5 +292,9 @@ mod safe_write_tests {
         assert_eq!(std::mem::align_of::<pthread_condattr_t>(), 4);
         assert_eq!(std::mem::size_of::<pthread_cond_t>(), 28);
         assert_eq!(std::mem::align_of::<pthread_cond_t>(), 4);
+        assert_eq!(std::mem::offset_of!(pthread_condattr_t, _signature), 0);
+        assert_eq!(std::mem::offset_of!(pthread_condattr_t, _opaque), 4);
+        assert_eq!(std::mem::offset_of!(pthread_cond_t, magic), 0);
+        assert_eq!(std::mem::offset_of!(pthread_cond_t, _unused), 4);
     }
 }
