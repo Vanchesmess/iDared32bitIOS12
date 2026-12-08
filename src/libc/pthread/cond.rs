@@ -17,9 +17,14 @@ use std::time::Duration;
 use crate::environment::{MutexId, ThreadBlock, ThreadId};
 use crate::libc::time::timespec;
 
-#[repr(C, packed)]
-pub struct pthread_condattr_t {}
+/// 32-bit Darwin pthread_condattr_t: 4-byte signature plus 4 opaque bytes.
+#[repr(C)]
+pub struct pthread_condattr_t {
+    _signature: u32,
+    _opaque: [u8; 4],
+}
 unsafe impl SafeRead for pthread_condattr_t {}
+unsafe impl SafeWrite for pthread_condattr_t {}
 
 /// Arbitrarily-chosen magic number for `pthread_cond_t` (not Apple's).
 const MAGIC_COND: u32 = u32::from_be_bytes(*b"COND");
@@ -281,7 +286,10 @@ mod safe_write_tests {
     #[test]
     fn condition_variable_matches_32bit_darwin_layout() {
         fn assert_safe_write<T: crate::mem::SafeWrite>() {}
+        assert_safe_write::<pthread_condattr_t>();
         assert_safe_write::<pthread_cond_t>();
+        assert_eq!(std::mem::size_of::<pthread_condattr_t>(), 8);
+        assert_eq!(std::mem::align_of::<pthread_condattr_t>(), 4);
         assert_eq!(std::mem::size_of::<pthread_cond_t>(), 28);
         assert_eq!(std::mem::align_of::<pthread_cond_t>(), 4);
     }
