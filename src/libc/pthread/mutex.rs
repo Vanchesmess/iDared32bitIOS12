@@ -103,6 +103,12 @@ pub fn pthread_mutex_init(
     mutex: MutPtr<pthread_mutex_t>,
     attr: ConstPtr<pthread_mutexattr_t>,
 ) -> i32 {
+    log!(
+        "pthread_mutex_init: enter address={:?}, attr={:?}, thread={}",
+        mutex,
+        attr,
+        env.current_thread
+    );
     let type_ = if !attr.is_null() {
         check_magic!(env, attr, MAGIC_MUTEXATTR);
         let pthread_mutexattr_t { type_, .. } = env.mem.read(attr);
@@ -123,6 +129,13 @@ pub fn pthread_mutex_init(
             mutex_id,
             _opaque: [0; 32],
         },
+    );
+    log!(
+        "pthread_mutex_init: complete address={:?}, id={}, size={}, align={}",
+        mutex,
+        mutex_id,
+        std::mem::size_of::<pthread_mutex_t>(),
+        std::mem::align_of::<pthread_mutex_t>()
     );
 
     0 // success
