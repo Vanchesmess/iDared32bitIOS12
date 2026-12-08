@@ -1338,6 +1338,9 @@ mod sparse_backing_tests {
     #[test]
     fn sparse_allocation_helpers_write_guest_values_and_c_strings() {
         let mut mem = Mem::new_sparse();
+        // Match a loaded iOS process: page zero is reserved and cannot hold
+        // the first heap allocation, which would otherwise look like NULL.
+        mem.set_null_segment_size(PAGE_SIZE);
 
         let value = mem.alloc_and_write(0x1234_abcd_u32);
         assert!(!value.is_null());
