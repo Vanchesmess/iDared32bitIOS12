@@ -1481,7 +1481,7 @@ Reference source used for this audit:
 
 The new `pthread_mutex_init` entry/completion logs are intended to confirm whether this path initializes and then locks the static mutex on the next device run.
 
-Also corrected the previously zero-sized `pthread_condattr_t` placeholder to its 8-byte/4-byte-aligned 32-bit Darwin record (4-byte signature plus 4 opaque bytes). The ABI test now covers this type too; `pthread_cond_init` still only accepts a null attribute pointer, so this does not claim condition-attribute API support.
+Also corrected the previously zero-sized `pthread_condattr_t` placeholder to its 8-byte/4-byte-aligned 32-bit Darwin record (4-byte signature plus `pshared`). The condition-variable shim now exports `pthread_condattr_init`, `pthread_condattr_destroy`, `pthread_condattr_getpshared`, and `pthread_condattr_setpshared`, using Darwin's `CNDA` signature and process-private/shared values. `pthread_cond_init` validates a supplied attribute record instead of asserting that it is null. The emulator still has no cross-process synchronization model, so accepting `PTHREAD_PROCESS_SHARED` is ABI-level attribute handling, not a claim that cross-process condition variables work.
 
 The same pass corrected `pthread_attr_t` (40 bytes, 4-byte alignment) and `sched_param` (4 bytes, 4-byte alignment), replacing unnecessary packed alignment with the guest ABI's natural 4-byte alignment. The thread-attribute ABI test now asserts both size and alignment.
 
