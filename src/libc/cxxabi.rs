@@ -24,7 +24,8 @@ pub struct State {
 
 struct Destructor {
     function: GuestFunction,
-    object: MutVoidPtr,
+    /// Some(object) is a C++ destructor; None is a no-argument atexit callback.
+    object: Option<MutVoidPtr>,
     dso: MutVoidPtr,
     called: bool,
 }
@@ -176,14 +177,28 @@ fn __cxa_atexit(
     );
     env.libc_state.cxxabi.destructors.push(Destructor {
         function: func,
-        object,
+        object: Some(object),
         dso,
         called: false,
     });
     0 // success
 }
 
-fn __cxa_finalize(env: &mut Environment, dso: MutVoidPtr) {
+/// Register a C `atexit` callback in the same LIFO registry as C++ destructors.
+pub fn register_atexit(env: &mut Environment, function: GuestFunction) -> i32 {
+    log!("atexit: registering callback {:?}", function);
+    env.libc_state.cxxabi.destructors.push(Destructor {
+        function,
+        object: None,
+        dso: MutVoidPtr::null(),
+        called: false,
+    });
+    0
+}
+
+/// Run registered callbacks in reverse registration order. A null DSO selects
+/// every callback; a non-null DSO selects only registrations for that image.
+pub fn finalize(env: &mut Environment, dso: MutVoidPtr) {
     log!("__cxa_finalize: running destructors for dso={:?}", dso);
 
     // Mark each entry before calling into guest code: a destructor may itself
@@ -201,13 +216,20 @@ fn __cxa_finalize(env: &mut Environment, dso: MutVoidPtr) {
 
         if let Some((function, object)) = destructor {
             log!(
-                "__cxa_finalize: calling destructor {:?} for {:?}",
+                "__cxa_finalize: calling callback {:?} with object {:?}",
                 function,
                 object
             );
-            () = function.call_from_host(env, (object,));
+            match object {
+                Some(object) => () = function.call_from_host(env, (object,)),
+                None => () = function.call_from_host(env, ()),
+            }
         }
     }
+}
+
+fn __cxa_finalize(env: &mut Environment, dso: MutVoidPtr) {
+    finalize(env, dso);
 }
 
 pub const FUNCTIONS: FunctionExports = &[
