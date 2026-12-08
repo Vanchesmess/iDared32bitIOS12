@@ -751,12 +751,19 @@ impl Mem {
                     ConstVoidPtr::from_bits((src_start + offset) as u32),
                     &mut staged[..count],
                 )
-                .unwrap_or_else(|| panic!("Invalid guest memmove source at {:#x}", src_start + offset));
+                .unwrap_or_else(|| {
+                    panic!("Invalid guest memmove source at {:#x}", src_start + offset)
+                });
                 self.copy_to_guest(
                     MutVoidPtr::from_bits((dest_start + offset) as u32),
                     &staged[..count],
                 )
-                .unwrap_or_else(|| panic!("Invalid guest memmove destination at {:#x}", dest_start + offset));
+                .unwrap_or_else(|| {
+                    panic!(
+                        "Invalid guest memmove destination at {:#x}",
+                        dest_start + offset
+                    )
+                });
                 offset += count;
             }
         }
