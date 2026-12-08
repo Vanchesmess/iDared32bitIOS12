@@ -17,14 +17,20 @@ use std::time::Duration;
 use crate::environment::{MutexId, ThreadBlock, ThreadId};
 use crate::libc::time::timespec;
 
-/// 32-bit Darwin pthread_condattr_t: 4-byte signature plus 4 opaque bytes.
+/// 32-bit Darwin pthread_condattr_t: 4-byte signature plus pshared value.
 #[repr(C)]
 pub struct pthread_condattr_t {
-    _signature: u32,
-    _opaque: [u8; 4],
+    signature: u32,
+    pshared: i32,
 }
 unsafe impl SafeRead for pthread_condattr_t {}
 unsafe impl SafeWrite for pthread_condattr_t {}
+
+/// Darwin's pthread_condattr_t signature (`'CNDA'`).
+const MAGIC_CONDATTR: u32 = 0x434E4441;
+/// Darwin's process-shared attribute values.
+const PTHREAD_PROCESS_SHARED: i32 = 1;
+const PTHREAD_PROCESS_PRIVATE: i32 = 2;
 
 /// Arbitrarily-chosen magic number for `pthread_cond_t` (not Apple's).
 const MAGIC_COND: u32 = u32::from_be_bytes(*b"COND");
@@ -62,12 +68,86 @@ pub struct CondHostObject {
     pub(crate) timed_out: HashSet<ThreadId>,
 }
 
+fn pthread_condattr_init(env: &mut Environment, attr: MutPtr<pthread_condattr_t>) -> i32 {
+    if env.mem.try_write(
+        attr,
+        pthread_condattr_t {
+            signature: MAGIC_CONDATTR,
+            pshared: PTHREAD_PROCESS_PRIVATE,
+        },
+    ).is_none() {
+        return EINVAL;
+    }
+    0
+}
+
+fn pthread_condattr_destroy(env: &mut Environment, attr: MutPtr<pthread_condattr_t>) -> i32 {
+    let Some(mut value) = env.mem.try_read(attr) else {
+        return EINVAL;
+    };
+    if value.signature != MAGIC_CONDATTR {
+        return EINVAL;
+    }
+    value.signature = 0;
+    if env.mem.try_write(attr, value).is_none() {
+        return EINVAL;
+    }
+    0
+}
+
+fn pthread_condattr_getpshared(
+    env: &mut Environment,
+    attr: ConstPtr<pthread_condattr_t>,
+    pshared: MutPtr<i32>,
+) -> i32 {
+    let Some(value) = env.mem.try_read(attr) else {
+        return EINVAL;
+    };
+    if value.signature != MAGIC_CONDATTR {
+        return EINVAL;
+    }
+    if env.mem.try_write(pshared, value.pshared).is_none() {
+        return EINVAL;
+    }
+    0
+}
+
+fn pthread_condattr_setpshared(
+    env: &mut Environment,
+    attr: MutPtr<pthread_condattr_t>,
+    pshared: i32,
+) -> i32 {
+    let Some(mut value) = env.mem.try_read(attr) else {
+        return EINVAL;
+    };
+    if value.signature != MAGIC_CONDATTR
+        || (pshared != PTHREAD_PROCESS_PRIVATE && pshared != PTHREAD_PROCESS_SHARED)
+    {
+        return EINVAL;
+    }
+    value.pshared = pshared;
+    if env.mem.try_write(attr, value).is_none() {
+        return EINVAL;
+    }
+    0
+}
+
 pub fn pthread_cond_init(
     env: &mut Environment,
     cond: MutPtr<pthread_cond_t>,
     attr: ConstPtr<pthread_condattr_t>,
 ) -> i32 {
-    assert!(attr.is_null());
+    if !attr.is_null() {
+        let Some(value) = env.mem.try_read(attr) else {
+            return EINVAL;
+        };
+        if value.signature != MAGIC_CONDATTR
+            || (value.pshared != PTHREAD_PROCESS_PRIVATE
+                && value.pshared != PTHREAD_PROCESS_SHARED)
+        {
+            return EINVAL;
+        }
+    }
     let opaque = pthread_cond_t {
         magic: MAGIC_COND,
         _unused: [0; 6],
@@ -271,6 +351,10 @@ pub fn pthread_cond_destroy(env: &mut Environment, cond: MutPtr<pthread_cond_t>)
 }
 
 pub const FUNCTIONS: FunctionExports = &[
+    export_c_func!(pthread_condattr_init(_)),
+    export_c_func!(pthread_condattr_destroy(_)),
+    export_c_func!(pthread_condattr_getpshared(_, _)),
+    export_c_func!(pthread_condattr_setpshared(_, _)),
     export_c_func!(pthread_cond_init(_, _)),
     export_c_func!(pthread_cond_wait(_, _)),
     export_c_func!(pthread_cond_timedwait(_, _, _)),
@@ -292,8 +376,8 @@ mod safe_write_tests {
         assert_eq!(std::mem::align_of::<pthread_condattr_t>(), 4);
         assert_eq!(std::mem::size_of::<pthread_cond_t>(), 28);
         assert_eq!(std::mem::align_of::<pthread_cond_t>(), 4);
-        assert_eq!(std::mem::offset_of!(pthread_condattr_t, _signature), 0);
-        assert_eq!(std::mem::offset_of!(pthread_condattr_t, _opaque), 4);
+        assert_eq!(std::mem::offset_of!(pthread_condattr_t, signature), 0);
+        assert_eq!(std::mem::offset_of!(pthread_condattr_t, pshared), 4);
         assert_eq!(std::mem::offset_of!(pthread_cond_t, magic), 0);
         assert_eq!(std::mem::offset_of!(pthread_cond_t, _unused), 4);
     }
