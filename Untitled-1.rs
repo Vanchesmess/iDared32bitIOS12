@@ -1,6 +1,6 @@
 
 Run Rust formatting and host-side tests
-1m 15s
+1m 46s
 Show command
 info: downloading component rustfmt
 Diff in /Users/builder/clone/src/cpu/mgba_wrapper/build.rs:42:
@@ -6898,195 +6898,198 @@ Diff in /Users/builder/clone/src/objc.rs:52:
     Updating git repository `https://github.com/iDared32bit-emu/rust-sdl2`
     Updating git submodule `https://github.com/iDared32bit-emu/SDL.git`
  Downloading crates ...
-  Downloaded ab_glyph_rasterizer v0.1.10
-  Downloaded adler2 v2.0.1
-  Downloaded block-buffer v0.10.4
-  Downloaded arrayref v0.3.9
-  Downloaded equivalent v1.0.2
-  Downloaded itoa v1.0.18
-  Downloaded symphonia-format-riff v0.6.0
-  Downloaded crypto-common v0.1.7
-  Downloaded lazy_static v1.5.0
-  Downloaded scopeguard v1.2.0
-  Downloaded thiserror-impl v1.0.69
-  Downloaded md-5 v0.10.6
-  Downloaded unicode-ident v1.0.24
-  Downloaded subtle v2.6.1
-  Downloaded powerfmt v0.2.0
-  Downloaded sha1 v0.10.6
-  Downloaded symphonia-codec-adpcm v0.6.0
   Downloaded cargo-platform v0.1.9
+  Downloaded crypto-common v0.1.7
+  Downloaded adler2 v2.0.1
+  Downloaded ab_glyph_rasterizer v0.1.10
+  Downloaded atty v0.2.14
+  Downloaded thiserror v1.0.69
+  Downloaded symphonia-codec-alac v0.6.0
+  Downloaded ecb v0.1.2
+  Downloaded equivalent v1.0.2
   Downloaded cfg-if v1.0.4
-  Downloaded nibarchive v0.1.0
+  Downloaded cpufeatures v0.2.17
+  Downloaded cargo-license v0.5.1
+  Downloaded arrayref v0.3.9
+  Downloaded block-buffer v0.10.4
+  Downloaded block-padding v0.3.3
+  Downloaded clap_lex v0.2.4
+  Downloaded heck v0.4.1
+  Downloaded md-5 v0.10.6
+  Downloaded generic-array v0.14.7
+  Downloaded version_check v0.9.5
+  Downloaded gl_generator v0.14.0
+  Downloaded cbc v0.1.2
+  Downloaded scopeguard v1.2.0
   Downloaded strsim v0.10.0
   Downloaded strict-num v0.1.1
-  Downloaded symphonia-codec-pcm v0.6.0
-  Downloaded windows-link v0.2.1
-  Downloaded cargo-license v0.5.1
-  Downloaded num-conv v0.2.2
-  Downloaded block-padding v0.3.3
-  Downloaded heck v0.4.1
-  Downloaded symphonia-codec-alac v0.6.0
-  Downloaded bitflags v1.3.2
-  Downloaded atty v0.2.14
-  Downloaded ecb v0.1.2
-  Downloaded extended v0.1.0
-  Downloaded clap_lex v0.2.4
-  Downloaded version-compare v0.1.1
-  Downloaded cpufeatures v0.2.17
-  Downloaded version_check v0.9.5
-  Downloaded deranged v0.5.8
-  Downloaded inout v0.1.4
-  Downloaded autocfg v1.5.1
-  Downloaded generic-array v0.14.7
-  Downloaded ansi_term v0.12.1
-  Downloaded sha2 v0.10.9
-  Downloaded rusttype v0.9.3
-  Downloaded cipher v0.4.4
-  Downloaded proc-macro-error v1.0.4
-  Downloaded symphonia-format-caf v0.6.0
+  Downloaded lazy_static v1.5.0
+  Downloaded subtle v2.6.1
   Downloaded proc-macro-error-attr v1.0.4
-  Downloaded os_str_bytes v6.6.1
-  Downloaded shlex v2.0.1
-  Downloaded symphonia v0.6.0
-  Downloaded cbc v0.1.2
-  Downloaded simd-adler32 v0.3.9
-  Downloaded cargo_metadata v0.15.4
-  Downloaded arrayvec v0.7.8
-  Downloaded bitflags v2.11.1
-  Downloaded byteorder v1.5.0
-  Downloaded clap_derive v3.2.25
-  Downloaded gl_generator v0.14.0
-  Downloaded digest v0.10.7
-  Downloaded find-msvc-tools v0.1.9
-  Downloaded num-complex v0.4.6
-  Downloaded symphonia-common v0.6.0
+  Downloaded powerfmt v0.2.0
+  Downloaded inout v0.1.4
+  Downloaded windows-link v0.2.1
+  Downloaded nibarchive v0.1.0
+  Downloaded symphonia-codec-pcm v0.6.0
+  Downloaded itoa v1.0.18
+  Downloaded extended v0.1.0
+  Downloaded symphonia-codec-adpcm v0.6.0
+  Downloaded num-conv v0.2.2
+  Downloaded ansi_term v0.12.1
+  Downloaded bitflags v1.3.2
   Downloaded time-core v0.1.8
-  Downloaded time-macros v0.2.27
-  Downloaded zmij v1.0.21
+  Downloaded find-msvc-tools v0.1.9
+  Downloaded cargo_metadata v0.15.4
+  Downloaded cipher v0.4.4
   Downloaded getopts v0.2.24
-  Downloaded anyhow v1.0.102
-  Downloaded crc32fast v1.5.0
-  Downloaded semver v1.0.28
-  Downloaded once_cell v1.21.4
-  Downloaded camino v1.2.2
-  Downloaded smallvec v1.15.1
-  Downloaded symphonia-codec-aac v0.6.0
-  Downloaded hound v3.5.1
-  Downloaded thiserror v1.0.69
-  Downloaded hmac v0.12.1
   Downloaded csv-core v0.1.13
-  Downloaded termcolor v1.4.1
-  Downloaded getrandom v0.4.2
-  Downloaded log v0.4.30
-  Downloaded proc-macro2 v1.0.106
+  Downloaded shlex v2.0.1
+  Downloaded num-complex v0.4.6
+  Downloaded proc-macro-error v1.0.4
+  Downloaded sha1 v0.10.6
+  Downloaded sha2 v0.10.9
+  Downloaded simd-adler32 v0.3.9
+  Downloaded symphonia v0.6.0
+  Downloaded symphonia-codec-aac v0.6.0
+  Downloaded camino v1.2.2
+  Downloaded deranged v0.5.8
+  Downloaded rusttype v0.9.3
+  Downloaded arrayvec v0.7.8
+  Downloaded hmac v0.12.1
+  Downloaded hound v3.5.1
+  Downloaded semver v1.0.28
+  Downloaded version-compare v0.1.1
+  Downloaded autocfg v1.5.1
+  Downloaded bitflags v2.11.1
+  Downloaded clap_derive v3.2.25
+  Downloaded crc32fast v1.5.0
+  Downloaded digest v0.10.7
+  Downloaded anyhow v1.0.102
+  Downloaded symphonia-format-riff v0.6.0
   Downloaded quote v1.0.45
-  Downloaded num-traits v0.2.19
-  Downloaded ryu v1.0.23
-  Downloaded serde_derive v1.0.228
-  Downloaded bytemuck v1.25.0
+  Downloaded time-macros v0.2.27
+  Downloaded once_cell v1.21.4
+  Downloaded symphonia-common v0.6.0
+  Downloaded symphonia-format-caf v0.6.0
+  Downloaded termcolor v1.4.1
+  Downloaded thiserror-impl v1.0.69
+  Downloaded os_str_bytes v6.6.1
   Downloaded indexmap v1.9.3
-  Downloaded miniz_oxide v0.8.9
+  Downloaded bytemuck v1.25.0
+  Downloaded getrandom v0.4.2
+  Downloaded smallvec v1.15.1
   Downloaded plist v1.9.0
   Downloaded serde_core v1.0.228
-  Downloaded corosensei v0.3.4
-  Downloaded regex-lite v0.1.9
-  Downloaded serde v1.0.228
-  Downloaded symphonia-bundle-mp3 v0.6.0
   Downloaded base64 v0.22.1
+  Downloaded num-traits v0.2.19
+  Downloaded proc-macro2 v1.0.106
+  Downloaded zmij v1.0.21
+  Downloaded ryu v1.0.23
+  Downloaded symphonia-bundle-mp3 v0.6.0
+  Downloaded byteorder v1.5.0
   Downloaded cc v1.2.63
+  Downloaded log v0.4.30
+  Downloaded miniz_oxide v0.8.9
+  Downloaded corosensei v0.3.4
   Downloaded flate2 v1.1.9
+  Downloaded serde v1.0.228
+  Downloaded serde_derive v1.0.228
+  Downloaded hashbrown v0.12.3
   Downloaded memchr v2.8.1
-  Downloaded tiny-skia-path v0.11.4
-  Downloaded textwrap v0.16.2
+  Downloaded regex-lite v0.1.9
   Downloaded indexmap v2.14.0
   Downloaded aes v0.8.4
-  Downloaded symphonia-format-isomp4 v0.6.0
-  Downloaded hashbrown v0.12.3
-  Downloaded toml v0.5.11
-  Downloaded xml-rs v0.8.28
-  Downloaded symphonia-metadata v0.6.0
-  Downloaded owned_ttf_parser v0.15.2
-  Downloaded serde_json v1.0.150
-  Downloaded uuid v1.23.2
+  Downloaded tiny-skia-path v0.11.4
   Downloaded symphonia-core v0.6.0
-  Downloaded zip v0.6.6
+  Downloaded serde_json v1.0.150
   Downloaded hashbrown v0.17.1
+  Downloaded owned_ttf_parser v0.15.2
+  Downloaded toml v0.5.11
+  Downloaded unicode-ident v1.0.24
+  Downloaded symphonia-metadata v0.6.0
   Downloaded mach_object v0.1.17
-  Downloaded quick-xml v0.38.4
+  Downloaded symphonia-format-isomp4 v0.6.0
   Downloaded clap v3.2.25
   Downloaded quick-xml v0.39.4
-  Downloaded syn v1.0.109
-  Downloaded typenum v1.20.1
+  Downloaded textwrap v0.16.2
+  Downloaded quick-xml v0.38.4
+  Downloaded uuid v1.23.2
+  Downloaded xml-rs v0.8.28
   Downloaded khronos_api v3.1.0
-  Downloaded ttf-parser v0.15.2
+  Downloaded zip v0.6.6
+  Downloaded typenum v1.20.1
   Downloaded libc v0.2.186
   Downloaded csv v1.4.0
+  Downloaded ttf-parser v0.15.2
   Downloaded encoding_rs v0.8.35
+  Downloaded syn v1.0.109
   Downloaded tiny-skia v0.11.4
-  Downloaded syn v2.0.117
   Downloaded time v0.3.47
   Downloaded unicode-width v0.2.2
+  Downloaded syn v2.0.117
   Downloaded windows-sys v0.61.2
    Compiling version_check v0.9.5
    Compiling autocfg v1.5.1
-   Compiling proc-macro2 v1.0.106
    Compiling log v0.4.30
-   Compiling unicode-ident v1.0.24
+   Compiling proc-macro2 v1.0.106
    Compiling quote v1.0.45
    Compiling cfg-if v1.0.4
+   Compiling unicode-ident v1.0.24
    Compiling find-msvc-tools v0.1.9
    Compiling shlex v2.0.1
+   Compiling lazy_static v1.5.0
    Compiling bytemuck v1.25.0
    Compiling cc v1.2.63
-   Compiling typenum v1.20.1
    Compiling generic-array v0.14.7
+   Compiling typenum v1.20.1
    Compiling num-traits v0.2.19
-   Compiling lazy_static v1.5.0
    Compiling serde_core v1.0.228
+   Compiling libc v0.2.186
    Compiling bitflags v2.11.1
    Compiling smallvec v1.15.1
-   Compiling libc v0.2.186
    Compiling itoa v1.0.18
    Compiling proc-macro-error-attr v1.0.4
-   Compiling khronos_api v3.1.0
    Compiling regex-lite v0.1.9
    Compiling serde v1.0.228
    Compiling syn v1.0.109
    Compiling crypto-common v0.1.7
-   Compiling num-complex v0.4.6
+   Compiling khronos_api v3.1.0
    Compiling syn v2.0.117
+   Compiling num-complex v0.4.6
    Compiling cmake v0.1.54 (https://github.com/iDared32bit-emu/cmake-rs?branch=fix-iphone-build#f846b13c)
    Compiling proc-macro-error v1.0.4
    Compiling memchr v2.8.1
-   Compiling symphonia-core v0.6.0
    Compiling thiserror v1.0.69
    Compiling zmij v1.0.21
+   Compiling symphonia-core v0.6.0
    Compiling indexmap v1.9.3
+   Compiling bitflags v1.3.2
+   Compiling version-compare v0.1.1
    Compiling xml-rs v0.8.28
    Compiling serde_json v1.0.150
    Compiling camino v1.2.2
-   Compiling bitflags v1.3.2
-   Compiling version-compare v0.1.1
    Compiling sdl2-sys v0.37.0 (https://github.com/iDared32bit-emu/rust-sdl2?branch=touchhle-ios-host#5e984f48)
    Compiling gl_generator v0.14.0
-   Compiling block-buffer v0.10.4
    Compiling block-padding v0.3.3
+   Compiling block-buffer v0.10.4
+   Compiling anyhow v1.0.102
    Compiling heck v0.4.1
    Compiling os_str_bytes v6.6.1
    Compiling hashbrown v0.12.3
-   Compiling symphonia-metadata v0.6.0
    Compiling subtle v2.6.1
-   Compiling anyhow v1.0.102
+   Compiling clap_lex v0.2.4
    Compiling digest v0.10.7
-   Compiling symphonia-common v0.6.0
+   Compiling atty v0.2.14
+   Compiling symphonia-metadata v0.6.0
+   Compiling inout v0.1.4
    Compiling serde_derive v1.0.228
    Compiling thiserror-impl v1.0.69
-   Compiling atty v0.2.14
-   Compiling clap_lex v0.2.4
-   Compiling inout v0.1.4
+   Compiling symphonia-common v0.6.0
    Compiling semver v1.0.28
    Compiling csv-core v0.1.13
+   Compiling powerfmt v0.2.0
+   Compiling num-conv v0.2.2
+   Compiling time-core v0.1.8
    Compiling ryu v1.0.23
    Compiling crc32fast v1.5.0
    Compiling unicode-width v0.2.2
@@ -7095,30 +7098,29 @@ Diff in /Users/builder/clone/src/objc.rs:52:
    Compiling strsim v0.10.0
    Compiling termcolor v1.4.1
    Compiling textwrap v0.16.2
-   Compiling powerfmt v0.2.0
-   Compiling num-conv v0.2.2
-   Compiling time-core v0.1.8
+   Compiling getopts v0.2.24
+   Compiling csv v1.4.0
+   Compiling time-macros v0.2.27
    Compiling deranged v0.5.8
    Compiling clap_derive v3.2.25
-   Compiling getopts v0.2.24
-   Compiling time-macros v0.2.27
-   Compiling csv v1.4.0
    Compiling cipher v0.4.4
    Compiling cpufeatures v0.2.17
+   Compiling ansi_term v0.12.1
    Compiling adler2 v2.0.1
    Compiling simd-adler32 v0.3.9
-   Compiling ansi_term v0.12.1
-   Compiling time v0.3.47
    Compiling miniz_oxide v0.8.9
+   Compiling time v0.3.47
+   Compiling touchHLE_gl_bindings v0.3.0 (/Users/builder/clone/src/gles/gl_bindings)
    Compiling cargo-platform v0.1.9
    Compiling toml v0.5.11
    Compiling clap v3.2.25
    Compiling cargo_metadata v0.15.4
-   Compiling touchHLE_gl_bindings v0.3.0 (/Users/builder/clone/src/gles/gl_bindings)
    Compiling touchHLE_pvrt_decompress_wrapper v0.3.0 (/Users/builder/clone/src/image/pvrt_decompress_wrapper)
    Compiling touchHLE_mgba_wrapper v0.3.0 (/Users/builder/clone/src/cpu/mgba_wrapper)
    Compiling touchHLE_stb_image_wrapper v0.3.0 (/Users/builder/clone/src/image/stb_image_wrapper)
    Compiling corosensei v0.3.4
+   Compiling byteorder v1.5.0
+   Compiling strict-num v0.1.1
    Compiling arrayref v0.3.9
    Compiling sdl2 v0.37.0 (https://github.com/iDared32bit-emu/rust-sdl2?branch=touchhle-ios-host#5e984f48)
    Compiling touchHLE_version v0.3.0 (/Users/builder/clone/src/version)
@@ -7126,47 +7128,45 @@ Diff in /Users/builder/clone/src/objc.rs:52:
    Compiling ttf-parser v0.15.2
    Compiling equivalent v1.0.2
    Compiling hashbrown v0.17.1
-   Compiling byteorder v1.5.0
-   Compiling strict-num v0.1.1
-   Compiling tiny-skia-path v0.11.4
    Compiling symphonia-format-riff v0.6.0
+   Compiling tiny-skia-path v0.11.4
    Compiling indexmap v2.14.0
    Compiling cargo-license v0.5.1
-   Compiling touchHLE v0.3.0 (/Users/builder/clone)
    Compiling owned_ttf_parser v0.15.2
-   Compiling uuid v1.23.2
    Compiling flate2 v1.1.9
+   Compiling touchHLE v0.3.0 (/Users/builder/clone)
    Compiling quick-xml v0.39.4
-   Compiling symphonia-format-isomp4 v0.6.0
-   Compiling symphonia-codec-alac v0.6.0
+   Compiling uuid v1.23.2
    Compiling symphonia-codec-aac v0.6.0
    Compiling symphonia-format-caf v0.6.0
+   Compiling symphonia-format-isomp4 v0.6.0
+   Compiling symphonia-codec-alac v0.6.0
+   Compiling symphonia-codec-pcm v0.6.0
    Compiling symphonia-bundle-mp3 v0.6.0
    Compiling symphonia-codec-adpcm v0.6.0
-   Compiling symphonia-codec-pcm v0.6.0
+   Compiling base64 v0.22.1
    Compiling ab_glyph_rasterizer v0.1.10
    Compiling arrayvec v0.7.8
    Compiling windows-link v0.2.1
    Compiling scopeguard v1.2.0
-   Compiling base64 v0.22.1
-   Compiling tiny-skia v0.11.4
-   Compiling windows-sys v0.61.2
    Compiling rusttype v0.9.3
-   Compiling plist v1.9.0
+   Compiling tiny-skia v0.11.4
    Compiling symphonia v0.6.0
-   Compiling zip v0.6.6
+   Compiling plist v1.9.0
+   Compiling windows-sys v0.61.2
    Compiling mach_object v0.1.17
+   Compiling zip v0.6.6
    Compiling quick-xml v0.38.4
+   Compiling aes v0.8.4
    Compiling sha2 v0.10.9
    Compiling sha1 v0.10.6
-   Compiling aes v0.8.4
-   Compiling ecb v0.1.2
    Compiling cbc v0.1.2
-   Compiling md-5 v0.10.6
+   Compiling ecb v0.1.2
    Compiling hmac v0.12.1
+   Compiling md-5 v0.10.6
    Compiling encoding_rs v0.8.35
-   Compiling nibarchive v0.1.0
    Compiling hound v3.5.1
+   Compiling nibarchive v0.1.0
 warning: unused import: `MutPtr`
   --> src/abi.rs:15:59
    |
@@ -7205,44 +7205,6 @@ warning: unused import: `EBADF`
    |
 11 | use crate::libc::errno::{get_errno, set_errno, EBADF, EFAULT, EIO, EINVAL, ENOMEM, ENOTSUP};
    |                                                ^^^^^
-
-error[E0283]: type annotations needed
-    --> src/mem.rs:1330:40
-     |
-1330 |         assert_eq!(mem.read(allocation.cast()), 0_u32);
-     |                        ----            ^^^^ cannot infer type of the type parameter `U` declared on the method `cast`
-     |                        |
-     |                        required by a bound introduced by this call
-     |
-     = note: the type must implement `mem::SafeRead`
-     = help: the following types implement trait `mem::SafeRead`:
-               AudioStreamBasicDescription
-               AudioTimeStamp
-               CFAllocatorHostObject
-               CFDictionaryKeyCallBacks
-               CFDictionaryValueCallBacks
-               CFRange
-               CFRunLoopTimerContext
-               NSFastEnumerationState
-             and 54 others
-note: required by a bound in `mem::Mem::read`
-    --> src/mem.rs:629:12
-     |
- 304 | impl Mem {
-...
- 627 |     pub fn read<T, const MUT: bool>(&self, ptr: Ptr<T, MUT>) -> T
- 628 |     where
- 629 |         T: SafeRead,
-     |            ^^^^^^^^ required by this bound in `Mem::read`
-help: consider specifying a concrete type for the type parameter `U`
-     |
-1330 |         assert_eq!(mem.read(allocation.cast::</* Type */>()), 0_u32);
-     |                                            ++++++++++++++
-help: consider removing this method call, as the receiver has type `mem::Ptr<c_void, true>` and `mem::Ptr<c_void, true>: mem::SafeRead` trivially holds
-     |
-1330 -         assert_eq!(mem.read(allocation.cast()), 0_u32);
-1330 +         assert_eq!(mem.read(allocation), 0_u32);
-     |
 
 warning: unused import: `std::io::Read`
   --> src/environment/app_picker.rs:47:5
@@ -7347,9 +7309,134 @@ warning: variable does not need to be mutable
     |             |
     |             help: remove this `mut`
 
-For more information about this error, try `rustc --explain E0283`.
-warning: `touchHLE` (lib test) generated 18 warnings
-error: could not compile `touchHLE` (lib test) due to 1 previous error; 18 warnings emitted
+warning: method `set_len` is never used
+   --> src/fs.rs:432:12
+    |
+388 | impl GuestFile {
+    | -------------- method in this implementation
+...
+432 |     pub fn set_len(&self, len: u64) -> std::io::Result<()> {
+    |            ^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `assert_sockaddr_len` is never used
+   --> src/libc/sys/socket.rs:420:4
+    |
+420 | fn assert_sockaddr_len(address_len: socklen_t) {
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: multiple methods are never used
+    --> src/mem.rs:390:12
+     |
+ 304 | impl Mem {
+     | -------- methods in this implementation
+...
+ 390 |     pub fn null_segment_size(&self) -> VAddr {
+     |            ^^^^^^^^^^^^^^^^^
+...
+ 394 |     fn bytes(&self) -> &Bytes {
+     |        ^^^^^
+...
+ 402 |     fn bytes_mut(&mut self) -> &mut Bytes {
+     |        ^^^^^^^^^
+...
+ 512 |     pub fn bytes_at<const MUT: bool>(&self, ptr: Ptr<u8, MUT>, count: GuestUSize) -> &[u8] {
+     |            ^^^^^^^^
+...
+ 523 |     pub fn unchecked_bytes_at<const MUT: bool>(
+     |            ^^^^^^^^^^^^^^^^^^
+...
+ 537 |     pub fn bytes_at_mut(&mut self, ptr: MutPtr<u8>, count: GuestUSize) -> &mut [u8] {
+     |            ^^^^^^^^^^^^
+...
+ 557 |     pub fn ptr_at<T, const MUT: bool>(&self, ptr: Ptr<T, MUT>, count: GuestUSize) -> *const T
+     |            ^^^^^^
+...
+ 569 |     pub fn unchecked_ptr_at<T, const MUT: bool>(
+     |            ^^^^^^^^^^^^^^^^
+...
+ 591 |     pub fn ptr_at_mut<T>(&mut self, ptr: MutPtr<T>, count: GuestUSize) -> *mut T
+     |            ^^^^^^^^^^
+...
+1047 |     pub fn cstr_at<const MUT: bool>(&self, ptr: Ptr<u8, MUT>) -> &[u8] {
+     |            ^^^^^^^
+...
+1058 |     pub fn cstr_at_utf8<const MUT: bool>(&self, ptr: Ptr<u8, MUT>) -> Result<&str, &[u8]> {
+     |            ^^^^^^^^^^^^
+
+warning: calls to `std::mem::drop` with a reference instead of an owned value does nothing
+    --> src/environment/app_picker.rs:1141:9
+     |
+1141 |         drop(host_obj);
+     |         ^^^^^--------^
+     |              |
+     |              argument has type `&mut AppPickerDelegateHostObject`
+     |
+     = note: `#[warn(dropping_references)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1141 -         drop(host_obj);
+1141 +         let _ = host_obj;
+     |
+
+warning: calls to `std::mem::drop` with a reference instead of an owned value does nothing
+    --> src/environment/app_picker.rs:1151:13
+     |
+1151 |             drop(host_obj);
+     |             ^^^^^--------^
+     |                  |
+     |                  argument has type `&mut AppPickerDelegateHostObject`
+     |
+help: use `let _ = ...` to ignore the expression or result
+     |
+1151 -             drop(host_obj);
+1151 +             let _ = host_obj;
+     |
+
+warning: calls to `std::mem::drop` with a reference instead of an owned value does nothing
+    --> src/environment/app_picker.rs:1187:21
+     |
+1187 |                     drop(host_obj);
+     |                     ^^^^^--------^
+     |                          |
+     |                          argument has type `&mut AppPickerDelegateHostObject`
+     |
+help: use `let _ = ...` to ignore the expression or result
+     |
+1187 -                     drop(host_obj);
+1187 +                     let _ = host_obj;
+     |
+
+warning: calls to `std::mem::drop` with a reference instead of an owned value does nothing
+    --> src/environment/app_picker.rs:1203:21
+     |
+1203 |                     drop(host_obj);
+     |                     ^^^^^--------^
+     |                          |
+     |                          argument has type `&mut AppPickerDelegateHostObject`
+     |
+help: use `let _ = ...` to ignore the expression or result
+     |
+1203 -                     drop(host_obj);
+1203 +                     let _ = host_obj;
+     |
+
+warning: calls to `std::mem::drop` with a reference instead of an owned value does nothing
+    --> src/environment/app_picker.rs:1219:29
+     |
+1219 | ...                   drop(host_obj);
+     |                       ^^^^^--------^
+     |                            |
+     |                            argument has type `&mut AppPickerDelegateHostObject`
+     |
+help: use `let _ = ...` to ignore the expression or result
+     |
+1219 -                             drop(host_obj);
+1219 +                             let _ = host_obj;
+     |
+
+warning: `touchHLE` (lib test) generated 26 warnings (run `cargo fix --lib -p touchHLE --tests` to apply 15 suggestions)
 warning: unused dependency `cmake`
   --> Cargo.toml:99:1
    |
@@ -7366,10 +7453,345 @@ warning: unused dependency `gl_generator`
     |
 help: consider removing the dependency on `gl_generator`
 warning: `touchHLE` (manifest) generated 2 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 40s
+     Running unittests src/lib.rs (target/debug/build/touchHLE/b8281ff1f3920d03/out/touchHLE-b8281ff1f3920d03)
+
+running 184 tests
+test abi::abi_argument_layout_tests::double_word_arguments_start_at_even_word_offsets ... ok
+test abi::abi_argument_layout_tests::guest_stack_frame_slots_reject_stack_underflow ... ok
+test abi::abi_argument_layout_tests::outgoing_stack_area_preserves_eight_byte_sp_alignment ... ok
+test abi::abi_argument_layout_tests::stack_word_pointer_rejects_guest_address_overflow ... ok
+test abi::abi_argument_layout_tests::struct_return_buffer_alignment_rejects_size_overflow ... ok
+test audio::tests::file_types ... ok
+test abi::abi_argument_layout_tests::argument_layout_accounts_for_alignment_padding ... FAILED
+test audio::tests::compressed_packets ... ok
+test abi::abi_argument_layout_tests::extending_guest_stack_detects_underflow_without_wrapping ... ok
+test audio::tests::wav_24_bit_is_read_as_16_bit ... ok
+test cpu::tests::keeps_armv5_flag_semantics ... FAILED
+test cpu::tests::runs_basic_arm_program ... FAILED
+test cpu::tests::bkpt_halts_execution ... FAILED
+test cpu::tests::interworks_between_arm_and_thumb ... FAILED
+test cpu::tests::honours_fpscr_controls ... FAILED
+test cpu::tests::callback_data_access ... FAILED
+test cpu::tests::runs_neon ... FAILED
+test cpu::tests::runs_thumb2_program ... FAILED
+test cpu::tests::runs_vfpv3 ... FAILED
+test cpu::tests::thumb_neg_overflow_and_unaligned_ldrsh ... FAILED
+test cpu::tests::svc_stops_block_translation_before_undecodable_data ... FAILED
+test cpu::tests::unpredictable_forms_are_defined ... FAILED
+test cpu::tests::undefined_instruction_halts_execution ... FAILED
+test cpu::tests::runs_vfpv4 ... FAILED
+test dyld::dylib_list::tests::no_duplicate_constants ... ok
+test environment::app_picker::tests::quick_option_args_from_values ... ok
+test dyld::dylib_list::tests::no_duplicate_classes ... ok
+test dyld::dylib_list::tests::no_duplicate_functions ... ok
+test environment::dylib_sorting_tests::test_cycle ... ok
+test environment::dylib_sorting_tests::test_complex_dependency_graph ... ok
+test environment::dylib_sorting_tests::test_diamond_dependencies ... ok
+test environment::dylib_sorting_tests::test_linear_dependencies ... ok
+test environment::dylib_sorting_tests::test_self_dependency ... ok
+test environment::dylib_sorting_tests::test_no_dependencies ... ok
+test environment::dylib_sorting_tests::test_single_bin ... ok
+test environment::dylib_sorting_tests::test_with_external_dependencies ... ok
+test frameworks::audio_toolbox::audio_components::safe_write_tests::packed_audio_component_records_are_safe_to_write ... ok
+test environment::dylib_sorting_tests::test_with_isolated_nodes ... ok
+test frameworks::audio_toolbox::audio_file::safe_write_tests::packed_audio_file_records_are_safe_to_write ... ok
+test frameworks::audio_toolbox::audio_queue::safe_write_tests::packed_audio_queue_records_are_safe_to_write ... ok
+test frameworks::audio_toolbox::audio_unit::safe_write_tests::packed_audio_buffer_lists_are_safe_to_write ... ok
+test environment::app_picker::cache::tests::saved_and_loaded_exactly ... ok
+test frameworks::audio_toolbox::extended_audio_file::safe_write_tests::packed_extended_audio_file_handle_is_safe_to_write ... ok
+test frameworks::core_animation::animation::tests::transform_components_round_trip ... ok
+test frameworks::core_animation::animation::tests::unwrap_angle_takes_shortest_way ... ok
+test frameworks::core_animation::ca_media_timing_function::tests::test_ease_in_ease_out_solve_for_input ... ok
+test frameworks::core_animation::ca_media_timing_function::tests::test_linear_solve_for_input ... ok
+test frameworks::core_animation::ca_media_timing_function::tests::test_solve_for_input_out_of_range ... ok
+test frameworks::core_animation::ca_transform_3d::safe_write_tests::packed_3d_transform_is_safe_to_write ... ok
+test frameworks::core_animation::ca_transform_3d::tests::affine_round_trip ... ok
+test frameworks::core_animation::ca_transform_3d::tests::rotation_matches_affine ... ok
+test frameworks::core_animation::ca_transform_3d::tests::translate_then_scale ... ok
+test frameworks::core_animation::composition::tests::flip_turn_in_perspective ... ok
+test frameworks::core_foundation::time::safe_write_tests::packed_cf_calendar_records_are_safe_to_write ... ok
+test frameworks::core_foundation::time::tests::test_add_gregorian_units ... ok
+test frameworks::core_foundation::time::tests::test_difference_as_gregorian_units ... ok
+test frameworks::core_foundation::time::tests::test_gregorian_date_to_absolute_time ... ok
+test frameworks::core_graphics::cg_affine_transform::safe_write_tests::packed_affine_transform_is_safe_to_write ... ok
+test frameworks::core_graphics::cg_geometry::tests::parse_with_or_without_spaces ... ok
+test frameworks::core_graphics::cg_bitmap_context::test_iter_transformed_pixels ... ok
+test frameworks::foundation::ns_calendar::test_civil_days ... ok
+test frameworks::foundation::ns_date_formatter::tests::test_format_date ... ok
+test frameworks::foundation::ns_decimal_number::tests::compare ... ok
+test frameworks::foundation::ns_decimal_number::tests::parse_and_text ... ok
+test frameworks::foundation::ns_index_set::tests::add_merges_overlapping_and_adjacent_ranges ... ok
+test frameworks::foundation::ns_index_set::tests::neighbours ... ok
+test frameworks::foundation::ns_index_set::tests::remove_splits_ranges ... ok
+test frameworks::foundation::ns_string::ns_string_tests::linerange_tests ... ok
+test frameworks::foundation::ns_string::path_algorithms::tests::test_split_last_path_component ... ok
+test frameworks::foundation::ns_string::path_algorithms::tests::test_split_path_components ... ok
+test frameworks::foundation::ns_string::path_algorithms::tests::test_split_path_extension ... ok
+test frameworks::foundation::ns_string::path_algorithms::tests::test_string_by_appending_path_component ... ok
+test frameworks::opengles::gles_guest::client_array_span_tests::packed_arrays_include_all_elements_before_first ... ok
+test frameworks::opengles::gles_guest::client_array_span_tests::rejects_invalid_ranges_and_types ... ok
+test frameworks::foundation::ns_url::tests::test_resolve_url_reference ... ok
+test frameworks::opengles::gles_guest::client_array_span_tests::strided_arrays_include_final_element_payload ... ok
+test frameworks::opengles::gles_guest::client_index_tests::finds_maximum_unsigned_byte_index ... ok
+test frameworks::opengles::gles_guest::client_index_tests::finds_maximum_unsigned_short_index ... ok
+test environment::dylib_sorting_tests::libstdcxx_static_initializers::trace_libstdcxx_static_initializers ... FAILED
+test frameworks::opengles::gles_guest::client_index_tests::rejects_invalid_index_formats_and_empty_data ... ok
+test environment::app_picker::cache::tests::changed_and_removed_games ... ok
+test frameworks::opengles::gles_guest::element_buffer_range_tests::accepts_ranges_inside_buffer ... ok
+test frameworks::opengles::gles_guest::element_buffer_range_tests::rejects_out_of_bounds_and_overflowing_ranges ... ok
+test frameworks::opengles::gles_guest::pixel_transfer_size_tests::accounts_for_unpack_and_pack_row_alignment ... ok
+test frameworks::opengles::gles_guest::pixel_transfer_size_tests::handles_packed_pixels_and_empty_images ... ok
+test frameworks::opengles::gles_guest::pixel_transfer_size_tests::rejects_unsupported_formats_and_alignment ... ok
+test environment::app_picker::cache::tests::crashed_until_played_without_a_crash ... ok
+test frameworks::uikit::ui_view::ui_web_view::html::tests::centered_and_unclosed_paragraphs ... ok
+test frameworks::uikit::ui_view::ui_web_view::html::tests::breaks_lists_and_skipped_content ... ok
+test frameworks::uikit::ui_view::ui_web_view::html::tests::justified ... ok
+test frameworks::uikit::ui_view::ui_web_view::html::tests::styles_and_links ... ok
+test frameworks::uikit::ui_view::ui_web_view::html::tests::tables ... ok
+test frameworks::uikit::ui_view::ui_web_view::html::tests::text_starting_with_a_multibyte_character ... ok
+test frameworks::uikit::ui_view::ui_web_view::html::tests::css ... ok
+test frameworks::uikit::ui_view::ui_web_view::html::tests::wraps_and_collapses_spaces ... ok
+test libc::cxxabi::guard_tests::arm_guard_abort_preserves_all_guard_bits ... ok
+test libc::cxxabi::guard_tests::arm_guard_release_sets_only_the_initialized_bit ... ok
+test libc::cxxabi::guard_tests::arm_guard_uses_bit_zero_as_initialized_flag ... ok
+test libc::dirent::safe_write_tests::directory_names_are_bounded_and_nul_terminated ... ok
+test libc::dirent::safe_write_tests::guest_directory_records_use_fixed_width_safe_layouts ... ok
+test libc::mach::arm::thread_act::safe_write_tests::packed_arm_thread_state_is_safe_to_write ... ok
+test libc::mach::host::safe_write_tests::packed_vm_statistics_is_safe_to_write ... ok
+test libc::mach::thread_info::safe_write_tests::packed_thread_info_records_are_safe_to_write ... ok
+test libc::mach::time::safe_write_tests::packed_mach_timebase_info_is_safe_to_write ... ok
+test libc::fnmatch::fnmatch_tests::fnmatch_inner_tests ... ok
+test libc::mach::time_value::safe_write_tests::packed_time_value_is_safe_to_write ... ok
+test libc::netdb::safe_write_tests::packed_name_service_records_are_safe_to_write ... ok
+test libc::posix_io::pipe::tests::full_and_broken ... ok
+test libc::posix_io::pipe::tests::read_write_and_close ... ok
+test libc::posix_io::statvfs::safe_write_tests::packed_statvfs_record_is_safe_to_write ... ok
+test libc::pthread::cond::safe_write_tests::timespec_deadline_rejects_invalid_values_without_panicking ... ok
+test libc::pthread::cond::safe_write_tests::condition_variable_matches_32bit_darwin_layout ... ok
+test libc::posix_io::stat::safe_write_tests::packed_stat_record_is_safe_to_write ... FAILED
+test libc::pthread::mutex::safe_write_tests::mutex_records_match_32bit_darwin_layout ... ok
+test libc::pthread::once::abi_tests::once_control_matches_32bit_darwin_layout ... ok
+test libc::pthread::thread::abi_tests::pthread_abi_records_match_32bit_darwin_layout ... ok
+test libc::setjmp::safe_write_tests::packed_jump_buffer_is_safe_to_write ... ok
+test libc::stdio::safe_write_tests::opaque_guest_file_record_has_fixed_safe_layout ... ok
+test libc::sys::mount::safe_write_tests::packed_statfs_is_safe_to_write ... ok
+test libc::sys::socket::safe_write_tests::packed_fd_set_is_safe_to_write ... ok
+test libc::sys::timeb::safe_write_tests::packed_timeb_is_safe_to_write ... ok
+test libc::sys::utsname::safe_write_tests::packed_utsname_is_safe_to_write ... ok
+test libc::time::safe_write_tests::packed_time_abi_records_are_safe_to_write ... ok
+test libc::time::test_calendar_date_to_timestamp ... ok
+test libc::time::test_calendar_date_to_timestamp_known_dates ... ok
+test libc::time::test_timestamp_to_calendar_date ... ok
+test licenses::test_external_files_license_text ... ok
+test log::test_module_name ... ok
+test log::test_public_names ... ok
+test mem::allocator::allocation_size_tests::heap_alignment_rejects_overflow ... ok
+test licenses::test_rust_dependency_licenses_covered ... ok
+test mem::allocator::allocation_size_tests::heap_creation_and_growth_survive_unavailable_initial_chunk ... ok
+test mem::allocator::allocation_size_tests::vm_allocation_rejects_zero_and_rounding_overflow ... ok
+test mem::allocator::allocation_size_tests::heap_growth_returns_none_when_guest_vm_space_is_exhausted ... FAILED
+test mem::allocator::chunk_tests::deallocate_final_guest_page_without_wrapping_adjacency ... ok
+test mem::allocator::chunk_tests::contains ... ok
+test mem::allocator::chunk_tests::difference ... ok
+test mem::allocator::chunk_tests::merge ... ok
+test mem::allocator::chunk_tests::merge_chunks_at_top_of_guest_address_space ... ok
+test mem::allocator::chunk_tests::trisect ... ok
+test mem::safe_read_tests::bool_decoder_normalizes_every_possible_guest_byte ... ok
+test mem::safe_read_tests::guest_pointer_decoder_accepts_the_full_32_bit_address_range ... ok
+test mem::allocator::chunk_tests::merge_non_adjacent - should panic ... ok
+test licenses::test_internal_files_license_text ... ok
+test mem::safe_read_tests::integer_and_float_decoders_preserve_all_bit_patterns ... ok
+test mem::safe_read_tests::safe_write_types_have_no_padding_bytes ... ok
+test mem::sparse::tests::copy_round_trips_across_page_boundary ... ok
+test mem::sparse::tests::final_guest_byte_is_addressable_but_wrapping_ranges_are_rejected ... ok
+test mem::sparse::tests::memmove_rejects_wrapping_ranges_without_mutating_destination ... ok
+test mem::sparse::tests::missing_pages_read_as_zero_without_allocation ... ok
+test mem::sparse::tests::preallocated_copy_rejects_nonzero_writes_to_missing_pages - should panic ... ok
+test mem::sparse::tests::preallocated_copy_updates_existing_pages_and_skips_zero_only_pages ... ok
+test mem::sparse::tests::partial_zero_fill_preserves_neighboring_bytes_in_sparse_page ... ok
+test mem::sparse::tests::typed_access_rejects_ranges_past_the_guest_address_space ... ok
+test mem::sparse::tests::typed_bool_reads_normalize_noncanonical_guest_values ... ok
+test mem::sparse::tests::overlapping_memmove_matches_c_semantics_across_multiple_chunks ... ok
+test mem::sparse::tests::zero_length_memmove_at_final_guest_byte_is_a_noop ... ok
+test mem::sparse::tests::typed_reads_and_writes_support_unaligned_cross_page_values ... ok
+test mem::sparse_backing_tests::fallible_borrowed_slice_accessors_do_not_panic_in_sparse_mode ... ok
+test mem::sparse_backing_tests::allocation_helpers_return_null_when_guest_heap_is_exhausted ... ok
+test mem::sparse_backing_tests::fallible_typed_access_rejects_invalid_guest_ranges_without_panicking ... ok
+test mem::sparse::tests::zero_writes_do_not_allocate_and_zeroing_releases_pages ... ok
+test mem::sparse_backing_tests::sparse_allocation_helpers_write_guest_values_and_c_strings ... FAILED
+test mem::sparse_backing_tests::runtime_memory_supports_guest_reads_and_writes ... ok
+test mem::sparse_backing_tests::sparse_mem_c_strings_can_cross_page_boundaries ... ok
+test mem::sparse_backing_tests::sparse_mem_normalizes_noncanonical_guest_bool_values ... ok
+test mem::sparse_backing_tests::sparse_mem_preserves_null_segment_checks ... ok
+test mem::sparse_backing_tests::sparse_mem_reads_and_writes_unaligned_scalars_across_pages ... ok
+test mem::sparse_backing_tests::sparse_memmove_overwrites_existing_destination_with_zeroes ... ok
+test mem::sparse_backing_tests::sparse_memmove_and_heap_zeroing_use_sparse_pages ... ok
+test mem::sparse_backing_tests::sparse_vm_reservations_and_free_preserve_zero_backing ... ok
+test objc::export_tests::exports_objc_msg_send_super2_stret ... ok
+test mem::sparse_backing_tests::sparse_wide_strings_can_cross_page_boundaries ... ok
+test objc::methods::type_encoding_tests::host_method_encodings_include_implicit_receiver_and_selector ... ok
+test mem::sparse_backing_tests::sparse_memmove_wrapper_preserves_large_overlapping_ranges ... ok
+test objc::methods::type_encoding_tests::parses_arrays_bitfields_objects_and_blocks ... ok
+test objc::methods::type_encoding_tests::parses_basic_method_signature_and_offsets ... ok
+test objc::methods::type_encoding_tests::parses_qualified_pointer_and_nested_aggregate_types ... ok
+test objc::methods::type_encoding_tests::rejects_truncated_nested_types ... ok
+test paths::test_move_into_empty_dir ... ok
+test libc::sys::socket::tests::sockets_work_as_in_airplane_mode_without_network_access ... ok
+test libc::sys::socket::tests::connect_failure_is_reported_to_the_app ... ok
+test frameworks::core_foundation::time::tests::test_days_from_date ... ok
+test frameworks::foundation::ns_character_set::tests::unicode_category_sets ... ok
+
+failures:
+
+---- abi::abi_argument_layout_tests::argument_layout_accounts_for_alignment_padding stdout ----
+
+thread 'abi::abi_argument_layout_tests::argument_layout_accounts_for_alignment_padding' (33192) panicked at src/abi.rs:876:9:
+assertion `left == right` failed
+  left: 1
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- cpu::tests::keeps_armv5_flag_semantics stdout ----
+
+thread 'cpu::tests::keeps_armv5_flag_semantics' (33206) panicked at src/cpu.rs:451:22:
+Expected an SVC halt, got Normal
+
+---- cpu::tests::runs_basic_arm_program stdout ----
+
+thread 'cpu::tests::runs_basic_arm_program' (33207) panicked at src/cpu.rs:342:9:
+assertion `left == right` failed
+  left: 0
+ right: 42
+
+---- cpu::tests::bkpt_halts_execution stdout ----
+
+thread 'cpu::tests::bkpt_halts_execution' (33202) panicked at src/cpu.rs:404:9:
+assertion `left == right` failed
+  left: 4136
+ right: 4096
+
+---- cpu::tests::interworks_between_arm_and_thumb stdout ----
+
+thread 'cpu::tests::interworks_between_arm_and_thumb' (33205) panicked at src/cpu.rs:451:22:
+Expected an SVC halt, got Normal
+
+---- cpu::tests::honours_fpscr_controls stdout ----
+
+thread 'cpu::tests::honours_fpscr_controls' (33204) panicked at src/cpu.rs:451:22:
+Expected an SVC halt, got Normal
+
+---- cpu::tests::callback_data_access stdout ----
+
+thread 'cpu::tests::callback_data_access' (33203) panicked at src/mem.rs:632:13:
+Invalid guest read at 0x0 (0x4 bytes)
+
+thread 'cpu::tests::callback_data_access' (33203) panicked at src/mem.rs:632:13:
+Invalid guest read at 0x0 (0x4 bytes)
+
+thread 'cpu::tests::callback_data_access' (33203) panicked at src/cpu.rs:451:22:
+Expected an SVC halt, got Error(MemoryError)
+
+---- cpu::tests::runs_neon stdout ----
+
+thread 'cpu::tests::runs_neon' (33208) panicked at src/cpu.rs:451:22:
+Expected an SVC halt, got Normal
+
+---- cpu::tests::runs_thumb2_program stdout ----
+
+thread 'cpu::tests::runs_thumb2_program' (33209) panicked at src/cpu.rs:451:22:
+Expected an SVC halt, got Normal
+
+---- cpu::tests::runs_vfpv3 stdout ----
+
+thread 'cpu::tests::runs_vfpv3' (33210) panicked at src/cpu.rs:451:22:
+Expected an SVC halt, got Normal
+
+---- cpu::tests::thumb_neg_overflow_and_unaligned_ldrsh stdout ----
+
+thread 'cpu::tests::thumb_neg_overflow_and_unaligned_ldrsh' (33213) panicked at src/cpu.rs:451:22:
+Expected an SVC halt, got Normal
+
+---- cpu::tests::svc_stops_block_translation_before_undecodable_data stdout ----
+
+thread 'cpu::tests::svc_stops_block_translation_before_undecodable_data' (33212) panicked at src/cpu.rs:379:9:
+assertion `left == right` failed
+  left: 0
+ right: 42
+
+---- cpu::tests::unpredictable_forms_are_defined stdout ----
+
+thread 'cpu::tests::unpredictable_forms_are_defined' (33215) panicked at src/cpu.rs:451:22:
+Expected an SVC halt, got Normal
+
+---- cpu::tests::undefined_instruction_halts_execution stdout ----
+
+thread 'cpu::tests::undefined_instruction_halts_execution' (33214) panicked at src/cpu.rs:427:9:
+assertion failed: matches!(state, CpuState::Error(CpuError::UndefinedInstruction))
+
+---- cpu::tests::runs_vfpv4 stdout ----
+
+thread 'cpu::tests::runs_vfpv4' (33211) panicked at src/cpu.rs:451:22:
+Expected an SVC halt, got Normal
+
+---- environment::dylib_sorting_tests::libstdcxx_static_initializers::trace_libstdcxx_static_initializers stdout ----
+mach_o: Loading armv7 slice for "libgcc_s.1.dylib"
+mach_o: Loading armv7 slice for "libstdc++.6.0.9.dylib"
+9 static initializer(s) in libstdc++
+=== Calling static initializer 0 at GuestFunction(0x3748b2c5)
+
+thread 'environment::dylib_sorting_tests::libstdcxx_static_initializers::trace_libstdcxx_static_initializers' (33223) panicked at src/mem.rs:632:13:
+Invalid guest read at 0x0 (0x2 bytes)
+
+thread 'environment::dylib_sorting_tests::libstdcxx_static_initializers::trace_libstdcxx_static_initializers' (33223) panicked at src/mem.rs:632:13:
+Invalid guest read at 0x2 (0x2 bytes)
+initializer 0 step 0: CPU ERROR MemoryError at pc=GuestFunction(0x3748b2c5) inst=0xaf00b580 sp=0xfffff000 lr=0x3000a000 r0=0x00000000 r1=0x00000000
+
+thread 'environment::dylib_sorting_tests::libstdcxx_static_initializers::trace_libstdcxx_static_initializers' (33223) panicked at src/environment.rs:2525:29:
+CPU error during trace: MemoryError
+
+---- libc::posix_io::stat::safe_write_tests::packed_stat_record_is_safe_to_write stdout ----
+
+thread 'libc::posix_io::stat::safe_write_tests::packed_stat_record_is_safe_to_write' (33303) panicked at src/libc/posix_io/stat.rs:192:9:
+assertion `left == right` failed
+  left: 108
+ right: 104
+
+---- mem::allocator::allocation_size_tests::heap_growth_returns_none_when_guest_vm_space_is_exhausted stdout ----
+
+thread 'mem::allocator::allocation_size_tests::heap_growth_returns_none_when_guest_vm_space_is_exhausted' (33329) panicked at src/mem/allocator.rs:723:9:
+assertion failed: heap.alloc(&mut vm, 16).is_none()
+
+---- mem::sparse_backing_tests::sparse_allocation_helpers_write_guest_values_and_c_strings stdout ----
+
+thread 'mem::sparse_backing_tests::sparse_allocation_helpers_write_guest_values_and_c_strings' (33359) panicked at src/mem.rs:1343:9:
+assertion failed: !value.is_null()
 
 
-Build failed :|
-Step 5 script `Run Rust formatting and host-side tests` exited with status code 101
+failures:
+    abi::abi_argument_layout_tests::argument_layout_accounts_for_alignment_padding
+    cpu::tests::bkpt_halts_execution
+    cpu::tests::callback_data_access
+    cpu::tests::honours_fpscr_controls
+    cpu::tests::interworks_between_arm_and_thumb
+    cpu::tests::keeps_armv5_flag_semantics
+    cpu::tests::runs_basic_arm_program
+    cpu::tests::runs_neon
+    cpu::tests::runs_thumb2_program
+    cpu::tests::runs_vfpv3
+    cpu::tests::runs_vfpv4
+    cpu::tests::svc_stops_block_translation_before_undecodable_data
+    cpu::tests::thumb_neg_overflow_and_unaligned_ldrsh
+    cpu::tests::undefined_instruction_halts_execution
+    cpu::tests::unpredictable_forms_are_defined
+    environment::dylib_sorting_tests::libstdcxx_static_initializers::trace_libstdcxx_static_initializers
+    libc::posix_io::stat::safe_write_tests::packed_stat_record_is_safe_to_write
+    mem::allocator::allocation_size_tests::heap_growth_returns_none_when_guest_vm_space_is_exhausted
+    mem::sparse_backing_tests::sparse_allocation_helpers_write_guest_values_and_c_strings
+
+test result: FAILED. 165 passed; 19 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+error: test failed, to rerun pass `--lib`
 Evan
 Personal Account
 Create a team
@@ -7389,10 +7811,10 @@ github.com/Vanchesmess/iDared32bitIOS12
 Start new build
 Build overview
 ID:
-6b184163519fdb66d5c5dda3
+6b1843c0519fdb66d5c5decb
 Please provide this ID when you contact our support team
 Index:
-24
+25
 Status:
 failed
 Workflow:
@@ -7402,14 +7824,14 @@ Evan
 Evan
 isarionovitch@yandex.ru
 Started:
-6 minutes ago
-Dec 8th, 2026 at 19:42 EET
+5 minutes ago
+Dec 8th, 2026 at 19:52 EET
 Duration:
-2m 18s
+3m 44s
 Branch:
 hyperhle-ios12-research
 Commit:
-c0ccd79
+ab643da
 Build machine
 macOS M2
 Mac mini M2 / 8-Core CPU / 8GB
@@ -7417,15 +7839,15 @@ Supports Android, iOS, Web, macOS and running tests
 Change instance
 Click on the build steps for details.
 Preparing build machine
-30s
+1m 5s
 Fetching app sources
-12s
+22s
 Initialize repository submodules
-1s
+2s
 Install CMake
 1s
 Install Rust toolchain
-11s
+21s
 Inspect Xcode projects
 < 1s
 Build Rust emulator static library for iOS ARM64
