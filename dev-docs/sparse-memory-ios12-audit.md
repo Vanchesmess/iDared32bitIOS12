@@ -1439,3 +1439,17 @@ This is defensive handling of the existing cooperative pthread synchronization d
 - The Swift files `AppPicker.swift` and `MoviePlayer.swift` are explicitly excluded by the Xcode synchronized-group exception list. `SDL_uikit_main.c` also deliberately does not register either bridge on the iOS 12 target; the Rust UIKit picker remains the fallback and native AVKit movie playback is unavailable. Do not remove those exclusions without first replacing the SwiftUI/AVKit APIs with iOS 12-compatible UIKit/AVFoundation code.
 - Added sparse-store memmove tests for source and destination ranges that wrap past the 32-bit guest address space, verifying that invalid moves do not modify already initialized destination or final-address bytes. Added a zero-length move test at `0xffffffff`.
 - The active production `Mem::new()` constructor still selects contiguous backing. These tests and link checks are source/build-script changes only until Codemagic completes; no compile, test, IPA link, or iPad runtime result is claimed.
+
+
+## Follow-up: eliminate allocations from the sparse memmove write phase
+
+A closer failure-atomicity review found one subtle gap in the earlier two-phase design: the second (write) pass called the general `copy_to_guest` helper. That helper builds a temporary page-number vector even when all required destination pages have already been allocated. A host allocation failure in a later chunk could therefore still interrupt the write pass after earlier chunks had been modified.
+
+- Added `copy_to_guest_preallocated`, a bounded page-wise copy helper that performs no host allocations.
+- Sparse memmove now checks that all destination pages identified by its read-only scan were allocated before entering the write pass, then uses only the allocation-free helper.
+- Zero bytes written to an unallocated page remain implicit zeroes; writes to existing pages still overwrite them, including with zeroes.
+- The forward and backward overlap directions remain unchanged.
+
+The source audit across the Objective-C runtime, libc, UIKit/Foundation/CoreFoundation, the other framework shims, GDB, and the GL guest bridge found that the actual C-string consumers use the owned-copy accessors (`cstr_at_owned`, `cstr_at_utf8_owned`, `try_cstr_at_owned`, and `wcstr_at_owned`). The borrowed `cstr_at`/slice and raw-pointer accessors remain contiguous-only APIs; the inspected runtime call sites do not use them. The GL guest bridge stages client buffers into host-owned vectors rather than passing sparse guest-page pointers to host GL.
+
+This is a source-level call-site audit, not a substitute for a successful Rust compile and test run. Do not treat it as proof of full runtime compatibility.
