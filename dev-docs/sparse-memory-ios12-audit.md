@@ -1543,6 +1543,10 @@ The C++ ABI shim exports Darwin's `_tlv_atexit(void (*destructor)(void *), void 
 
 The compiler's Darwin code-generation distinction is important here: Darwin uses `_tlv_atexit` for TLS destructors rather than the non-Darwin `__cxa_thread_atexit` entry point. The argument count and return type were checked against the upstream Darwin dyld implementation and current Clang code generation.
 
+### pthread handle lifetime
+
+The pthread shim now releases its guest-allocated opaque `pthread_t` object after a successful `pthread_join()`. A detached thread releases its handle when its start routine returns or it calls `pthread_exit()`; detaching a thread that has already finished also consumes the handle immediately. The emulator retains its internal thread record for scheduler bookkeeping, but no longer retains the guest pthread object or its host lookup entry after the handle is consumed. Using a consumed `pthread_t` remains invalid, as required by the pthread lifecycle contract.
+
 ### pthread thread-specific-data destructor handling
 
 The pthread key shim now invokes registered thread-specific-data destructors when a guest thread exits, both when its start routine returns normally and when it calls `pthread_exit()`. Values are cleared before entering each callback so the callback can safely query or repopulate its key. The implementation performs up to four passes, matching the POSIX/Darwin destructor-iteration contract; keys with null destructor functions do not trigger callbacks. Null values passed to `pthread_setspecific` remove the current thread's association, and invalid key values (including `pthread_key_delete`) are handled without host-side integer-conversion panics. Key creation validates the output pointer before publishing the new key.
