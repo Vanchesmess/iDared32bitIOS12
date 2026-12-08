@@ -731,7 +731,7 @@ fn stage_guest_values<T: Copy + Default, const MUT: bool>(
     let bytes = unsafe {
         std::slice::from_raw_parts_mut(values.as_mut_ptr().cast::<u8>(), byte_len)
     };
-    mem.copy_from_guest(source, bytes)?;
+    mem.copy_from_guest(source.cast_const().cast(), bytes)?;
     Some(values)
 }
 
