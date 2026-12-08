@@ -1527,3 +1527,10 @@ The implementation now follows the 32-bit Arm C++ ABI, not the generic 64-bit It
 The exported functions are `__cxa_guard_acquire`, `__cxa_guard_release`, and `__cxa_guard_abort`. Unit tests cover the Arm guard-word bit semantics. They do not yet constitute a scheduler-level concurrency test, and no device run has confirmed this path.
 
 The ABI choice is grounded in the Arm 32-bit C++ ABI specification, which explicitly defines a 32-bit guard word and `int *` signatures, and differs from the 64-bit Itanium ABI's 64-bit guard object.
+
+
+### C++ static destructor registration
+
+The same C++ ABI pass also replaced the previous no-op `__cxa_atexit` / `__cxa_finalize` stubs with a process-local destructor registry. Registrations retain the guest function, object pointer, DSO handle, and called state. Finalization walks registrations in reverse order, filters by DSO unless the caller passes null, and marks each callback before entering guest code so recursive finalization cannot invoke it twice.
+
+This provides the basic Itanium/ARM C++ destructor-registration contract. It does not yet wire a global `__cxa_finalize(NULL)` call into every emulator shutdown path, and destructors are only run when the guest runtime calls finalization. Exception propagation through destructor callbacks is not independently validated.
