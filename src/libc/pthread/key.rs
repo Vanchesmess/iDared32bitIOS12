@@ -34,24 +34,73 @@ fn pthread_key_create(
     key_ptr: MutPtr<pthread_key_t>,
     destructor: GuestFunction, // void (*destructor)(void *), may be NULL
 ) -> i32 {
-    for (idx, slot) in State::get(env).keys.iter_mut().enumerate() {
-        if slot.is_none() {
-            let key: pthread_key_t = (idx + 1).try_into().unwrap();
-            *slot = Some((HashMap::new(), destructor));
-            env.mem.write(key_ptr, key);
-            return 0; // success, reused old slot
+    if key_ptr.is_null() {
+        return EINVAL;
+    }
+
+    let keys = &mut State::get(env).keys;
+    if let Some(idx) = keys.iter().position(Option::is_none) {
+        let key: pthread_key_t = (idx + 1).try_into().unwrap();
+        if env.mem.try_write(key_ptr, key).is_none() {
+            return EINVAL;
+        }
+        keys[idx] = Some((HashMap::new(), destructor));
+        return 0;
+    }
+
+    if keys.len() >= PTHREAD_KEYS_MAX as usize {
+        return EAGAIN;
+    }
+    let idx = keys.len();
+    let key: pthread_key_t = (idx + 1).try_into().unwrap();
+    if env.mem.try_write(key_ptr, key).is_none() {
+        return EINVAL;
+    }
+    keys.push(Some((HashMap::new(), destructor)));
+    0
+}
+
+/// Run thread-specific-data destructors when a guest thread exits.
+///
+/// POSIX permits destructors to repopulate keys. Repeat for at most four
+/// passes, clearing each value before invoking its destructor so callbacks
+/// can safely call pthread_getspecific/pthread_setspecific.
+pub fn run_destructors(env: &mut Environment, thread_id: ThreadId) {
+    const PTHREAD_DESTRUCTOR_ITERATIONS: usize = 4;
+
+    for iteration in 0..PTHREAD_DESTRUCTOR_ITERATIONS {
+        let key_count = State::get(env).keys.len();
+        let mut called_any = false;
+
+        for idx in 0..key_count {
+            let destructor = {
+                let Some(Some((values, destructor))) = State::get(env).keys.get_mut(idx) else {
+                    continue;
+                };
+                match values.remove(&thread_id) {
+                    Some(value) if !value.is_null() && !destructor.is_null() => {
+                        called_any = true;
+                        Some((*destructor, value))
+                    }
+                    _ => None,
+                }
+            };
+
+            if let Some((destructor, value)) = destructor {
+                log!(
+                    "pthread TSD destructor: thread={} key={} iteration={}",
+                    thread_id,
+                    idx + 1,
+                    iteration + 1
+                );
+                () = destructor.call_from_host(env, (value,));
+            }
+        }
+
+        if !called_any {
+            break;
         }
     }
-    if State::get(env).keys.len() < PTHREAD_KEYS_MAX as usize {
-        let idx = State::get(env).keys.len();
-        let key: pthread_key_t = (idx + 1).try_into().unwrap(); // can unwrap, PTHREAD_KEYS_MAX is small enough
-        State::get(env)
-            .keys
-            .push(Some((HashMap::new(), destructor)));
-        env.mem.write(key_ptr, key);
-        return 0; // success, created new slot
-    }
-    EAGAIN // failure, no slots left
 }
 
 fn pthread_getspecific(env: &mut Environment, key: pthread_key_t) -> MutVoidPtr {
