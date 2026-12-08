@@ -1163,6 +1163,7 @@ impl Environment {
                     );
                     let return_value: mem::MutVoidPtr =
                         start_routine.call_from_host(env, (user_data,));
+                    libc::cxxabi::run_thread_destructors(env, env.current_thread);
                     libc::pthread::key::run_destructors(env, env.current_thread);
                     let curr_thread = &mut env.threads[env.current_thread];
                     curr_thread.return_value = Some(return_value);
@@ -1353,6 +1354,7 @@ impl Environment {
     pub fn exit_current_thread(&mut self, return_value: mem::MutVoidPtr) -> ! {
         assert_ne!(self.current_thread, 0, "The main thread can't exit");
         log_dbg!("Thread {} exiting", self.current_thread);
+        libc::cxxabi::run_thread_destructors(self, self.current_thread);
         libc::pthread::key::run_destructors(self, self.current_thread);
         let thread = &mut self.threads[self.current_thread];
         thread.return_value = Some(return_value);
