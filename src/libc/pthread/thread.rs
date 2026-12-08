@@ -26,7 +26,7 @@ impl State {
 /// Apple's implementation is a 4-byte magic number followed by an 36-byte
 /// opaque region. We only have to match the size theirs has.
 #[derive(Copy, Clone, Debug)]
-#[repr(C, packed)]
+#[repr(C)]
 pub struct pthread_attr_t {
     /// Magic number (must be [MAGIC_ATTR])
     magic: u32,
@@ -40,7 +40,7 @@ unsafe impl SafeRead for pthread_attr_t {}
 unsafe impl SafeWrite for pthread_attr_t {}
 
 #[derive(Copy, Clone, Debug, Default)]
-#[repr(C, packed)]
+#[repr(C)]
 pub struct sched_param {
     pub sched_priority: i32,
 }
@@ -503,5 +503,21 @@ mod safe_write_tests {
         assert_eq!(std::mem::size_of::<pthread_attr_t>(), 40);
         assert_eq!(std::mem::size_of::<sched_param>(), 4);
         assert_eq!(std::mem::size_of::<OpaqueThread>(), 4);
+    }
+}
+
+#[cfg(test)]
+mod abi_tests {
+    use super::*;
+
+    #[test]
+    fn thread_attribute_records_match_32bit_darwin_layout() {
+        fn assert_safe_read_write<T: SafeRead + SafeWrite>() {}
+        assert_safe_read_write::<pthread_attr_t>();
+        assert_safe_read_write::<sched_param>();
+        assert_eq!(std::mem::size_of::<pthread_attr_t>(), 40);
+        assert_eq!(std::mem::align_of::<pthread_attr_t>(), 4);
+        assert_eq!(std::mem::size_of::<sched_param>(), 4);
+        assert_eq!(std::mem::align_of::<sched_param>(), 4);
     }
 }
