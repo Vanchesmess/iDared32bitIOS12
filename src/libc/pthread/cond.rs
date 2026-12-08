@@ -279,7 +279,7 @@ mod safe_write_tests {
     use super::*;
 
     #[test]
-    fn packed_condition_variable_is_safe_to_write() {
+    fn condition_variable_matches_32bit_darwin_layout() {
         fn assert_safe_write<T: crate::mem::SafeWrite>() {}
         assert_safe_write::<pthread_cond_t>();
         assert_eq!(std::mem::size_of::<pthread_cond_t>(), 28);
