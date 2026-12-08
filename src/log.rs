@@ -86,14 +86,14 @@ macro_rules! log_dbg {
     }
 }
 
-/// Like [log], but messages only log once and cannot have formatting.
-/// To be used for log messages that are known to spam the log file (like those
-/// logged every frame).
+/// Like [log], but prints a message only once per call site. It accepts the
+/// same formatting arguments as [log]. Use it for messages that would
+/// otherwise spam the log file (for example, messages emitted every frame).
 macro_rules! log_once {
-    ($msg:literal) => {{
+    ($($arg:tt)+) => {{
         static LOG_ONCE: std::sync::Once = std::sync::Once::new();
         LOG_ONCE.call_once(|| {
-            log!("{} [this log will only be shown once]", $msg);
+            log!($($arg)+);
         });
     }};
 }
@@ -117,7 +117,7 @@ macro_rules! echo {
             use std::io::Write;
             let mut log_file = $crate::log::get_log_file();
             let _ = log_file.write_all(formatted_str.as_bytes());
-            let _ = log_file.write_all(b"\n");
+            let _ = log_file.write_all(b"\\n");
         }
     };
     () => {
@@ -130,7 +130,7 @@ macro_rules! echo {
             eprintln!("");
 
             use std::io::Write;
-            let _ = $crate::log::get_log_file().write_all(b"\n");
+            let _ = $crate::log::get_log_file().write_all(b"\\n");
         }
     }
 }
