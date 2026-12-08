@@ -726,7 +726,8 @@ fn test_iter_transformed_pixels() {
             blend_mode: kCGBlendModeNormal,
             transform,
             clip: None,
-            pixels: &mut [],
+            pixels: Vec::new(),
+            mem: Box::leak(Box::new(crate::mem::Mem::new())),
         }
     }
 
