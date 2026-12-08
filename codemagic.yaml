@@ -61,8 +61,8 @@ workflows:
           # either modern Swift source file from the synchronized app group.
           APP_PROJECT="$CM_BUILD_DIR/iphone/iDared32bit.xcodeproj/project.pbxproj"
           EXCEPTIONS=$(sed -n '/Begin PBXFileSystemSynchronizedBuildFileExceptionSet section/,/End PBXFileSystemSynchronizedBuildFileExceptionSet section/p' "$APP_PROJECT")
-          printf '%s\\n' "$EXCEPTIONS" | grep -Fq '"AppPicker.swift"'
-          printf '%s\\n' "$EXCEPTIONS" | grep -Fq '"MoviePlayer.swift"'
+          printf '%s\n' "$EXCEPTIONS" | grep -Fq '"AppPicker.swift"'
+          printf '%s\n' "$EXCEPTIONS" | grep -Fq '"MoviePlayer.swift"'
           echo "iOS 12 source exclusions verified: AppPicker.swift, MoviePlayer.swift"
 
       - name: Build Rust emulator static library for iOS ARM64
@@ -205,7 +205,7 @@ workflows:
           done < <(find "$APP_PATH" -type f -print0)
 
           test "$MACHO_COUNT" -gt 0
-          echo "Audited $MACHO_COUNT Mach-O binaries for arm64, iOS 12 minimum, and optional framework linkage"
+          echo "Audited $MACHO_COUNT Mach-O binaries for arm64, iOS 12 minimum, and iOS 12 framework compatibility"
 
           BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")
           echo "CFBundleIdentifier=$BUNDLE_ID"
