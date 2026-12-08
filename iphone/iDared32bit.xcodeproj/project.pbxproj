@@ -15,7 +15,7 @@
 		E36F8FC42DD1B0E300950EF2 /* CoreBluetooth.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FC12DD1B0E300950EF2 /* CoreBluetooth.framework */; };
 		E36F8FC72DD1B0EE00950EF2 /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FC62DD1B0EE00950EF2 /* GameController.framework */; };
 		E36F8FC92DD1B0F200950EF2 /* OpenGLES.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FC82DD1B0F200950EF2 /* OpenGLES.framework */; };
-		E36F8FCB2DD1B10200950EF2 /* AVFAudio.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FCA2DD1B10200950EF2 /* AVFAudio.framework */; };
+		E36F8FCB2DD1B10200950EF2 /* AVFAudio.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FCA2DD1B10200950EF2 /* AVFAudio.framework */; settings = {ATTRIBUTES = (Weak, ); }; };
 		E36F8FCD2DD1B10700950EF2 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FCC2DD1B10700950EF2 /* UIKit.framework */; };
 		E36F8FCF2DD1B11400950EF2 /* AudioToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FCE2DD1B11400950EF2 /* AudioToolbox.framework */; };
 		E36F8FD12DD1B13500950EF2 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E36F8FD02DD1B13500950EF2 /* Metal.framework */; };
