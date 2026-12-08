@@ -1545,7 +1545,7 @@ The compiler's Darwin code-generation distinction is important here: Darwin uses
 
 ### pthread handle lifetime
 
-The pthread shim now releases its guest-allocated opaque `pthread_t` object after a successful `pthread_join()`. A detached thread releases its handle when its start routine returns or it calls `pthread_exit()`; detaching a thread that has already finished also consumes the handle immediately. The emulator retains its internal thread record for scheduler bookkeeping, but no longer retains the guest pthread object or its host lookup entry after the handle is consumed. Using a consumed `pthread_t` remains invalid, as required by the pthread lifecycle contract.
+The pthread shim now releases its guest-allocated opaque `pthread_t` object after a successful `pthread_join()`. A detached thread releases its handle when its start routine returns or it calls `pthread_exit()`; detaching a thread that has already finished also consumes the handle immediately. The emulator retains its internal thread record for scheduler bookkeeping, but no longer retains the guest pthread object or its host lookup entry after the handle is consumed. Using a consumed `pthread_t` remains invalid, as required by the pthread lifecycle contract. `pthread_join()` also validates its optional result-output pointer before blocking, so an unmapped destination returns `EINVAL` instead of reaching the scheduler's infallible guest-memory write.
 
 ### pthread thread-specific-data destructor handling
 
