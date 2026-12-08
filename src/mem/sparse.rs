@@ -343,6 +343,31 @@ mod tests {
     use crate::mem::PAGE_SIZE;
 
     #[test]
+    fn preallocated_copy_updates_existing_pages_and_skips_zero_only_pages() {
+        let mut memory = SparsePageStore::new();
+        memory.copy_to_guest(0x1000, &[0xA5; 64]).unwrap();
+
+        memory.copy_to_guest_preallocated(0x1000, &[0; 64]).unwrap();
+        memory.copy_to_guest_preallocated(0x2000, &[0; 64]).unwrap();
+
+        assert_eq!(memory.allocated_page_count(), 1);
+        let mut existing_page = [0xFF; 64];
+        memory.copy_from_guest(0x1000, &mut existing_page).unwrap();
+        assert_eq!(existing_page, [0; 64]);
+
+        let mut missing_page = [0xFF; 64];
+        memory.copy_from_guest(0x2000, &mut missing_page).unwrap();
+        assert_eq!(missing_page, [0; 64]);
+    }
+
+    #[test]
+    #[should_panic(expected = "Sparse memmove attempted a non-zero write to an unallocated page")]
+    fn preallocated_copy_rejects_nonzero_writes_to_missing_pages() {
+        let mut memory = SparsePageStore::new();
+        memory.copy_to_guest_preallocated(0x3000, &[1]).unwrap();
+    }
+
+    #[test]
     fn missing_pages_read_as_zero_without_allocation() {
         let memory = SparsePageStore::new();
         let mut output = [0xff; 32];
