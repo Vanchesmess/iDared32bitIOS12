@@ -673,25 +673,44 @@ impl Mem {
             return;
         }
 
+        // Validate the complete ranges before touching memory. Besides
+        // rejecting address-space wraparound, this preserves the null-page
+        // guard when the sparse backend performs the operation internally.
+        assert!(
+            self.is_valid_guest_range(src, size),
+            "Invalid guest memmove source at {:#x} ({size:#x} bytes)",
+            src.to_bits()
+        );
+        assert!(
+            self.is_valid_guest_range(dest, size),
+            "Invalid guest memmove destination at {:#x} ({size:#x} bytes)",
+            dest.to_bits()
+        );
+
+        // SparsePageStore has a two-phase implementation: it stages the
+        // source and allocates every required destination page before the
+        // first write. Do not route it through per-chunk copy_to_guest calls,
+        // which could fail after partially modifying the destination.
+        if let MemoryBacking::Sparse(store) = &mut self.backing {
+            store
+                .memmove(dest.to_bits(), src.to_bits(), size)
+                .unwrap_or_else(|| {
+                    panic!(
+                        "Could not complete sparse guest memmove: {:#x} <- {:#x} ({size:#x} bytes)",
+                        dest.to_bits(),
+                        src.to_bits()
+                    )
+                });
+            return;
+        }
+
+        // The contiguous backend can use bounded staging while retaining
+        // memmove's overlap semantics.
         const CHUNK_SIZE: usize = PAGE_SIZE as usize;
         let src_start = src.to_bits() as usize;
         let dest_start = dest.to_bits() as usize;
         let size = size as usize;
-        let src_end = src_start
-            .checked_add(size)
-            .expect("Guest memmove source overflow");
-        let dest_end = dest_start
-            .checked_add(size)
-            .expect("Guest memmove destination overflow");
-        let guest_address_space_end = u32::MAX as usize + 1;
-        assert!(
-            src_end <= guest_address_space_end,
-            "Guest memmove source exceeds 32-bit address space"
-        );
-        assert!(
-            dest_end <= guest_address_space_end,
-            "Guest memmove destination exceeds 32-bit address space"
-        );
+        let src_end = src_start + size;
         let backwards = dest_start > src_start && dest_start < src_end;
 
         let mut staged = Vec::new();
