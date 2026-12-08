@@ -9,7 +9,7 @@
 //! - [Arm C++ ABI, guard variables](https://github.com/ARM-software/abi-aa/blob/main/cppabi32/cppabi32.rst)
 //! - [Itanium C++ ABI, destructor runtime API](https://itanium-cxx-abi.github.io/cxx-abi/abi.html#dso-dtor-runtime-api)
 
-use crate::abi::GuestFunction;
+use crate::abi::{CallFromHost, GuestFunction};
 use crate::dyld::{export_c_func, FunctionExports};
 use crate::mem::{MutPtr, MutVoidPtr};
 use crate::{Environment, MutexId, ThreadId, PTHREAD_MUTEX_DEFAULT};
@@ -19,6 +19,14 @@ use std::collections::HashMap;
 #[derive(Default)]
 pub struct State {
     guards: HashMap<MutPtr<u32>, Guard>,
+    destructors: Vec<Destructor>,
+}
+
+struct Destructor {
+    function: GuestFunction,
+    object: MutVoidPtr,
+    dso: MutVoidPtr,
+    called: bool,
 }
 
 struct Guard {
@@ -155,24 +163,51 @@ fn __cxa_guard_abort(env: &mut Environment, guard: MutPtr<u32>) {
 }
 
 fn __cxa_atexit(
-    _env: &mut Environment,
+    env: &mut Environment,
     func: GuestFunction, // void (*func)(void *)
-    p: MutVoidPtr,
-    d: MutVoidPtr,
+    object: MutVoidPtr,
+    dso: MutVoidPtr,
 ) -> i32 {
-    // TODO: when this is implemented, make sure it's properly compatible with
-    // C atexit.
     log!(
-        "TODO: __cxa_atexit({:?}, {:?}, {:?}) (unimplemented)",
+        "__cxa_atexit: registering destructor {:?} for {:?}, dso={:?}",
         func,
-        p,
-        d
+        object,
+        dso
     );
+    env.libc_state.cxxabi.destructors.push(Destructor {
+        function: func,
+        object,
+        dso,
+        called: false,
+    });
     0 // success
 }
 
-fn __cxa_finalize(_env: &mut Environment, d: MutVoidPtr) {
-    log!("TODO: __cxa_finalize({:?}) (unimplemented)", d);
+fn __cxa_finalize(env: &mut Environment, dso: MutVoidPtr) {
+    log!("__cxa_finalize: running destructors for dso={:?}", dso);
+
+    // Mark each entry before calling into guest code: a destructor may itself
+    // call __cxa_finalize, and must never be invoked twice.
+    for index in (0..env.libc_state.cxxabi.destructors.len()).rev() {
+        let destructor = {
+            let entry = &mut env.libc_state.cxxabi.destructors[index];
+            if entry.called || (!dso.is_null() && entry.dso != dso) {
+                None
+            } else {
+                entry.called = true;
+                Some((entry.function, entry.object))
+            }
+        };
+
+        if let Some((function, object)) = destructor {
+            log!(
+                "__cxa_finalize: calling destructor {:?} for {:?}",
+                function,
+                object
+            );
+            () = function.call_from_host(env, (object,));
+        }
+    }
 }
 
 pub const FUNCTIONS: FunctionExports = &[
