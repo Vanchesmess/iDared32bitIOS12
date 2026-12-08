@@ -155,6 +155,41 @@ impl SparsePageStore {
         Some(())
     }
 
+    /// Copy into pages that have already been allocated by the caller.
+    ///
+    /// This path performs no host allocations. It is used by sparse memmove
+    /// after every destination page needed for non-zero source data has been
+    /// reserved, so the write phase cannot fail halfway through due to an
+    /// allocation failure.
+    fn copy_to_guest_preallocated(&mut self, addr: GuestUSize, source: &[u8]) -> Option<()> {
+        let (mut cursor, end) = Self::checked_range(addr, source.len())?;
+        let mut consumed = 0usize;
+
+        while cursor < end {
+            let page_number = (cursor / u64::from(PAGE_SIZE)) as GuestUSize;
+            let page_offset = (cursor % u64::from(PAGE_SIZE)) as usize;
+            let count = ((PAGE_SIZE as usize - page_offset) as u64)
+                .min(end - cursor) as usize;
+            let input = &source[consumed..consumed + count];
+
+            if let Some(page) = self.pages.get_mut(&page_number) {
+                page[page_offset..page_offset + count].copy_from_slice(input);
+            } else {
+                // Missing pages represent zero-filled memory. A non-zero
+                // write to one means the memmove preallocation invariant broke.
+                assert!(
+                    input.iter().all(|byte| *byte == 0),
+                    "Sparse memmove attempted a non-zero write to an unallocated page"
+                );
+            }
+
+            cursor += count as u64;
+            consumed += count;
+        }
+
+        Some(())
+    }
+
     /// Fill a guest range. Zeroing an unallocated page does not allocate it.
     /// Fully zero pages are released after the operation.
     pub(super) fn fill_guest(
@@ -264,6 +299,12 @@ impl SparsePageStore {
         required_pages.sort_unstable();
         required_pages.dedup();
         self.ensure_page_numbers(&required_pages)?;
+        assert!(
+            required_pages
+                .iter()
+                .all(|page_number| self.pages.contains_key(page_number)),
+            "Sparse memmove destination-page preallocation was incomplete"
+        );
 
         let backwards = dest_start > src_start && dest_start < src_end;
         if backwards {
@@ -272,7 +313,7 @@ impl SparsePageStore {
                 let count = remaining.min(CHUNK_SIZE as u64) as usize;
                 let offset = remaining - count as u64;
                 self.copy_from_guest((src_start + offset) as GuestUSize, &mut staged[..count])?;
-                self.copy_to_guest((dest_start + offset) as GuestUSize, &staged[..count])?;
+                self.copy_to_guest_preallocated((dest_start + offset) as GuestUSize, &staged[..count])?;
                 remaining = offset;
             }
         } else {
@@ -281,7 +322,7 @@ impl SparsePageStore {
             while offset < length {
                 let count = (length - offset).min(CHUNK_SIZE as u64) as usize;
                 self.copy_from_guest((src_start + offset) as GuestUSize, &mut staged[..count])?;
-                self.copy_to_guest((dest_start + offset) as GuestUSize, &staged[..count])?;
+                self.copy_to_guest_preallocated((dest_start + offset) as GuestUSize, &staged[..count])?;
                 offset += count as u64;
             }
         }
