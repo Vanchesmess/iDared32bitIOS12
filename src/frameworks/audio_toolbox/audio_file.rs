@@ -98,7 +98,14 @@ pub fn AudioFileOpenURL(
         kAUdioFileAIFFType => {
             log!("Ignoring 'AIFF' file type hint for AudioFileOpenURL()");
         }
-        _ => unimplemented!(),
+        _ => {
+            // The type hint is advisory; the decoder still inspects the file.
+            // Unknown hints must not abort an otherwise readable audio file.
+            log!(
+                "Ignoring unknown AudioFileOpenURL type hint {:#010x}",
+                in_file_type_hint
+            );
+        }
     }
 
     let path = to_rust_path(env, in_file_ref);
