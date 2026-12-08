@@ -502,6 +502,11 @@ mod abi_tests {
         assert_safe_read_write::<OpaqueThread>();
         assert_eq!(std::mem::size_of::<pthread_attr_t>(), 40);
         assert_eq!(std::mem::align_of::<pthread_attr_t>(), 4);
+        assert_eq!(std::mem::offset_of!(pthread_attr_t, detachstate), 4);
+        assert_eq!(std::mem::offset_of!(pthread_attr_t, stacksize), 8);
+        assert_eq!(std::mem::offset_of!(pthread_attr_t, policy), 12);
+        assert_eq!(std::mem::offset_of!(pthread_attr_t, schedparam), 16);
+        assert_eq!(std::mem::offset_of!(pthread_attr_t, _unused), 20);
         assert_eq!(std::mem::size_of::<sched_param>(), 4);
         assert_eq!(std::mem::align_of::<sched_param>(), 4);
         assert_eq!(std::mem::size_of::<OpaqueThread>(), 4);
