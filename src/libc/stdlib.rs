@@ -108,13 +108,10 @@ fn free(env: &mut Environment, ptr: MutVoidPtr) {
 }
 
 fn atexit(
-    _env: &mut Environment,
+    env: &mut Environment,
     func: GuestFunction, // void (*func)(void)
 ) -> i32 {
-    // TODO: when this is implemented, make sure it's properly compatible with
-    // __cxa_atexit.
-    log!("TODO: atexit({:?}) (unimplemented)", func);
-    0 // success
+    crate::libc::cxxabi::register_atexit(env, func)
 }
 
 #[allow(rustdoc::broken_intra_doc_links)] // https://github.com/rust-lang/rust/issues/83049
@@ -374,6 +371,9 @@ fn unsetenv(env: &mut Environment, name: ConstPtr<u8>) -> i32 {
 }
 
 fn exit(env: &mut Environment, exit_code: i32) {
+    // Run C and C++ termination callbacks before leaving the guest process.
+    crate::libc::cxxabi::finalize(env, MutVoidPtr::null());
+
     // TODO: handle errno properly
     set_errno(env, 0);
 
