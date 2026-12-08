@@ -1327,7 +1327,7 @@ mod sparse_backing_tests {
         }
 
         mem.vm_free(allocation, PAGE_SIZE);
-        assert_eq!(mem.read(allocation.cast_const()), 0_u32);
+        assert_eq!(mem.read(allocation.cast()), 0_u32);
         if let MemoryBacking::Sparse(store) = &mem.backing {
             assert_eq!(store.allocated_page_count(), 0);
         } else {
