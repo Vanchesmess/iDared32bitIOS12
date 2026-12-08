@@ -1374,4 +1374,43 @@ mod sparse_backing_tests {
             .unwrap();
         assert_eq!(cleared, [0; 32]);
     }
+
+    #[test]
+    fn sparse_memmove_wrapper_preserves_large_overlapping_ranges() {
+        let mut mem = Mem::new_sparse();
+        let source = 0x20_000;
+        let length = PAGE_SIZE as usize * 3 + 137;
+        let input: Vec<u8> = (0..length)
+            .map(|index| ((index * 17 + 3) % 251) as u8)
+            .collect();
+
+        mem.copy_to_guest(MutVoidPtr::from_bits(source), &input)
+            .unwrap();
+
+        // Destination starts inside the source, so the copy must proceed
+        // backwards and remain correct across multiple 4 KiB chunks.
+        let mut expected = input.clone();
+        expected.copy_within(0..length - 29, 29);
+        mem.memmove(
+            MutVoidPtr::from_bits(source + 29),
+            ConstVoidPtr::from_bits(source),
+            (length - 29) as GuestUSize,
+        );
+
+        let mut output = vec![0; length];
+        mem.copy_from_guest(ConstVoidPtr::from_bits(source), &mut output)
+            .unwrap();
+        assert_eq!(output, expected);
+
+        // The opposite overlap direction must also use memmove semantics.
+        expected.copy_within(29..length, 0);
+        mem.memmove(
+            MutVoidPtr::from_bits(source),
+            ConstVoidPtr::from_bits(source + 29),
+            (length - 29) as GuestUSize,
+        );
+        mem.copy_from_guest(ConstVoidPtr::from_bits(source), &mut output)
+            .unwrap();
+        assert_eq!(output, expected);
+    }
 }
