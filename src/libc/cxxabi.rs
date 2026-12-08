@@ -251,10 +251,9 @@ pub fn run_thread_destructors(env: &mut Environment, thread_id: ThreadId) {
             break;
         };
         log!(
-            "_tlv_atexit: running {:?} for object {:?}, dso={:?}, thread={}",
+            "_tlv_atexit: running {:?} for object {:?}, thread={}",
             destructor.function,
             destructor.object,
-            destructor.dso,
             thread_id
         );
         () = destructor
