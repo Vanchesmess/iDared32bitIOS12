@@ -15,7 +15,7 @@ static const uint32_t fetch_placeholder[2];
 
 static void set_placeholder_fetch_region(struct ARMCore *cpu) {
   cpu->memory.activeRegion = fetch_placeholder;
-  cpu->memory.activeMask = 0;
+  cpu->memory.activeMask = UINT32_MAX;
 }
 
 /* mGBA needs a readable instruction-fetch region during reset. Guest
