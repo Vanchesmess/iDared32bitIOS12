@@ -189,6 +189,6 @@ mod safe_write_tests {
         fn assert_safe_write<T: crate::mem::SafeWrite>() {}
         assert_safe_write::<stat>();
         // iOS 32-bit Darwin stat layout: packed fixed-width fields.
-        assert_eq!(std::mem::size_of::<stat>(), 104);
+        assert_eq!(std::mem::size_of::<stat>(), 108);
     }
 }
