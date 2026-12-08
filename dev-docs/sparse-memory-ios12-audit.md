@@ -1529,6 +1529,12 @@ The exported functions are `__cxa_guard_acquire`, `__cxa_guard_release`, and `__
 The ABI choice is grounded in the Arm 32-bit C++ ABI specification, which explicitly defines a 32-bit guard word and `int *` signatures, and differs from the 64-bit Itanium ABI's 64-bit guard object.
 
 
+### Darwin TLV (`thread_local`) destructor registration
+
+The C++ ABI shim now exports Darwin's `_tlv_atexit` entry point used by Clang for thread-local C++ objects. Registrations are stored per guest thread and invoked in reverse registration order when that thread exits, both after a normal start-routine return and through `pthread_exit()`. The callback is removed from the pending list before guest code runs; if a destructor initializes another thread-local object, its newly registered destructor is picked up by the same drain loop. This is separate from process-wide `__cxa_atexit` and pthread-key destructors.
+
+The compiler's Darwin code-generation distinction is important here: Darwin uses `_tlv_atexit` for TLS destructors rather than assuming the non-Darwin `__cxa_thread_atexit` entry point. The implementation stores the DSO argument for diagnostics, but does not currently expose a per-DSO thread-local finalization operation.
+
 ### pthread thread-specific-data destructor handling
 
 The pthread key shim now invokes registered thread-specific-data destructors when a guest thread exits, both when its start routine returns normally and when it calls `pthread_exit()`. Values are cleared before entering each callback so the callback can safely query or repopulate its key. The implementation performs up to four passes, matching the POSIX/Darwin destructor-iteration contract; keys with null destructor functions do not trigger callbacks. Null values passed to `pthread_setspecific` remove the current thread's association, and invalid key values are handled without host-side integer-conversion panics. Key creation validates the output pointer before publishing the new key.
