@@ -13,7 +13,7 @@ use crate::Environment;
 /// Magic number used in `PTHREAD_ONCE_INIT`. This is part of the ABI!
 const MAGIC_ONCE: u32 = 0x30B1BCBA;
 
-#[repr(C, packed)]
+#[repr(C)]
 struct pthread_once_t {
     /// Magic number (must be [MAGIC_ONCE])
     magic: u32,
