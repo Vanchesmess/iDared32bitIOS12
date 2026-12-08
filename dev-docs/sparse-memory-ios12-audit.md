@@ -1480,3 +1480,5 @@ Reference source used for this audit:
 - Apple 32-bit pthread type definitions: https://github.com/apple-oss-distributions/libpthread/blob/main/include/sys/_pthread/_pthread_types.h
 
 The new `pthread_mutex_init` entry/completion logs are intended to confirm whether this path initializes and then locks the static mutex on the next device run.
+
+Also corrected the previously zero-sized `pthread_condattr_t` placeholder to its 8-byte/4-byte-aligned 32-bit Darwin record (4-byte signature plus 4 opaque bytes). The ABI test now covers this type too; `pthread_cond_init` still only accepts a null attribute pointer, so this does not claim condition-attribute API support.
