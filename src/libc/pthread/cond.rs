@@ -68,6 +68,15 @@ pub struct CondHostObject {
     pub(crate) timed_out: HashSet<ThreadId>,
 }
 
+fn timespec_to_duration(time: timespec) -> Option<Duration> {
+    let seconds = u64::try_from(time.tv_sec).ok()?;
+    let nanoseconds = u32::try_from(time.tv_nsec).ok()?;
+    if nanoseconds >= 1_000_000_000 {
+        return None;
+    }
+    Duration::from_secs(seconds).checked_add(Duration::from_nanos(nanoseconds.into()))
+}
+
 fn pthread_condattr_init(env: &mut Environment, attr: MutPtr<pthread_condattr_t>) -> i32 {
     if env.mem.try_write(
         attr,
@@ -191,9 +200,12 @@ pub fn pthread_cond_timedwait(
     mutex: MutPtr<pthread_mutex_t>,
     abs_time: ConstPtr<timespec>,
 ) -> i32 {
-    let time = env.mem.read(abs_time);
-    let deadline = Duration::from_secs(time.tv_sec.try_into().unwrap())
-        + Duration::from_nanos(time.tv_nsec.try_into().unwrap());
+    let Some(time) = env.mem.try_read(abs_time) else {
+        return EINVAL;
+    };
+    let Some(deadline) = timespec_to_duration(time) else {
+        return EINVAL;
+    };
 
     match check_or_register_cond(env, cond) {
         Ok(_) => {}
@@ -366,6 +378,17 @@ pub const FUNCTIONS: FunctionExports = &[
 #[cfg(test)]
 mod safe_write_tests {
     use super::*;
+
+    #[test]
+    fn timespec_deadline_rejects_invalid_values_without_panicking() {
+        assert_eq!(
+            timespec_to_duration(timespec { tv_sec: 12, tv_nsec: 345_000_000 }),
+            Some(Duration::from_millis(12_345))
+        );
+        assert_eq!(timespec_to_duration(timespec { tv_sec: -1, tv_nsec: 0 }), None);
+        assert_eq!(timespec_to_duration(timespec { tv_sec: 0, tv_nsec: -1 }), None);
+        assert_eq!(timespec_to_duration(timespec { tv_sec: 0, tv_nsec: 1_000_000_000 }), None);
+    }
 
     #[test]
     fn condition_variable_matches_32bit_darwin_layout() {
