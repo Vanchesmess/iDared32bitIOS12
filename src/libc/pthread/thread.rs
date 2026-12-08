@@ -58,7 +58,7 @@ const DEFAULT_ATTR: pthread_attr_t = pthread_attr_t {
 
 /// Apple's implementation is a 4-byte magic number followed by a massive
 /// (>4KiB) opaque region. We will store the actual data on the host instead.
-#[repr(C, packed)]
+#[repr(C)]
 pub struct OpaqueThread {
     /// Magic number (must be [MAGIC_THREAD])
     magic: u32,
@@ -510,5 +510,6 @@ mod abi_tests {
         assert_eq!(std::mem::size_of::<sched_param>(), 4);
         assert_eq!(std::mem::align_of::<sched_param>(), 4);
         assert_eq!(std::mem::size_of::<OpaqueThread>(), 4);
+        assert_eq!(std::mem::align_of::<OpaqueThread>(), 4);
     }
 }
