@@ -39,6 +39,7 @@ pub mod thread;
 #[derive(Default)]
 pub struct State {
     pub cond: cond::State,
+    pub once: once::State,
     key: key::State,
     thread: thread::State,
 }
