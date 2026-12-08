@@ -175,7 +175,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     let host_object = env.objc.borrow::<NSDataHostObject>(this);
     let mut bytes = vec![0; host_object.length as usize];
     if host_object.length != 0
-        && env.mem.copy_from_guest(host_object.bytes.cast(), &mut bytes).is_none()
+        && env.mem.copy_from_guest(host_object.bytes.cast_const().cast(), &mut bytes).is_none()
     {
         return false;
     }
@@ -188,7 +188,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     let mut bytes = vec![0; host_object.length as usize];
     if host_object.length != 0 {
         env.mem
-            .copy_from_guest(host_object.bytes.cast(), &mut bytes)
+            .copy_from_guest(host_object.bytes.cast_const().cast(), &mut bytes)
             .expect("NSData bytes are outside guest memory");
     }
     let mut desc = String::from("<");
