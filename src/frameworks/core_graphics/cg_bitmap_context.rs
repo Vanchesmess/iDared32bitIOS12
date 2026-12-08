@@ -705,11 +705,12 @@ impl CGBitmapContextDrawer<'_> {
 fn test_iter_transformed_pixels() {
     use super::CGSize;
 
-    fn make_context(
+    fn make_context<'a>(
         width: GuestUSize,
         height: GuestUSize,
         transform: CGAffineTransform,
-    ) -> CGBitmapContextDrawer<'static> {
+        mem: &'a mut crate::mem::Mem,
+    ) -> CGBitmapContextDrawer<'a> {
         CGBitmapContextDrawer {
             bitmap_info: CGBitmapContextData {
                 data: crate::mem::Ptr::null(),
@@ -727,7 +728,7 @@ fn test_iter_transformed_pixels() {
             transform,
             clip: None,
             pixels: Vec::new(),
-            mem: Box::leak(Box::new(crate::mem::Mem::new())),
+            mem,
         }
     }
 
@@ -767,6 +768,8 @@ fn test_iter_transformed_pixels() {
     ];
     let corner_pixel_of_upright_square_2x2_at_1_1 = [((1, 1), (0.25, 0.25))];
 
+    let mut mem = crate::mem::Mem::new();
+
     // Constructed by hand so the results are precise
     let rotation_by_180deg = CGAffineTransform {
         a: -1.0,
@@ -777,23 +780,23 @@ fn test_iter_transformed_pixels() {
         ty: 0.0,
     };
 
-    assert!(make_context(2, 2, CGAffineTransformIdentity)
+    assert!(make_context(2, 2, CGAffineTransformIdentity, &mut mem)
         .iter_transformed_pixels(square_2x2_at_0_0)
         .eq(upright_square_2x2_at_0_0.into_iter()));
     assert!(
-        make_context(2, 2, CGAffineTransform::make_translation(-2.0, -2.0))
+        make_context(2, 2, CGAffineTransform::make_translation(-2.0, -2.0), &mut mem)
             .iter_transformed_pixels(square_2x2_at_2_2)
             .eq(upright_square_2x2_at_0_0.into_iter())
     );
     assert!(
-        make_context(2, 2, CGAffineTransform::make_translation(-1.0, -1.0))
+        make_context(2, 2, CGAffineTransform::make_translation(-1.0, -1.0), &mut mem)
             .iter_transformed_pixels(square_2x2_at_2_2)
             .eq(corner_pixel_of_upright_square_2x2_at_1_1.into_iter())
     );
-    assert!(make_context(2, 2, CGAffineTransform::make_scale(0.5, 0.5))
+    assert!(make_context(2, 2, CGAffineTransform::make_scale(0.5, 0.5), &mut mem)
         .iter_transformed_pixels(square_4x4_at_0_0)
         .eq(upright_square_2x2_at_0_0.into_iter()));
-    assert!(make_context(2, 2, rotation_by_180deg.translate(-2.0, -2.0))
+    assert!(make_context(2, 2, rotation_by_180deg.translate(-2.0, -2.0), &mut mem)
         .iter_transformed_pixels(square_2x2_at_0_0)
         .eq(inverted_square_2x2_at_0_0.into_iter()));
 }
