@@ -491,33 +491,19 @@ pub const FUNCTIONS: FunctionExports = &[
 ];
 
 #[cfg(test)]
-mod safe_write_tests {
-    use super::*;
-
-    #[test]
-    fn packed_pthread_abi_records_are_safe_to_write() {
-        fn assert_safe_write<T: crate::mem::SafeWrite>() {}
-        assert_safe_write::<pthread_attr_t>();
-        assert_safe_write::<sched_param>();
-        assert_safe_write::<OpaqueThread>();
-        assert_eq!(std::mem::size_of::<pthread_attr_t>(), 40);
-        assert_eq!(std::mem::size_of::<sched_param>(), 4);
-        assert_eq!(std::mem::size_of::<OpaqueThread>(), 4);
-    }
-}
-
-#[cfg(test)]
 mod abi_tests {
     use super::*;
 
     #[test]
-    fn thread_attribute_records_match_32bit_darwin_layout() {
+    fn pthread_abi_records_match_32bit_darwin_layout() {
         fn assert_safe_read_write<T: SafeRead + SafeWrite>() {}
         assert_safe_read_write::<pthread_attr_t>();
         assert_safe_read_write::<sched_param>();
+        assert_safe_read_write::<OpaqueThread>();
         assert_eq!(std::mem::size_of::<pthread_attr_t>(), 40);
         assert_eq!(std::mem::align_of::<pthread_attr_t>(), 4);
         assert_eq!(std::mem::size_of::<sched_param>(), 4);
         assert_eq!(std::mem::align_of::<sched_param>(), 4);
+        assert_eq!(std::mem::size_of::<OpaqueThread>(), 4);
     }
 }
