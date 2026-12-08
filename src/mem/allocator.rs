@@ -719,8 +719,10 @@ mod allocation_size_tests {
         let mut vm = VMAllocator::new(0, PAGE_SIZE);
         let mut heap = HeapAllocator::new(&mut vm, PAGE_SIZE);
 
-        assert!(heap.alloc(&mut vm, 16).is_some());
-        assert!(heap.alloc(&mut vm, 16).is_none());
+        for _ in 0..(PAGE_SIZE / MIN_CHUNK_SIZE) {
+            assert!(heap.alloc(&mut vm, MIN_CHUNK_SIZE).is_some());
+        }
+        assert!(heap.alloc(&mut vm, MIN_CHUNK_SIZE).is_none());
     }
 
     #[test]
