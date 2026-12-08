@@ -242,23 +242,17 @@ pub fn tlv_exit(env: &mut Environment) {
 /// finalization starts, so a destructor cannot extend shutdown indefinitely by
 /// registering another thread-local object from inside its own destructor.
 pub fn run_thread_destructors(env: &mut Environment, thread_id: ThreadId) {
-    let destructor_count = env
+    // Take the original list before entering guest code. Destructors run in
+    // reverse registration order, and new registrations do not extend this
+    // finalization pass (matching Darwin dyld's terminator-list behavior).
+    let destructors = env
         .libc_state
         .cxxabi
         .thread_destructors
-        .get(&thread_id)
-        .map_or(0, Vec::len);
+        .remove(&thread_id)
+        .unwrap_or_default();
 
-    for _ in 0..destructor_count {
-        let destructor = env
-            .libc_state
-            .cxxabi
-            .thread_destructors
-            .get_mut(&thread_id)
-            .and_then(Vec::pop);
-        let Some(destructor) = destructor else {
-            break;
-        };
+    for destructor in destructors.into_iter().rev() {
         log!(
             "_tlv_atexit: running {:?} for object {:?}, thread={}",
             destructor.function,
@@ -270,14 +264,14 @@ pub fn run_thread_destructors(env: &mut Environment, thread_id: ThreadId) {
             .call_from_host(env, (destructor.object,));
     }
 
+    // A callback may have registered another TLS terminator during shutdown.
+    // Darwin's snapshot loop does not run it in this pass; discard that
+    // post-snapshot list rather than leaving stale thread-owned state behind.
     env.libc_state
         .cxxabi
         .thread_destructors
         .remove(&thread_id);
 }
-
-/// Run registered callbacks in reverse registration order. A null DSO selects
-/// every callback; a non-null DSO selects only registrations for that image.
 pub fn finalize(env: &mut Environment, dso: MutVoidPtr) {
     log!("__cxa_finalize: running destructors for dso={:?}", dso);
 
