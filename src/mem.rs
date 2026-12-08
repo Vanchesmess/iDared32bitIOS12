@@ -1413,4 +1413,20 @@ mod sparse_backing_tests {
             .unwrap();
         assert_eq!(output, expected);
     }
+
+    #[test]
+    fn sparse_memmove_overwrites_existing_destination_with_zeroes() {
+        let mut mem = Mem::new_sparse();
+        let source = MutVoidPtr::from_bits(0x40_000);
+        let destination = MutVoidPtr::from_bits(0x41_000);
+
+        mem.copy_to_guest(source, &[0; 64]).unwrap();
+        mem.copy_to_guest(destination, &[0xA5; 64]).unwrap();
+        mem.memmove(destination, source.cast_const(), 64);
+
+        let mut result = [0xFF; 64];
+        mem.copy_from_guest(destination.cast_const(), &mut result)
+            .unwrap();
+        assert_eq!(result, [0; 64]);
+    }
 }
