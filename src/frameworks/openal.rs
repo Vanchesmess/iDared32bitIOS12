@@ -1006,11 +1006,26 @@ fn alSpeedOfSound(env: &mut Environment, value: ALfloat) {
 // uses only few ones. To workaround this, we just provide stubs.
 
 fn alcGetEnumValue(
-    _env: &mut Environment,
-    _device: MutPtr<GuestALCdevice>,
-    _enumName: ConstPtr<u8>,
+    env: &mut Environment,
+    device: MutPtr<GuestALCdevice>,
+    enum_name: ConstPtr<u8>,
 ) -> ALenum {
-    todo!();
+    let host_device = State::get(env)
+        .devices
+        .get(&device)
+        .copied()
+        .unwrap_or(std::ptr::null_mut());
+    let Some(name) = env.mem.try_cstr_at_utf8_owned(enum_name) else {
+        log!("Warning: alcGetEnumValue({:?}): invalid guest string, returning 0", enum_name);
+        return 0;
+    };
+    let Ok(name) = CString::new(name) else {
+        log!("Warning: alcGetEnumValue received an embedded NUL, returning 0");
+        return 0;
+    };
+    let result = unsafe { al::alcGetEnumValue(host_device, name.as_ptr()) };
+    log_dbg!("alcGetEnumValue({:?}) => {:#x}", name, result);
+    result
 }
 fn alcGetIntegerv(
     env: &mut Environment,
@@ -1059,41 +1074,61 @@ fn alcIsExtensionPresent(
 ) -> ALCboolean {
     0
 }
-fn alGetBufferf(_env: &mut Environment, _buffer: ALuint, _param: ALenum, _value: MutPtr<ALfloat>) {
-    todo!();
+fn alGetBufferf(env: &mut Environment, _buffer: ALuint, param: ALenum, value: MutPtr<ALfloat>) {
+    log!("Warning: alGetBufferf({:#x}) is a stub, returning 0.0", param);
+    if !value.is_null() {
+        env.mem.write(value, 0.0);
+    }
 }
-fn alDisable(_env: &mut Environment, _capability: ALenum) {
-    todo!();
+fn alDisable(_env: &mut Environment, capability: ALenum) {
+    log!("Warning: alDisable({:#x}) is a stub", capability);
 }
-fn alGetBoolean(_env: &mut Environment, _param: ALenum) -> ALboolean {
-    todo!();
+fn alGetBoolean(_env: &mut Environment, param: ALenum) -> ALboolean {
+    log!("Warning: alGetBoolean({:#x}) is a stub, returning 0", param);
+    0
 }
-fn alGetBooleanv(_env: &mut Environment, _param: ALenum, _values: MutPtr<ALboolean>) {
-    todo!();
+fn alGetBooleanv(env: &mut Environment, param: ALenum, values: MutPtr<ALboolean>) {
+    log!("Warning: alGetBooleanv({:#x}) is a stub", param);
+    if !values.is_null() {
+        env.mem.write(values, 0);
+    }
 }
-fn alGetDouble(_env: &mut Environment, _param: ALenum) -> ALdouble {
-    todo!();
+fn alGetDouble(_env: &mut Environment, param: ALenum) -> ALdouble {
+    log!("Warning: alGetDouble({:#x}) is a stub, returning 0.0", param);
+    0.0
 }
-fn alGetDoublev(_env: &mut Environment, _param: ALenum, _values: MutPtr<ALdouble>) {
-    todo!();
+fn alGetDoublev(env: &mut Environment, param: ALenum, values: MutPtr<ALdouble>) {
+    log!("Warning: alGetDoublev({:#x}) is a stub", param);
+    if !values.is_null() {
+        env.mem.write(values, 0.0);
+    }
 }
-fn alGetFloat(_env: &mut Environment, _param: ALenum) -> ALfloat {
-    todo!();
+fn alGetFloat(_env: &mut Environment, param: ALenum) -> ALfloat {
+    log!("Warning: alGetFloat({:#x}) is a stub, returning 0.0", param);
+    0.0
 }
-fn alGetFloatv(_env: &mut Environment, _param: ALenum, _values: MutPtr<ALfloat>) {
-    todo!();
+fn alGetFloatv(env: &mut Environment, param: ALenum, values: MutPtr<ALfloat>) {
+    log!("Warning: alGetFloatv({:#x}) is a stub", param);
+    if !values.is_null() {
+        env.mem.write(values, 0.0);
+    }
 }
-fn alGetInteger(_env: &mut Environment, _param: ALenum) -> ALint {
-    todo!();
+fn alGetInteger(_env: &mut Environment, param: ALenum) -> ALint {
+    log!("Warning: alGetInteger({:#x}) is a stub, returning 0", param);
+    0
 }
-fn alGetIntegerv(_env: &mut Environment, _param: ALenum, _values: MutPtr<ALint>) {
-    todo!();
+fn alGetIntegerv(env: &mut Environment, param: ALenum, values: MutPtr<ALint>) {
+    log!("Warning: alGetIntegerv({:#x}) is a stub", param);
+    if !values.is_null() {
+        env.mem.write(values, 0);
+    }
 }
 fn alGetProcAddress(env: &mut Environment, funcName: ConstPtr<u8>) -> MutVoidPtr {
     alcGetProcAddress(env, Ptr::null(), funcName)
 }
-fn alIsEnabled(_env: &mut Environment, _capability: ALenum) -> ALboolean {
-    todo!();
+fn alIsEnabled(_env: &mut Environment, capability: ALenum) -> ALboolean {
+    log!("Warning: alIsEnabled({:#x}) is a stub, returning 0", capability);
+    0
 }
 
 pub const FUNCTIONS: FunctionExports = &[
