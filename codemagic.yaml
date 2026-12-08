@@ -112,6 +112,21 @@ workflows:
           echo "MinimumOSVersion=$MIN_OS"
           test "$MIN_OS" = "12.0"
 
+          APP_ARCHS=$(/usr/bin/lipo -archs "$APP_PATH/$EXECUTABLE")
+          echo "App architectures=$APP_ARCHS"
+          test "$APP_ARCHS" = "arm64"
+
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")
+          echo "CFBundleIdentifier=$BUNDLE_ID"
+          test "$BUNDLE_ID" = "org.alexmartin.idared32bit"
+
+          FILE_SHARING=$(/usr/libexec/PlistBuddy -c 'Print :UIFileSharingEnabled' "$APP_PATH/Info.plist")
+          DOCUMENTS_IN_PLACE=$(/usr/libexec/PlistBuddy -c 'Print :LSSupportsOpeningDocumentsInPlace' "$APP_PATH/Info.plist")
+          echo "UIFileSharingEnabled=$FILE_SHARING"
+          echo "LSSupportsOpeningDocumentsInPlace=$DOCUMENTS_IN_PLACE"
+          test "$FILE_SHARING" = "true"
+          test "$DOCUMENTS_IN_PLACE" = "true"
+
           # Keep the original unsigned IPA for debugging and non-jailbroken signing workflows.
           mkdir -p "$CM_BUILD_DIR/build/ipa-unsigned/Payload"
           ditto "$APP_PATH" "$CM_BUILD_DIR/build/ipa-unsigned/Payload/iDared 32bit.app"
