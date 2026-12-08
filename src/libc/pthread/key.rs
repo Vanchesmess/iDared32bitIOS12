@@ -5,7 +5,7 @@
  */
 //! Thread-specific data keys.
 
-use crate::abi::GuestFunction;
+use crate::abi::{CallFromHost, GuestFunction};
 use crate::dyld::{export_c_func, FunctionExports};
 use crate::libc::errno::{EAGAIN, EINVAL};
 use crate::mem::{ConstVoidPtr, MutPtr, MutVoidPtr, Ptr};
@@ -38,25 +38,24 @@ fn pthread_key_create(
         return EINVAL;
     }
 
-    let keys = &mut State::get(env).keys;
-    if let Some(idx) = keys.iter().position(Option::is_none) {
-        let key: pthread_key_t = (idx + 1).try_into().unwrap();
-        if env.mem.try_write(key_ptr, key).is_none() {
-            return EINVAL;
-        }
-        keys[idx] = Some((HashMap::new(), destructor));
-        return 0;
-    }
-
-    if keys.len() >= PTHREAD_KEYS_MAX as usize {
-        return EAGAIN;
-    }
-    let idx = keys.len();
+    let reusable_idx = State::get(env).keys.iter().position(Option::is_none);
+    let key_count = State::get(env).keys.len();
+    let idx = match reusable_idx {
+        Some(idx) => idx,
+        None if key_count < PTHREAD_KEYS_MAX as usize => key_count,
+        None => return EAGAIN,
+    };
     let key: pthread_key_t = (idx + 1).try_into().unwrap();
     if env.mem.try_write(key_ptr, key).is_none() {
         return EINVAL;
     }
-    keys.push(Some((HashMap::new(), destructor)));
+
+    let keys = &mut State::get(env).keys;
+    if idx == keys.len() {
+        keys.push(Some((HashMap::new(), destructor)));
+    } else {
+        keys[idx] = Some((HashMap::new(), destructor));
+    }
     0
 }
 
