@@ -260,7 +260,7 @@ mod safe_write_tests {
     use super::*;
 
     #[test]
-    fn packed_mutex_records_are_safe_to_write() {
+    fn mutex_records_match_32bit_darwin_layout() {
         fn assert_safe_write<T: crate::mem::SafeWrite>() {}
         assert_safe_write::<pthread_mutexattr_t>();
         assert_safe_write::<pthread_mutex_t>();
