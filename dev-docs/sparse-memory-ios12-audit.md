@@ -1520,7 +1520,7 @@ The implementation now follows the 32-bit Arm C++ ABI, not the generic 64-bit It
 
 - Guard argument is a pointer to a 32-bit, 4-byte-aligned word.
 - Bit 0 is the initialized flag; `__cxa_guard_release` sets it.
-- `__cxa_guard_abort` clears protocol bits 0 and 1 so initialization can be retried.
+- `__cxa_guard_abort` releases the host-side semaphore without modifying the guard word; the ABI defines bit 0 as initialized and does not assign a protocol meaning to bit 1.
 - A per-guard host mutex serializes competing guest threads; the guard word is rechecked after acquiring the mutex.
 - The current owner thread is tracked so recursive initialization is diagnosed rather than silently treated as completed.
 
