@@ -1491,3 +1491,8 @@ The same pass corrected `pthread_attr_t` (40 bytes, 4-byte alignment) and `sched
 The Codemagic packaging step now walks every regular file in the completed app bundle and inspects each Mach-O, rather than checking only the main executable. For each binary it requires an arm64 slice, extracts the minimum iOS version from either LC_BUILD_VERSION or the legacy LC_VERSION_MIN_IPHONEOS command and rejects versions above 12.0, and rejects strong load commands for AVFAudio or CoreHaptics. It fails if no Mach-O is found.
 
 This catches an embedded helper/framework that could otherwise independently violate the iOS 12 deployment target even when the main executable passes. The gate is source-reviewed and its awk version/linkage predicates were exercised with representative shell fixtures; the full Codemagic job has not yet run.
+
+
+### Full pthread_t guest object reservation
+
+A further check against Apple's ILP32 definition found that the opaque pthread object itself is not just its 4-byte signature. The 32-bit Darwin record is 4-byte `long __sig`, a 4-byte cleanup-handler pointer, and `__PTHREAD_SIZE__ = 4088` opaque bytes: 4096 bytes total. The emulator previously allocated only the signature. It now reserves the complete 4096-byte guest object, initializes the cleanup-stack pointer to null, and asserts the field offsets and alignment. Scheduling state remains host-side; this change reserves guest ABI storage and does not claim full pthread cleanup-handler execution semantics.
