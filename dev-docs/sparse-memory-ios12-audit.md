@@ -1468,3 +1468,15 @@ This is a verified layout correction based on Apple's 32-bit Darwin pthread type
 
 
 The same 32-bit ABI pass now aligns the existing `pthread_mutexattr_t`, `pthread_cond_t`, and `pthread_once_t` Rust records to 4 bytes (rather than host-independent packed alignment 1). Added size/alignment assertions for mutex attributes (12/4), condition variables (28/4), once controls (8/4), and mutexes (44/4). These checks make future layout drift visible in the normal Rust test suite.
+
+
+### Why the pthread layout matters to the observed libstdc++ fault
+
+The runtime symbol in the COD Zombies log is associated with GNU `free_list::_M_get`. GCC's bitmap allocator source shows that its free-list path has a function-local static `__mutex`; the `__mutex` constructor initializes a gthread mutex when threading is active, and its lock/unlock methods call the gthread mutex functions. This makes the guest pthread mutex ABI directly relevant to this startup path, although it does not prove that the size mismatch caused the recorded null reads.
+
+Reference source used for this audit:
+- GCC `bitmap_allocator.h`: https://gcc.gnu.org/onlinedocs/gcc-12.5.0/libstdc++/api/a01199_source.html
+- GCC `concurrence.h`: https://gcc.gnu.org/onlinedocs/gcc-12.5.0/libstdc++/api/a01190_source.html
+- Apple 32-bit pthread type definitions: https://github.com/apple-oss-distributions/libpthread/blob/main/include/sys/_pthread/_pthread_types.h
+
+The new `pthread_mutex_init` entry/completion logs are intended to confirm whether this path initializes and then locks the static mutex on the next device run.
