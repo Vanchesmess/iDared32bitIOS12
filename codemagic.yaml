@@ -183,15 +183,15 @@ workflows:
                 if (command == "strong") incompatible = 1
                 command = ""
               }
-              /name .*SwiftUI\\.framework/ {
+              /name .*SwiftUI\.framework/ {
                 if (command == "strong") incompatible = 1
                 command = ""
               }
-              /name .*PhotosUI\\.framework/ {
+              /name .*PhotosUI\.framework/ {
                 if (command == "strong") incompatible = 1
                 command = ""
               }
-              /name .*UniformTypeIdentifiers\\.framework/ {
+              /name .*UniformTypeIdentifiers\.framework/ {
                 if (command == "strong") incompatible = 1
                 command = ""
               }
