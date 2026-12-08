@@ -1018,7 +1018,35 @@ fn alcGetEnumValue(
         log!("Warning: alcGetEnumValue received an embedded NUL, returning 0");
         return 0;
     };
-    let result = unsafe { OpenALContext::GetEnumValue(name.as_ptr()) };
+    let result = match name.as_bytes() {
+        b"ALC_FALSE" => al::ALC_FALSE as ALenum,
+        b"ALC_TRUE" => al::ALC_TRUE as ALenum,
+        b"ALC_MAJOR_VERSION" => 0x1000,
+        b"ALC_MINOR_VERSION" => 0x1001,
+        b"ALC_ATTRIBUTES_SIZE" => 0x1002,
+        b"ALC_ALL_ATTRIBUTES" => 0x1003,
+        b"ALC_DEFAULT_DEVICE_SPECIFIER" => al::ALC_DEFAULT_DEVICE_SPECIFIER as ALenum,
+        b"ALC_DEVICE_SPECIFIER" => al::ALC_DEVICE_SPECIFIER as ALenum,
+        b"ALC_EXTENSIONS" => al::ALC_EXTENSIONS as ALenum,
+        b"ALC_FREQUENCY" => al::ALC_FREQUENCY as ALenum,
+        b"ALC_REFRESH" => al::ALC_REFRESH as ALenum,
+        b"ALC_SYNC" => al::ALC_SYNC as ALenum,
+        b"ALC_MONO_SOURCES" => al::ALC_MONO_SOURCES as ALenum,
+        b"ALC_STEREO_SOURCES" => al::ALC_STEREO_SOURCES as ALenum,
+        b"ALC_NO_ERROR" => al::ALC_NO_ERROR as ALenum,
+        b"ALC_INVALID_DEVICE" => al::ALC_INVALID_DEVICE as ALenum,
+        b"ALC_INVALID_CONTEXT" => al::ALC_INVALID_CONTEXT as ALenum,
+        b"ALC_INVALID_ENUM" => al::ALC_INVALID_ENUM as ALenum,
+        b"ALC_INVALID_VALUE" => al::ALC_INVALID_VALUE as ALenum,
+        b"ALC_OUT_OF_MEMORY" => al::ALC_OUT_OF_MEMORY as ALenum,
+        b"ALC_CAPTURE_DEVICE_SPECIFIER" => 0x0310,
+        b"ALC_CAPTURE_DEFAULT_DEVICE_SPECIFIER" => 0x0311,
+        b"ALC_CAPTURE_SAMPLES" => 0x0312,
+        _ => {
+            log!("Warning: alcGetEnumValue({:?}): unknown ALC enum, returning 0", name);
+            0
+        }
+    };
     log_dbg!("alcGetEnumValue({:?}) => {:#x}", name, result);
     result
 }
