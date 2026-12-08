@@ -58,7 +58,11 @@ fn pthread_once(
             };
             env.mem.write(once_control, new_once);
             () = init_routine.call_from_host(env, ());
-            log!("pthread_once: init routine {:?} returned; control={:?}", init_routine, once_control);
+            log!(
+                "pthread_once: init routine {:?} returned; control={:?}",
+                init_routine,
+                once_control
+            );
             log_dbg!("Init routine {:?} done", init_routine);
         }
         0xFFFFFFFF => {
