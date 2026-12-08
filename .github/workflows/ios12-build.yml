@@ -59,8 +59,8 @@ jobs:
           xcodebuild -list -project "$GITHUB_WORKSPACE/iphone/iDared32bit.xcodeproj"
           APP_PROJECT="$GITHUB_WORKSPACE/iphone/iDared32bit.xcodeproj/project.pbxproj"
           EXCEPTIONS=$(sed -n '/Begin PBXFileSystemSynchronizedBuildFileExceptionSet section/,/End PBXFileSystemSynchronizedBuildFileExceptionSet section/p' "$APP_PROJECT")
-          printf '%s\\n' "$EXCEPTIONS" | grep -Fq '"AppPicker.swift"'
-          printf '%s\\n' "$EXCEPTIONS" | grep -Fq '"MoviePlayer.swift"'
+          printf '%s\n' "$EXCEPTIONS" | grep -Fq '"AppPicker.swift"'
+          printf '%s\n' "$EXCEPTIONS" | grep -Fq '"MoviePlayer.swift"'
 
       - name: Build Rust emulator static library for iOS ARM64
         shell: bash
@@ -69,15 +69,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/build/core"
-          xcodebuild \\
-            -project "$GITHUB_WORKSPACE/iDared32bitCore.xcodeproj" \\
-            -target "touchHLE.a (static library)" \\
-            -configuration Release \\
-            -sdk iphoneos \\
-            -arch arm64 \\
-            IPHONEOS_DEPLOYMENT_TARGET=12.0 \\
-            CONFIGURATION_BUILD_DIR="$GITHUB_WORKSPACE/build/core/Build/Products/Release-iphoneos" \\
-            OBJROOT="$GITHUB_WORKSPACE/build/core/Build/Intermediates.noindex" \\
+          xcodebuild \
+            -project "$GITHUB_WORKSPACE/iDared32bitCore.xcodeproj" \
+            -target "touchHLE.a (static library)" \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            IPHONEOS_DEPLOYMENT_TARGET=12.0 \
+            CONFIGURATION_BUILD_DIR="$GITHUB_WORKSPACE/build/core/Build/Products/Release-iphoneos" \
+            OBJROOT="$GITHUB_WORKSPACE/build/core/Build/Intermediates.noindex" \
             build 2>&1 | tee "$GITHUB_WORKSPACE/build/core-build.log"
           STATIC_LIB="$GITHUB_WORKSPACE/build/core/Build/Products/Release-iphoneos/libiDared32bit_static.a"
           test -s "$STATIC_LIB"
@@ -92,18 +92,18 @@ jobs:
           APP_PRODUCTS="$APP_DERIVED/Build/Products/Release-iphoneos"
           mkdir -p "$APP_PRODUCTS"
           cp "$GITHUB_WORKSPACE/build/core/Build/Products/Release-iphoneos/libiDared32bit_static.a" "$APP_PRODUCTS/libiDared32bit_static.a"
-          xcodebuild \\
-            -project "$GITHUB_WORKSPACE/iphone/iDared32bit.xcodeproj" \\
-            -target "iDared 32bit" \\
-            -configuration Release \\
-            -sdk iphoneos \\
-            -arch arm64 \\
-            IPHONEOS_DEPLOYMENT_TARGET=12.0 \\
-            CONFIGURATION_BUILD_DIR="$APP_PRODUCTS" \\
-            OBJROOT="$APP_DERIVED/Build/Intermediates.noindex" \\
-            CODE_SIGNING_ALLOWED=NO \\
-            CODE_SIGNING_REQUIRED=NO \\
-            CODE_SIGN_IDENTITY="" \\
+          xcodebuild \
+            -project "$GITHUB_WORKSPACE/iphone/iDared32bit.xcodeproj" \
+            -target "iDared 32bit" \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            IPHONEOS_DEPLOYMENT_TARGET=12.0 \
+            CONFIGURATION_BUILD_DIR="$APP_PRODUCTS" \
+            OBJROOT="$APP_DERIVED/Build/Intermediates.noindex" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee "$GITHUB_WORKSPACE/build/host-build.log"
 
       - name: Verify and package unsigned IPA
@@ -127,7 +127,7 @@ jobs:
             ARCHS=$(/usr/bin/lipo -archs "$BINARY")
             case " $ARCHS " in *" arm64 "*) ;; *) echo "Missing arm64 slice: $BINARY"; exit 1 ;; esac
             LOAD_COMMANDS=$(otool -l "$BINARY")
-            MIN_OS=$(printf '%s\\n' "$LOAD_COMMANDS" | awk '
+            MIN_OS=$(printf '%s\n' "$LOAD_COMMANDS" | awk '
               $1 == "cmd" && $2 == "LC_BUILD_VERSION" { in_build = 1; in_legacy = 0; next }
               $1 == "cmd" && $2 == "LC_VERSION_MIN_IPHONEOS" { in_legacy = 1; in_build = 0; next }
               in_build && $1 == "minos" { print $2; exit }
