@@ -314,7 +314,7 @@ pub fn pthread_create(
 }
 
 fn pthread_equal(_env: &mut Environment, thread1: pthread_t, thread2: pthread_t) -> i32 {
-    i32::from(thread1 == thread2)
+    (thread1 == thread2) as i32
 }
 
 /// The touchHLE thread a `pthread_t` is for, if it's one this knows about.
