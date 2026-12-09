@@ -1109,8 +1109,7 @@ fn app_picker_inner(
     let mut copyright_info_page_idx = 0;
 
     let quick_options_stuff = setup_quick_options(env, delegate, main_view, safe_frame);
-    let mut quick_option_values: Vec<usize> =
-        quick_options().map(QuickOption::default_value).collect();
+    let mut quick_option_values = load_quick_option_values();
 
     fn update_quick_option_buttons(env: &mut Environment, buttons: &[id], selected_idx: usize) {
         for (idx, &button) in buttons.iter().enumerate() {
@@ -1122,9 +1121,20 @@ fn app_picker_inner(
             () = msg![env; button setBackgroundColor:color];
         }
     }
-    for (option, controls) in quick_options().zip(&quick_options_stuff.controls) {
-        if let QuickOptionKind::Choice(_) = option.kind {
-            update_quick_option_buttons(env, controls, option.default_value());
+    for (i, (option, controls)) in quick_options()
+        .zip(&quick_options_stuff.controls)
+        .enumerate()
+    {
+        match &option.kind {
+            QuickOptionKind::Choice(_) => {
+                update_quick_option_buttons(env, controls, quick_option_values[i]);
+            }
+            QuickOptionKind::Switch { .. } => {
+                if let Some(&switch) = controls.first() {
+                    let is_on = quick_option_values[i] != 0;
+                    () = msg![env; switch setOn:is_on];
+                }
+            }
         }
     }
 
@@ -1334,6 +1344,7 @@ fn app_picker_inner(
                     update_quick_option_buttons(env, buttons, choice);
                 }
             }
+            save_quick_option_values(&quick_option_values);
         } else if let Some(switch) = std::mem::take(&mut host_obj.quick_option_switch) {
             for (i, controls) in quick_options_stuff.controls.iter().enumerate() {
                 if controls == &[switch] {
@@ -1341,8 +1352,12 @@ fn app_picker_inner(
                     quick_option_values[i] = on as usize;
                 }
             }
+            save_quick_option_values(&quick_option_values);
         }
     };
+
+    // Ensure the final selection is durable before returning to the game.
+    save_quick_option_values(&quick_option_values);
 
     // Apply user-specified overrides
     option_args.extend(quick_option_args(&quick_option_values));
@@ -2200,6 +2215,74 @@ pub(super) fn quick_option_args(values: &[usize]) -> impl Iterator<Item = String
         .filter_map(|(option, &value)| option.arg(value).map(ToOwned::to_owned))
 }
 
+/// File used by the legacy UIKit picker to remember Quick Options between launches.
+/// The SwiftUI picker has its own UserDefaults storage, but iOS 12 uses this picker.
+const QUICK_OPTIONS_STATE_FILE: &str = "QuickOptions.txt";
+
+fn quick_option_values_are_valid(values: &[usize]) -> bool {
+    let options: Vec<_> = quick_options().collect();
+    values.len() == options.len()
+        && options.iter().zip(values).all(|(option, value)| match &option.kind {
+            QuickOptionKind::Choice(choices) => *value < choices.len(),
+            QuickOptionKind::Switch { .. } => *value <= 1,
+        })
+}
+
+fn load_quick_option_values() -> Vec<usize> {
+    let defaults: Vec<usize> = quick_options().map(QuickOption::default_value).collect();
+    let path = paths::user_data_base_path().join(QUICK_OPTIONS_STATE_FILE);
+    let contents = match std::fs::read_to_string(&path) {
+        Ok(contents) => contents,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return defaults,
+        Err(error) => {
+            log!("Couldn't read {}: {}", path.display(), error);
+            return defaults;
+        }
+    };
+
+    let parsed = contents
+        .lines()
+        .map(|line| line.split('#').next().unwrap_or("").trim())
+        .filter(|line| !line.is_empty())
+        .map(str::parse::<usize>)
+        .collect::<Result<Vec<_>, _>>();
+
+    match parsed {
+        Ok(values) if quick_option_values_are_valid(&values) => values,
+        Ok(_) => {
+            log!("Ignoring invalid Quick Options in {}; using defaults.", path.display());
+            defaults
+        }
+        Err(error) => {
+            log!("Couldn't parse {}: {}; using defaults.", path.display(), error);
+            defaults
+        }
+    }
+}
+
+fn save_quick_option_values(values: &[usize]) {
+    if !quick_option_values_are_valid(values) {
+        log!("Not saving invalid Quick Options values.");
+        return;
+    }
+
+    let path = paths::user_data_base_path().join(QUICK_OPTIONS_STATE_FILE);
+    let temporary_path = path.with_file_name(format!("{}.tmp", QUICK_OPTIONS_STATE_FILE));
+    let contents = format!(
+        "# iDared 32bit Quick Options; one numeric value per option.\n{}\n",
+        values.iter().map(usize::to_string).collect::<Vec<_>>().join("\n")
+    );
+
+    if let Err(error) = std::fs::write(&temporary_path, contents) {
+        log!("Couldn't write {}: {}", temporary_path.display(), error);
+        return;
+    }
+    if let Err(error) = std::fs::rename(&temporary_path, &path) {
+        log!("Couldn't replace {}: {}", path.display(), error);
+        let _ = std::fs::remove_file(&temporary_path);
+    }
+}
+
 struct QuickOptionsStuff {
     main_view: id,
     /// For each of [quick_options], its buttons, or its switch.
@@ -2348,6 +2431,17 @@ fn setup_quick_options(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quick_option_values_are_validated_before_persistence() {
+        let defaults: Vec<usize> = quick_options().map(QuickOption::default_value).collect();
+        assert!(quick_option_values_are_valid(&defaults));
+
+        let mut invalid = defaults.clone();
+        invalid[0] = usize::MAX;
+        assert!(!quick_option_values_are_valid(&invalid));
+        assert!(!quick_option_values_are_valid(&defaults[..defaults.len() - 1]));
+    }
 
     #[test]
     fn quick_option_args_from_values() {
